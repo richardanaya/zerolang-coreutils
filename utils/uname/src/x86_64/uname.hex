@@ -1,0 +1,148 @@
+; uname — print system information
+; Standalone Linux x86-64 static PIE ELF64, W^X, NX stack, 4 KiB guard gap
+; Hand-authored instruction bytes. No compiler, assembler, or catalog items.
+;
+; Layout:
+;   0x0000..0x00e7  ELF64 header + 3 program headers
+;   0x00e8..0x0509  read-only strings
+;   0x050a..0x0fff  zero gap filled by zero pack
+;   0x1000..        uname_main at vaddr 0x2000
+
+; === ELF64 Header (64 bytes) ===
+0000: 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00  ; e_ident: ELF64 LSB v1
+0010: 03 00 3e 00 01 00 00 00                          ; e_type=ET_DYN, e_machine=EM_X86_64, e_version=1
+0018: 00 20 00 00 00 00 00 00                          ; e_entry = 0x2000
+0020: 40 00 00 00 00 00 00 00                          ; e_phoff = 64
+0028: 00 00 00 00 00 00 00 00                          ; e_shoff = 0
+0030: 00 00 00 00 40 00 38 00 03 00 00 00 00 00 00 00  ; ehsize=64, phentsize=56, phnum=3
+
+; === Program Header 0: PT_LOAD PF_R (headers + strings) ===
+0040: 01 00 00 00 04 00 00 00                          ; p_type=PT_LOAD, p_flags=PF_R
+0048: 00 00 00 00 00 00 00 00                          ; p_offset = 0
+0050: 00 00 00 00 00 00 00 00                          ; p_vaddr = 0
+0058: 00 00 00 00 00 00 00 00                          ; p_paddr = 0
+0060: 0a 05 00 00 00 00 00 00                          ; p_filesz = 1290 (0x050a)
+0068: 0a 05 00 00 00 00 00 00                          ; p_memsz  = 1290
+0070: 00 10 00 00 00 00 00 00                          ; p_align = 4096
+
+; === Program Header 1: PT_LOAD PF_R|PF_X (code after 4 KiB guard gap) ===
+0078: 01 00 00 00 05 00 00 00                          ; p_type=PT_LOAD, p_flags=PF_R|PF_X
+0080: 00 10 00 00 00 00 00 00                          ; p_offset = 0x1000
+0088: 00 20 00 00 00 00 00 00                          ; p_vaddr = 0x2000
+0090: 00 20 00 00 00 00 00 00                          ; p_paddr = 0x2000
+0098: f7 08 00 00 00 00 00 00                          ; p_filesz = 2295
+00a0: f7 08 00 00 00 00 00 00                          ; p_memsz = 2295
+00a8: 00 10 00 00 00 00 00 00                          ; p_align = 4096
+
+; === Program Header 2: PT_GNU_STACK PF_R|PF_W ===
+00b0: 51 e5 74 64 06 00 00 00
+00b8: 00 00 00 00 00 00 00 00
+00c0: 00 00 00 00 00 00 00 00
+00c8: 00 00 00 00 00 00 00 00
+00d0: 00 00 00 00 00 00 00 00
+00d8: 00 00 00 00 00 00 00 00
+00e0: 10 00 00 00 00 00 00 00
+
+; === Read-only strings ===
+; version (33 bytes) @ 0x00e8
+00e8: 75 6e 61 6d 65 20 28 7a 65 72 6f 6c 61 6e 67 2d ; uname (zerolang-
+00f8: 63 6f 72 65 75 74 69 6c 73 29 20 30 2e 31 2e 30 ; coreutils) 0.1.0
+0108: 0a                                              ; .
+; help (791 bytes) @ 0x0109
+0109: 55 73 61 67 65 3a 20 75 6e 61 6d 65 20 5b 4f 50 ; Usage: uname [OP
+0119: 54 49 4f 4e 5d 2e 2e 2e 0a 50 72 69 6e 74 20 63 ; TION]....Print c
+0129: 65 72 74 61 69 6e 20 73 79 73 74 65 6d 20 69 6e ; ertain system in
+0139: 66 6f 72 6d 61 74 69 6f 6e 2e 20 20 57 69 74 68 ; formation.  With
+0149: 20 6e 6f 20 4f 50 54 49 4f 4e 2c 20 73 61 6d 65 ;  no OPTION, same
+0159: 20 61 73 20 2d 73 2e 0a 0a 20 20 2d 61 2c 20 2d ;  as -s...  -a, -
+0169: 2d 61 6c 6c 20 20 20 20 20 20 20 20 20 20 20 20 ; -all            
+0179: 20 20 20 20 70 72 69 6e 74 20 61 6c 6c 20 69 6e ;     print all in
+0189: 66 6f 72 6d 61 74 69 6f 6e 2c 20 69 6e 20 74 68 ; formation, in th
+0199: 65 20 66 6f 6c 6c 6f 77 69 6e 67 20 6f 72 64 65 ; e following orde
+01a9: 72 2c 0a 20 20 20 20 20 20 20 20 20 20 20 20 20 ; r,.             
+01b9: 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 ;                 
+01c9: 65 78 63 65 70 74 20 6f 6d 69 74 20 2d 70 20 61 ; except omit -p a
+01d9: 6e 64 20 2d 69 20 69 66 20 75 6e 6b 6e 6f 77 6e ; nd -i if unknown
+01e9: 3a 0a 20 20 2d 73 2c 20 2d 2d 6b 65 72 6e 65 6c ; :.  -s, --kernel
+01f9: 2d 6e 61 6d 65 20 20 20 20 20 20 20 20 70 72 69 ; -name        pri
+0209: 6e 74 20 74 68 65 20 6b 65 72 6e 65 6c 20 6e 61 ; nt the kernel na
+0219: 6d 65 0a 20 20 2d 6e 2c 20 2d 2d 6e 6f 64 65 6e ; me.  -n, --noden
+0229: 61 6d 65 20 20 20 20 20 20 20 20 20 20 20 70 72 ; ame           pr
+0239: 69 6e 74 20 74 68 65 20 6e 65 74 77 6f 72 6b 20 ; int the network 
+0249: 6e 6f 64 65 20 68 6f 73 74 6e 61 6d 65 0a 20 20 ; node hostname.  
+0259: 2d 72 2c 20 2d 2d 6b 65 72 6e 65 6c 2d 72 65 6c ; -r, --kernel-rel
+0269: 65 61 73 65 20 20 20 20 20 70 72 69 6e 74 20 74 ; ease     print t
+0279: 68 65 20 6b 65 72 6e 65 6c 20 72 65 6c 65 61 73 ; he kernel releas
+0289: 65 0a 20 20 2d 76 2c 20 2d 2d 6b 65 72 6e 65 6c ; e.  -v, --kernel
+0299: 2d 76 65 72 73 69 6f 6e 20 20 20 20 20 70 72 69 ; -version     pri
+02a9: 6e 74 20 74 68 65 20 6b 65 72 6e 65 6c 20 76 65 ; nt the kernel ve
+02b9: 72 73 69 6f 6e 0a 20 20 2d 6d 2c 20 2d 2d 6d 61 ; rsion.  -m, --ma
+02c9: 63 68 69 6e 65 20 20 20 20 20 20 20 20 20 20 20 ; chine           
+02d9: 20 70 72 69 6e 74 20 74 68 65 20 6d 61 63 68 69 ;  print the machi
+02e9: 6e 65 20 68 61 72 64 77 61 72 65 20 6e 61 6d 65 ; ne hardware name
+02f9: 0a 20 20 2d 70 2c 20 2d 2d 70 72 6f 63 65 73 73 ; .  -p, --process
+0309: 6f 72 20 20 20 20 20 20 20 20 20 20 70 72 69 6e ; or          prin
+0319: 74 20 74 68 65 20 70 72 6f 63 65 73 73 6f 72 20 ; t the processor 
+0329: 74 79 70 65 20 28 6e 6f 6e 2d 70 6f 72 74 61 62 ; type (non-portab
+0339: 6c 65 29 0a 20 20 2d 69 2c 20 2d 2d 68 61 72 64 ; le).  -i, --hard
+0349: 77 61 72 65 2d 70 6c 61 74 66 6f 72 6d 20 20 70 ; ware-platform  p
+0359: 72 69 6e 74 20 74 68 65 20 68 61 72 64 77 61 72 ; rint the hardwar
+0369: 65 20 70 6c 61 74 66 6f 72 6d 20 28 6e 6f 6e 2d ; e platform (non-
+0379: 70 6f 72 74 61 62 6c 65 29 0a 20 20 2d 6f 2c 20 ; portable).  -o, 
+0389: 2d 2d 6f 70 65 72 61 74 69 6e 67 2d 73 79 73 74 ; --operating-syst
+0399: 65 6d 20 20 20 70 72 69 6e 74 20 74 68 65 20 6f ; em   print the o
+03a9: 70 65 72 61 74 69 6e 67 20 73 79 73 74 65 6d 0a ; perating system.
+03b9: 20 20 20 20 20 20 2d 2d 68 65 6c 70 20 20 20 20 ;       --help    
+03c9: 20 20 20 20 64 69 73 70 6c 61 79 20 74 68 69 73 ;     display this
+03d9: 20 68 65 6c 70 20 61 6e 64 20 65 78 69 74 0a 20 ;  help and exit. 
+03e9: 20 20 20 20 20 2d 2d 76 65 72 73 69 6f 6e 20 20 ;      --version  
+03f9: 20 20 20 6f 75 74 70 75 74 20 76 65 72 73 69 6f ;    output versio
+0409: 6e 20 69 6e 66 6f 72 6d 61 74 69 6f 6e 20 61 6e ; n information an
+0419: 64 20 65 78 69 74 0a                            ; d exit.
+; gnu_linux (10 bytes) @ 0x0420
+0420: 47 4e 55 2f 4c 69 6e 75 78 00                   ; GNU/Linux
+; unknown (7 bytes) @ 0x042a
+042a: 75 6e 6b 6e 6f 77 6e                            ; unknown
+; nl (1 byte) @ 0x0431
+0431: 0a                                              ; newline
+; sp (1 byte) @ 0x0432
+0432: 20                                              ; space
+; colon (7 bytes) @ 0x0433
+0433: 75 6e 61 6d 65 3a 20                            ; uname: 
+; extra (15 bytes) @ 0x043a
+043a: 65 78 74 72 61 20 6f 70 65 72 61 6e 64 20 27    ; extra operand '
+; quote_nl (2 bytes) @ 0x0449
+0449: 27 0a                                           ; '\n
+; try_help (41 bytes) @ 0x044b
+044b: 54 72 79 20 27 75 6e 61 6d 65 20 2d 2d 68 65 6c ; Try 'uname --hel
+045b: 70 27 20 66 6f 72 20 6d 6f 72 65 20 69 6e 66 6f ; p' for more info
+046b: 72 6d 61 74 69 6f 6e 2e 0a                      ; rmation..
+; inval (19 bytes) @ 0x0474
+0474: 69 6e 76 61 6c 69 64 20 6f 70 74 69 6f 6e 20 2d ; invalid option -
+0484: 2d 20 27                                        ; - '
+; unrec (21 bytes) @ 0x0487
+0487: 75 6e 72 65 63 6f 67 6e 69 7a 65 64 20 6f 70 74 ; unrecognized opt
+0497: 69 6f 6e 20 27                                  ; ion '
+; help_s (4 bytes) @ 0x049c
+049c: 68 65 6c 70                                     ; help
+; version_s (7 bytes) @ 0x04a0
+04a0: 76 65 72 73 69 6f 6e                            ; version
+; all_s (3 bytes) @ 0x04a7
+04a7: 61 6c 6c                                        ; all
+; kernel_name (11 bytes) @ 0x04aa
+04aa: 6b 65 72 6e 65 6c 2d 6e 61 6d 65                ; kernel-name
+; nodename (8 bytes) @ 0x04b5
+04b5: 6e 6f 64 65 6e 61 6d 65                         ; nodename
+; kernel_release (14 bytes) @ 0x04bd
+04bd: 6b 65 72 6e 65 6c 2d 72 65 6c 65 61 73 65       ; kernel-release
+; kernel_version (14 bytes) @ 0x04cb
+04cb: 6b 65 72 6e 65 6c 2d 76 65 72 73 69 6f 6e       ; kernel-version
+; machine (7 bytes) @ 0x04d9
+04d9: 6d 61 63 68 69 6e 65                            ; machine
+; processor (9 bytes) @ 0x04e0
+04e0: 70 72 6f 63 65 73 73 6f 72                      ; processor
+; hardware (17 bytes) @ 0x04e9
+04e9: 68 61 72 64 77 61 72 65 2d 70 6c 61 74 66 6f 72 ; hardware-platfor
+04f9: 6d                                              ; m
+; os (16 bytes) @ 0x04fa
+04fa: 6f 70 65 72 61 74 69 6e 67 2d 73 79 73 74 65 6d ; operating-system
