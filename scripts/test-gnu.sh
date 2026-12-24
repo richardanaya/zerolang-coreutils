@@ -37,6 +37,12 @@ tests_for() {
     sleep) echo "misc/sleep.sh" ;;
     readlink) echo "readlink/can-e.sh readlink/can-f.sh readlink/can-m.sh readlink/multi.sh readlink/readlink-fp-loop.sh readlink/readlink-root.sh readlink/rl-1.sh" ;;
     mktemp) echo "misc/mktemp.pl" ;;
+    arch) echo "misc/arch.sh" ;;
+    tty) echo "tty/tty.sh" ;;
+    id) echo "id/uid.sh id/zero.sh id/gnu-zero-uids.sh id/setgid.sh id/context.sh id/no-context.sh id/smack.sh" ;;
+    groups) echo "groups/groups-dash.sh groups/groups-process-all.sh groups/groups-version.sh" ;;
+    realpath) echo "misc/realpath.sh" ;;
+    pathchk) echo "misc/pathchk.sh" ;;
     *) echo "" ;;
   esac
 }
@@ -45,6 +51,9 @@ parity_check() {
   util=$1
   bin=$2
   gnu=/usr/bin/$util
+  if [ "$util" = uptime ] && [ -x "$DEPS/gnu-uptime" ]; then
+    gnu="$DEPS/gnu-uptime"
+  fi
   if [ ! -x "$gnu" ]; then
     echo "SKIP parity $util (no $gnu)"
     return 0
@@ -77,14 +86,31 @@ cases = {
     "unlink": [],
     "link": [],
     "wc": [],
+    "arch": [[], ["--help"], ["extra"]],
+    "hostid": [[], ["extra"]],
+    "tty": [[], ["-s"], ["extra"]],
+    "logname": [[], ["extra"]],
+    "id": [[], ["-u"], ["-g"], ["-G"], ["-un"], ["-nG"], ["ubuntu"], ["+1000"], ["-Gn", "ubuntu"]],
+    "groups": [[], ["ubuntu"], [":invalid"], [":1", ":2", ":3"]],
+    "users": [[]],
+    "realpath": [["."], ["/"], ["//"], ["-m", "no-such-realpath-path"], ["-sm", "--relative-to=/", "/usr"], ["-sm", "--relative-to=/usr", "/"]],
+    "pathchk": [["ok-path"], ["-p", ""], ["-P", ""]],
+    "uptime": [[]],
 }
 fail = 0
 for args in cases.get(util, []):
     z = run(zl, args)
     g = run(gnu, args)
+    if z != g and util == "uptime":
+        # Clock, uptime minutes, and load averages can move between the two runs.
+        z = run(zl, args)
+        g = run(gnu, args)
     if z != g:
         fail += 1
         print(f"parity mismatch {util} {args}: zl={z[0]} gnu={g[0]}")
+        if util == "uptime":
+            print(f"  zl={z[1]!r}")
+            print(f"  gnu={g[1]!r}")
 if util == "yes":
     z = subprocess.run(f"{zl} | head -n 3", shell=True, stdout=subprocess.PIPE)
     g = subprocess.run(f"{gnu} | head -n 3", shell=True, stdout=subprocess.PIPE)
@@ -147,8 +173,7 @@ run_util() {
     return 1
   fi
 
-  # uname has no dedicated GNU coreutils 9.4 test. tests/misc/arch.sh checks
-  # the arch program, which this repository does not implement.
+  # uname has no dedicated GNU coreutils 9.4 test. tests/misc/arch.sh checks arch.
   if [ "$util" = uname ]; then
     echo "GNU coreutils $VERSION uname tests"
     echo "source: $URL"
@@ -189,6 +214,24 @@ run_util() {
       ln -sf /bin/pwd "$suite/src/pwd"
       built_programs="readlink pwd printf getlimits"
       ;;
+    arch)
+      # arch.sh compares arch output with uname -m.
+      ln -sf /usr/bin/uname "$suite/src/uname"
+      built_programs="arch uname printf getlimits"
+      ;;
+    groups)
+      # groups-version.sh compares groups --version with id --version.
+      if [ ! -x "$ROOT/build/id" ]; then
+        "$ROOT/scripts/build.sh" id
+      fi
+      cp "$ROOT/build/id" "$suite/src/id"
+      chmod +x "$suite/src/id"
+      built_programs="groups id printf getlimits"
+      ;;
+    realpath)
+      link_helper "$suite" stat
+      built_programs="realpath stat printf getlimits"
+      ;;
   esac
   cat > "$suite/src/getlimits" << 'EOF'
 #!/bin/sh
@@ -207,6 +250,21 @@ EOF
   echo "GNU coreutils $VERSION $util tests"
   if [ -z "$tests" ]; then
     echo "no dedicated GNU 9.4 test file for $util; running parity against /usr/bin/$util"
+    if [ "$util" = uptime ]; then
+      echo "host /usr/bin/uptime is procps-ng, not GNU coreutils; parity uses GNU coreutils $VERSION uptime"
+      if [ ! -x "$DEPS/gnu-uptime" ]; then
+        cc=gcc
+        if command -v gcc-14 >/dev/null 2>&1; then
+          cc=gcc-14
+        fi
+        if [ ! -f "$SRC/Makefile" ]; then
+          (cd "$SRC" && CC="$cc" ./configure --disable-nls)
+        fi
+        # A full make creates the gnulib headers that src/uptime includes.
+        make -C "$SRC" -j"$(nproc)" CC="$cc" CFLAGS="-g -O2 -std=gnu17"
+        cp "$SRC/src/uptime" "$DEPS/gnu-uptime"
+      fi
+    fi
     if parity_check "$util" "$bin"; then
       pass=1
       echo "PASS parity-$util"
