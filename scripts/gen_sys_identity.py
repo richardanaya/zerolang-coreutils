@@ -494,6 +494,9 @@ def emit_hostid() -> None:
     a.or_rr(RAX, RCX)
     a.shl_ri(RDX, 24)
     a.or_rr(RAX, RDX)
+    # The 64-bit shifts above leave the original address bits above bit 31.
+    # Clear them before the 16-bit rotate, or those bits fall back into the id.
+    a.raw("89 c0")
     a.mov_rr(RDX, RAX)
     a.shl_ri(RAX, 16)
     a.shr_ri(RDX, 16)

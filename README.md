@@ -239,7 +239,7 @@ Startup is the hyperfine mean of `--version`. Sizes are the packed ZeroLang bina
 | Utility | GNU startup | ZeroLang startup | uutils startup | GNU bytes | ZeroLang bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | arch | 467.7 µs | 106.8 µs | 856.3 µs | 35,336 | 5,676 |
-| hostid | 462.8 µs | 140.6 µs | 946.5 µs | 35,336 | 6,498 |
+| hostid | 462.8 µs | 140.6 µs | 946.5 µs | 35,336 | 6,500 |
 | tty | 470.2 µs | 128.7 µs | 896.2 µs | 35,336 | 7,411 |
 | logname | 461.1 µs | 122.8 µs | 890.8 µs | 35,336 | 6,529 |
 | id | 567.4 µs | 128.3 µs | 1,039.3 µs | 39,432 | 20,016 |
