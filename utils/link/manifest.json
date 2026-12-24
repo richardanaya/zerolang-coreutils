@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/link",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:746a28777b62885c3b1ff96361e55083a491d954183137d4b53c59f57295ce4c",
+    "project.json": "sha256:b05cce202115542f0fa69210e290e99163d45e10895a293cad45593e723e0746",
+    "src/x86_64/link.hex": "sha256:830105574e9f5434e1c325e034b3a34b2890db8d7ce9c7354a8444637fce5a74",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:77e18e09c7f19e1d1eb05a02fcaac8a4d7eb2ad683eb6d798c3b9628f6dadf0a",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

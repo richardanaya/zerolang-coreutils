@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/pwd",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:58633070e3b6339b599aa0a3bc323b61b139e9a80f42afb0d58aeea1d65460ec",
+    "project.json": "sha256:80563a3e1594e7a493df198a3e2e11f2c69561604e2acdef999764fc167f810d",
+    "src/x86_64/pwd.hex": "sha256:319061ee3f57e914e48079007569e8e8a200a21dc587e21b31a32e429e83de04",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:257774099da1b2fd549866620646e03c2a3bdb8eb175b62a472bd92c7404ed55",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

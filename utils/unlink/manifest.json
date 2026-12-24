@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/unlink",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:fd05617b10f253e8a2b57f25abc5170b27118e698c1b8629c0ddf1326b4298b5",
+    "project.json": "sha256:1134215bb7d98f010da48b609c7c89ee9c7c23cb4608e76b447f2bf4617be7d5",
+    "src/x86_64/unlink.hex": "sha256:e43c681b1c7d4afe6c7511c622072bd09dec201f5cd5aba10dc9bc60739a65f9",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:0dd49098d84899fe281c138e9de627346ce142b0ba7e7eced7123a6b3a9481d2",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}
