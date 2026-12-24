@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Standalone Linux x86-64 `cat` for zerolang-coreutils. The program is a static PIE ELF64 image authored as hex in `src/x86_64/cat.hex` (headers and read-only strings) and `src/x86_64/code.hex`. It is packed with `zero pack` and checked with `zero verify-elf --layout standalone --require-guard-gaps`.
+Standalone Linux x86-64 `cat` for zerolang-coreutils. The complete ELF64 image is the instruction-framed hex file `src/x86_64/cat.hex`. It is packed with `zero pack --file` and checked with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
 
 ## Behavior
 

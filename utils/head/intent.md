@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Standalone Linux x86-64 `head` for zerolang-coreutils. Static PIE ELF64 packed from `src/x86_64/head.hex` and `src/x86_64/code.hex`.
+Standalone Linux x86-64 `head` for zerolang-coreutils. The complete ELF64 image is the instruction-framed hex file `src/x86_64/head.hex`.
 
 ## Behavior
 
