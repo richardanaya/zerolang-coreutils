@@ -22,4 +22,5 @@ if [ ! -x "$BIN" ]; then
   exit 1
 fi
 
+zero catalog validate --dir "$PROJECT"
 zero verify-elf --elf "$BIN" --project "$PROJECT" --layout standalone --require-guard-gaps --json

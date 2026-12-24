@@ -610,7 +610,40 @@ def finish_image(name: str, strings: Strings, asm: Asm, syscalls: list[str],
         ";   then zero gap filled by zero pack",
         f";   0x1000..        {name}_main at vaddr 0x2000",
     ]
-    (util_dir / "src" / "x86_64" / f"{name}.hex").write_text(ro_hex(ro, header_comment))
     code_comment = f"; === {name}_main at file 0x1000 / vaddr 0x2000 ==="
-    (util_dir / "src" / "x86_64" / "code.hex").write_text(asm.hex_text(code_comment))
+    hex_path = util_dir / "src" / "x86_64" / f"{name}.hex"
+    hex_path.write_text(ro_hex(ro, header_comment) + asm.hex_text(code_comment))
+    stale = util_dir / "src" / "x86_64" / "code.hex"
+    if stale.exists():
+        stale.unlink()
+    write_manifest(util_dir, name)
     return len(code)
+
+
+def write_manifest(util_dir: Path, name: str) -> None:
+    import hashlib
+    import json
+
+    def sha(path: Path) -> str:
+        return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+
+    files = {
+        "intent.md": sha(util_dir / "intent.md"),
+        "project.json": sha(util_dir / "project.json"),
+        f"src/x86_64/{name}.hex": sha(util_dir / "src" / "x86_64" / f"{name}.hex"),
+        "tests/public.json": sha(util_dir / "tests" / "public.json"),
+    }
+    sealed = sorted((path, digest) for path, digest in files.items() if not path.startswith("tests/"))
+    tests = sorted((path, digest) for path, digest in files.items() if path.startswith("tests/"))
+    bundle = "kind program\n" + "".join(f"{path} {digest}\n" for path, digest in sealed)
+    test_lines = "".join(f"{path} {digest}\n" for path, digest in tests)
+    manifest = {
+        "schema": "zerolang-manifest-v2",
+        "kind": "program",
+        "id": f"utils/{name}",
+        "version": "0.0.0",
+        "files": files,
+        "bundle_digest": "sha256:" + hashlib.sha256(bundle.encode()).hexdigest(),
+        "tests_digest": "sha256:" + hashlib.sha256(test_lines.encode()).hexdigest(),
+    }
+    (util_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

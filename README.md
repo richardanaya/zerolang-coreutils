@@ -10,11 +10,11 @@ The tiny batch adds `true`, `false`, `yes`, `echo`, `basename`, `dirname`, `prin
 
 ```text
 utils/wc/
+  manifest.json             zerolang-manifest-v2 program seal
   intent.md                 behavior and limits
   project.json              ranges and allowed syscalls
   tests/public.json         ZeroLang project tests
-  src/x86_64/wc.hex         ELF header and read-only strings
-  src/x86_64/code.hex       wc_main
+  src/x86_64/wc.hex         instruction-framed ELF header, strings, and wc_main
 scripts/
   install-zero.sh
   build.sh
@@ -23,7 +23,7 @@ scripts/
   bench.sh
 ```
 
-More utilities can be added under `utils/<name>/` with the same files. `scripts/build.sh` concatenates the header source and `code.hex`, then packs the image.
+More utilities can be added under `utils/<name>/` with the same files. `scripts/build.sh` packs `utils/<name>/src/x86_64/<name>.hex` directly.
 
 ## Build, verify, test, benchmark
 
@@ -40,6 +40,7 @@ make bench
 `make verify` runs:
 
 ```sh
+zero catalog validate --dir utils/wc
 zero verify-elf --elf build/wc --project utils/wc --layout standalone --require-guard-gaps --json
 ```
 
@@ -59,7 +60,7 @@ Suite: GNU coreutils 9.4, `tests/wc` from `https://ftp.gnu.org/gnu/coreutils/cor
 
 Passing tests: `wc.pl`, `wc-files0-from.pl`, `wc-files0.sh`, `wc-nbsp.sh`, `wc-parallel.sh`, `wc-proc.sh`, `wc-total.sh`.
 
-`zero verify-elf --layout standalone --require-guard-gaps` reported `verified` for the packed `build/wc` image.
+`zero catalog validate --dir utils/wc` and `zero verify-elf --layout standalone --require-guard-gaps` both passed for `wc`.
 
 ## Performance and binary size
 
@@ -118,7 +119,7 @@ GNU coreutils 9.4 tests, plus a parity check against `/usr/bin/<name>` when GNU 
 | unlink | parity with `/usr/bin/unlink` | 1 | 0 | 0 |
 | link | parity with `/usr/bin/link` | 1 | 0 | 0 |
 
-`zero verify-elf --layout standalone --require-guard-gaps` reported `verified` for every packed binary in this batch.
+`zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps` both passed for every utility in this batch.
 
 Startup is the hyperfine mean of `--version`. Sizes are the packed ZeroLang binary and the GNU single-utility binary. Full tables are in `benchmarks/tiny.md`.
 

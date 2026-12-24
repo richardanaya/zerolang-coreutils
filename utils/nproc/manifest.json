@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/nproc",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:6e036573c194946baf7cf17902b4d4198ff9056acabc9b5b29db25c7c29f372b",
+    "project.json": "sha256:5422855b04aab5b73d70f19b0c4dd6a2462c08e33beaef68f3f6fa3353fcbc9f",
+    "src/x86_64/nproc.hex": "sha256:5b1aa2e47dcde81469d0c5262f1f3a4120fc556bc1f60c97590c7f3feca43b78",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:fc41b792fdc4a8fedac82e7da81cfe3893120434c22a3f7288294cd273d8c6d8",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

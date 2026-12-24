@@ -290,7 +290,7 @@ def intent(name: str, summary: str, syscalls: list[str]) -> str:
 
 ## Purpose
 
-Standalone Linux x86-64 `{name}` for zerolang-coreutils. The program is a static PIE ELF64 image authored as hex in `src/x86_64/{name}.hex` (headers and read-only strings) and `src/x86_64/code.hex` (`{name}_main`). It is packed with `zero pack` and checked with `zero verify-elf --layout standalone --require-guard-gaps`.
+Standalone Linux x86-64 `{name}` for zerolang-coreutils. The program is a static PIE ELF64 image authored as one instruction-framed hex file `src/x86_64/{name}.hex` (ELF headers, read-only strings, and `{name}_main`). It is packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
 
 ## Users
 
