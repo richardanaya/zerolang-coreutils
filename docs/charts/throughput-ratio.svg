@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="1094" viewBox="0 0 1180 1094" role="img" aria-label="Throughput ratio versus GNU">
+<rect width="1180" height="1094" fill="#ffffff"/>
+<rect x="0.5" y="0.5" width="1179" height="1093" fill="none" stroke="#d0d7de"/>
+<style>text{font-family:ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif;fill:#1f2328}</style>
+<text x="28.0" y="36.0" font-size="22" font-weight="700" text-anchor="start" fill="#1f2328">Bulk and workload time versus GNU coreutils 9.4</text>
+<text x="28.0" y="60.0" font-size="13" font-weight="400" text-anchor="start" fill="#59636e">Log scale. Left of 1.0×: ZeroLang faster. Right of 1.0×: ZeroLang slower. Ratio = ZeroLang mean / GNU mean.</text>
+<rect x="28" y="76" width="14" height="10" fill="#0b6e4f"/>
+<text x="48.0" y="86.0" font-size="12" font-weight="600" text-anchor="start" fill="#0b6e4f">ZeroLang faster</text>
+<rect x="180" y="76" width="14" height="10" fill="#b42318"/>
+<text x="200.0" y="86.0" font-size="12" font-weight="600" text-anchor="start" fill="#b42318">ZeroLang slower</text>
+<line x1="503.5" y1="120" x2="503.5" y2="1008" stroke="#d0d7de" stroke-width="1"/>
+<text x="503.5" y="114.0" font-size="11" font-weight="400" text-anchor="middle" fill="#59636e">0.25×</text>
+<line x1="576.2" y1="120" x2="576.2" y2="1008" stroke="#d0d7de" stroke-width="1"/>
+<text x="576.2" y="114.0" font-size="11" font-weight="400" text-anchor="middle" fill="#59636e">0.5×</text>
+<line x1="649.0" y1="120" x2="649.0" y2="1008" stroke="#1f2328" stroke-width="1.6"/>
+<text x="649.0" y="114.0" font-size="11" font-weight="600" text-anchor="middle" fill="#59636e">1×</text>
+<line x1="721.8" y1="120" x2="721.8" y2="1008" stroke="#d0d7de" stroke-width="1"/>
+<text x="721.8" y="114.0" font-size="11" font-weight="400" text-anchor="middle" fill="#59636e">2×</text>
+<line x1="794.5" y1="120" x2="794.5" y2="1008" stroke="#d0d7de" stroke-width="1"/>
+<text x="794.5" y="114.0" font-size="11" font-weight="400" text-anchor="middle" fill="#59636e">4×</text>
+<line x1="867.3" y1="120" x2="867.3" y2="1008" stroke="#d0d7de" stroke-width="1"/>
+<text x="867.3" y="114.0" font-size="11" font-weight="400" text-anchor="middle" fill="#59636e">8×</text>
+<line x1="940.1" y1="120" x2="940.1" y2="1008" stroke="#d0d7de" stroke-width="1"/>
+<text x="940.1" y="114.0" font-size="11" font-weight="400" text-anchor="middle" fill="#59636e">16×</text>
+<line x1="1012.9" y1="120" x2="1012.9" y2="1008" stroke="#d0d7de" stroke-width="1"/>
+<text x="1012.9" y="114.0" font-size="11" font-weight="400" text-anchor="middle" fill="#59636e">32×</text>
+<line x1="1085.6" y1="120" x2="1085.6" y2="1008" stroke="#d0d7de" stroke-width="1"/>
+<text x="1085.6" y="114.0" font-size="11" font-weight="400" text-anchor="middle" fill="#59636e">64×</text>
+<line x1="1158.4" y1="120" x2="1158.4" y2="1008" stroke="#d0d7de" stroke-width="1"/>
+<text x="1158.4" y="114.0" font-size="11" font-weight="400" text-anchor="middle" fill="#59636e">128×</text>
+<line x1="1231.2" y1="120" x2="1231.2" y2="1008" stroke="#d0d7de" stroke-width="1"/>
+<text x="1231.2" y="114.0" font-size="11" font-weight="400" text-anchor="middle" fill="#59636e">256×</text>
+<rect x="16" y="128" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="143.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">wc  default 32 MiB</text>
+<rect x="487.9" y="134" width="161.1" height="10" fill="#0b6e4f"/>
+<text x="1156.0" y="143.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">0.22×</text>
+<text x="238.0" y="165.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">wc  -c 32 MiB</text>
+<rect x="508.4" y="156" width="140.6" height="10" fill="#0b6e4f"/>
+<text x="1156.0" y="165.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">0.26×</text>
+<rect x="16" y="172" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="187.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">truncate  truncate -s 0</text>
+<rect x="514.1" y="178" width="134.9" height="10" fill="#0b6e4f"/>
+<text x="1156.0" y="187.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">0.28×</text>
+<text x="238.0" y="209.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">ln  ln -sfn</text>
+<rect x="526.6" y="200" width="122.4" height="10" fill="#0b6e4f"/>
+<text x="1156.0" y="209.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">0.31×</text>
+<rect x="16" y="216" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="231.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">head  first 16 MiB</text>
+<rect x="597.6" y="222" width="51.4" height="10" fill="#0b6e4f"/>
+<text x="1156.0" y="231.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">0.61×</text>
+<text x="238.0" y="253.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">env  env true</text>
+<rect x="604.3" y="244" width="44.7" height="10" fill="#0b6e4f"/>
+<text x="1156.0" y="253.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">0.65×</text>
+<rect x="16" y="260" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="275.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">tee  8 MiB</text>
+<rect x="631.6" y="266" width="17.4" height="10" fill="#0b6e4f"/>
+<text x="1156.0" y="275.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">0.85×</text>
+<text x="238.0" y="297.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">sum  16 MiB</text>
+<rect x="644.6" y="288" width="4.4" height="10" fill="#0b6e4f"/>
+<text x="1156.0" y="297.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">0.96×</text>
+<rect x="16" y="304" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="319.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">yes  64 MiB</text>
+<rect x="646.8" y="310" width="2.2" height="10" fill="#0b6e4f"/>
+<text x="1156.0" y="319.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">0.98×</text>
+<text x="238.0" y="341.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">cat  copy 32 MiB</text>
+<rect x="649.0" y="332" width="8.9" height="10" fill="#b42318"/>
+<text x="1156.0" y="341.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">1.09×</text>
+<rect x="16" y="348" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="363.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">wc  -l 32 MiB</text>
+<rect x="649.0" y="354" width="44.0" height="10" fill="#b42318"/>
+<text x="1156.0" y="363.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">1.52×</text>
+<text x="238.0" y="385.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">comm  2x 200k lines</text>
+<rect x="649.0" y="376" width="58.6" height="10" fill="#b42318"/>
+<text x="1156.0" y="385.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">1.75×</text>
+<rect x="16" y="392" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="407.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">tr  upcase 32 MiB</text>
+<rect x="649.0" y="398" width="70.2" height="10" fill="#b42318"/>
+<text x="1156.0" y="407.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">1.95×</text>
+<text x="238.0" y="429.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">b2sum  16 MiB</text>
+<rect x="649.0" y="420" width="85.6" height="10" fill="#b42318"/>
+<text x="1156.0" y="429.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">2.26×</text>
+<rect x="16" y="436" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="451.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">fold  8 MiB</text>
+<rect x="649.0" y="442" width="89.5" height="10" fill="#b42318"/>
+<text x="1156.0" y="451.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">2.35×</text>
+<text x="238.0" y="473.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">sha384sum  16 MiB</text>
+<rect x="649.0" y="464" width="105.1" height="10" fill="#b42318"/>
+<text x="1156.0" y="473.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">2.72×</text>
+<rect x="16" y="480" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="495.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">sha512sum  16 MiB</text>
+<rect x="649.0" y="486" width="108.0" height="10" fill="#b42318"/>
+<text x="1156.0" y="495.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">2.80×</text>
+<text x="238.0" y="517.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">md5sum  16 MiB</text>
+<rect x="649.0" y="508" width="114.8" height="10" fill="#b42318"/>
+<text x="1156.0" y="517.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">2.98×</text>
+<rect x="16" y="524" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="539.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">cut  field 32 MiB</text>
+<rect x="649.0" y="530" width="140.2" height="10" fill="#b42318"/>
+<text x="1156.0" y="539.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">3.80×</text>
+<text x="238.0" y="561.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">shuf  shuffle 8 MiB</text>
+<rect x="649.0" y="552" width="151.8" height="10" fill="#b42318"/>
+<text x="1156.0" y="561.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">4.25×</text>
+<rect x="16" y="568" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="583.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">od  hex dump 1 MiB</text>
+<rect x="649.0" y="574" width="152.8" height="10" fill="#b42318"/>
+<text x="1156.0" y="583.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">4.29×</text>
+<text x="238.0" y="605.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">uniq  900k lines</text>
+<rect x="649.0" y="596" width="168.2" height="10" fill="#b42318"/>
+<text x="1156.0" y="605.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">4.96×</text>
+<rect x="16" y="612" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="627.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">paste  2x 200k lines</text>
+<rect x="649.0" y="618" width="172.9" height="10" fill="#b42318"/>
+<text x="1156.0" y="627.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">5.19×</text>
+<text x="238.0" y="649.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">join  2x 200k lines</text>
+<rect x="649.0" y="640" width="182.9" height="10" fill="#b42318"/>
+<text x="1156.0" y="649.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">5.71×</text>
+<rect x="16" y="656" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="671.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">fmt  8 MiB</text>
+<rect x="649.0" y="662" width="190.5" height="10" fill="#b42318"/>
+<text x="1156.0" y="671.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">6.14×</text>
+<text x="238.0" y="693.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">nl  number 32 MiB</text>
+<rect x="649.0" y="684" width="210.1" height="10" fill="#b42318"/>
+<text x="1156.0" y="693.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">7.40×</text>
+<rect x="16" y="700" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="715.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">sha1sum  16 MiB</text>
+<rect x="649.0" y="706" width="218.4" height="10" fill="#b42318"/>
+<text x="1156.0" y="715.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">8.01×</text>
+<text x="238.0" y="737.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">cksum  16 MiB</text>
+<rect x="649.0" y="728" width="232.5" height="10" fill="#b42318"/>
+<text x="1156.0" y="737.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">9.16×</text>
+<rect x="16" y="744" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="759.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">sha256sum  16 MiB</text>
+<rect x="649.0" y="750" width="234.8" height="10" fill="#b42318"/>
+<text x="1156.0" y="759.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">9.36×</text>
+<text x="238.0" y="781.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">sha224sum  16 MiB</text>
+<rect x="649.0" y="772" width="240.0" height="10" fill="#b42318"/>
+<text x="1156.0" y="781.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">9.84×</text>
+<rect x="16" y="788" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="803.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">tac  reverse 32 MiB</text>
+<rect x="649.0" y="794" width="271.8" height="10" fill="#b42318"/>
+<text x="1156.0" y="803.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">13.3×</text>
+<text x="238.0" y="825.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">timeout  timeout 1 true</text>
+<rect x="649.0" y="816" width="317.1" height="10" fill="#b42318"/>
+<text x="1156.0" y="825.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">20.5×</text>
+<rect x="16" y="832" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="847.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">seq  seq 1..200000</text>
+<rect x="649.0" y="838" width="334.5" height="10" fill="#b42318"/>
+<text x="1156.0" y="847.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">24.2×</text>
+<text x="238.0" y="869.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">tail  8 MiB</text>
+<rect x="649.0" y="860" width="382.0" height="10" fill="#b42318"/>
+<text x="1156.0" y="869.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">38.0×</text>
+<rect x="16" y="876" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="891.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">unexpand  8 MiB</text>
+<rect x="649.0" y="882" width="402.4" height="10" fill="#b42318"/>
+<text x="1156.0" y="891.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">46.2×</text>
+<text x="238.0" y="913.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">expand  8 MiB</text>
+<rect x="649.0" y="904" width="406.7" height="10" fill="#b42318"/>
+<text x="1156.0" y="913.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">48.1×</text>
+<rect x="16" y="920" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="935.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">base64  encode 32 MiB</text>
+<rect x="649.0" y="926" width="409.3" height="10" fill="#b42318"/>
+<text x="1156.0" y="935.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">49.3×</text>
+<text x="238.0" y="957.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">base32  encode 32 MiB</text>
+<rect x="649.0" y="948" width="411.1" height="10" fill="#b42318"/>
+<text x="1156.0" y="957.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">50.2×</text>
+<rect x="16" y="964" width="1148" height="22" fill="#f6f8fa"/>
+<text x="238.0" y="979.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">split  8 MiB by 1 MiB</text>
+<rect x="649.0" y="970" width="483.9" height="10" fill="#b42318"/>
+<text x="1156.0" y="979.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">100.4×</text>
+<text x="238.0" y="1001.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">basenc  16 MiB</text>
+<rect x="649.0" y="992" width="609.8" height="10" fill="#b42318"/>
+<text x="1156.0" y="1001.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">333.0×</text>
+<text x="28.0" y="1066.0" font-size="12" font-weight="400" text-anchor="start" fill="#59636e">Workloads differ by utility; compare each bar with GNU on that same input. basenc reads and writes one byte per syscall (332.6× slower on 16 MiB).</text>
+</svg>
