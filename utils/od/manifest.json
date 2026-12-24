@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/od",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:cd8856182b3ff779fca9e46a9dca82bafc95fc4b49581116e759bd65949ed9e2",
+    "project.json": "sha256:53442352b8e94f1687d6c00ab61b211f11023868f4e58c01137ace66b1542b7c",
+    "src/x86_64/od.hex": "sha256:aac3549c5c6a1f72d703660a04447772b4ae34b355d47b5b46231f90bd9a70c5",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:f8787cb9d14d4c54326279af347b279c73a13aa686e91ab705918bc1496f3cca",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

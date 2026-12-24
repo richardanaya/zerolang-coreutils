@@ -1,0 +1,19 @@
+{
+  "schema": "zerolang-project-v1",
+  "target": "linux-x86_64",
+  "abi": "zerolang-module-v1",
+  "ranges": [
+    {
+      "range_id": "pathchk_main",
+      "file_offset": 4096,
+      "capacity": 6844,
+      "used_length": 6844,
+      "allowed_edges": []
+    }
+  ],
+  "allowed_syscalls": [
+    "exit_group",
+    "newfstatat",
+    "write"
+  ]
+}

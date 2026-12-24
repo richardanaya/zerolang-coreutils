@@ -1,0 +1,21 @@
+{
+  "schema": "zerolang-project-v1",
+  "target": "linux-x86_64",
+  "abi": "zerolang-module-v1",
+  "ranges": [
+    {
+      "range_id": "cksum_main",
+      "file_offset": 4096,
+      "capacity": 57112,
+      "used_length": 57112,
+      "allowed_edges": []
+    }
+  ],
+  "allowed_syscalls": [
+    "close",
+    "exit_group",
+    "openat",
+    "read",
+    "write"
+  ]
+}

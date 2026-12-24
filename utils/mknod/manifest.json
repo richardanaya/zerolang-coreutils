@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/mknod",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:4b30fe065b6c5a52c96428eab5a78363b0c20f59640ca3e26a0a6ce7a76a1cb8",
+    "project.json": "sha256:413c44c4a474f3a1052b848fd9f33a17a778e658b0cdba374eb96d13195387d7",
+    "src/x86_64/mknod.hex": "sha256:ba09fd71d3f7e36944d47a3c0794f59ce0f9eec042cb90e4ac3131575d60bbd5",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:f9ed5d10c16b7384f4c3d7611bc3f461323367ae8dbff61f522f8bf8ef17d154",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

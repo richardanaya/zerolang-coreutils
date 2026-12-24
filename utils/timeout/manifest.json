@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/timeout",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:303944de96f21afc3b0aaf48eb094fd9acbad64d6fcbee7bf0d7a2e783739bf8",
+    "project.json": "sha256:e20acdc266d87ea2cc4bea79fe42fb9abc43ad22e47d6ae2608482c3dc35e791",
+    "src/x86_64/timeout.hex": "sha256:e02cc3adc6dd2e40c776bd6d06e9e44ec77a3d9ec448cabbdacb2a0d3114612a",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:3e8095f83c5e4354490c09d24bfe9497ce34948732b15cf5c0520bdaa17da6ca",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

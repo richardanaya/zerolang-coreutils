@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/pathchk",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:4dbb0bc5f71f916ba3c17f124ddefcde3921dd35531da7881180c18c5ba2ae09",
+    "project.json": "sha256:52fe56c4d6acfdc4d3583ef43fa253ee381a3db88e28c98d29db3f0a3d8a1af7",
+    "src/x86_64/pathchk.hex": "sha256:a958ddbd6400fcc61bb6be15dddaaf4189883f2b91c4f1f5f8e60becc837c457",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:cd2da58bd4f03262ad106e14299ad8ee22c8a59df2c0233cf131fbcc210dfb95",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

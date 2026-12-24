@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/uptime",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:1380dada01c88c2bd7665a75b681dcb126f327fc597b712fffc47be74917b626",
+    "project.json": "sha256:05973c581b6b059b20cc5d8974c364a160d7294d520f74673b3c90da6a1b265e",
+    "src/x86_64/uptime.hex": "sha256:0fc50bb1f5a2dac8b929ff0c36c5ab5cd6bb81f5ea0a1a25f44d9750d1b4de1a",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:ba134d9361a2361dff6ea94a0601adc027515aed469249a8f32afe228661e4e2",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/sha1sum",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:1ed7a3d612ab1f87d45ca779ff64669ad3fb80ed028bc96d0404ccc293184a4e",
+    "project.json": "sha256:667c1914bf1e94f944a9bf43bc49a4fe98de27b4edab81424e48d4f86c1298f3",
+    "src/x86_64/sha1sum.hex": "sha256:34dc08e82b080fa319fe507bbd415b32c492fb7a0fead017690882efe2786812",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:deaa94e843594cb707e6a7bfb52438f4cabcd0507cf46be21d8ecab708fc41f5",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}
