@@ -1,0 +1,27 @@
+{
+  "schema": "zerolang-project-v1",
+  "target": "linux-x86_64",
+  "abi": "zerolang-module-v1",
+  "ranges": [
+    {
+      "range_id": "lbracket_main",
+      "file_offset": 4096,
+      "capacity": 42550,
+      "used_length": 42550,
+      "allowed_edges": []
+    }
+  ],
+  "allowed_syscalls": [
+    "close",
+    "exit_group",
+    "faccessat",
+    "getegid",
+    "geteuid",
+    "ioctl",
+    "mmap",
+    "newfstatat",
+    "openat",
+    "read",
+    "write"
+  ]
+}

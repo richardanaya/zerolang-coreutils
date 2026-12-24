@@ -37,9 +37,13 @@ SYS_FSYNC = 74
 SYS_FDATASYNC = 75
 SYS_GETCWD = 79
 SYS_CHDIR = 80
+SYS_IOCTL = 16
 SYS_GETUID = 102
+SYS_GETGID = 104
 SYS_GETEUID = 107
+SYS_GETEGID = 108
 SYS_SYNC = 162
+SYS_FACCESSAT = 269
 SYS_SCHED_GETAFFINITY = 204
 SYS_GETDENTS64 = 217
 SYS_EXIT_GROUP = 231
@@ -139,6 +143,7 @@ class Asm:
 
     def lea_base_disp(self, dst, base, disp, comment=""):
         rex = 0x48 | ((dst >> 3) << 2) | (base >> 3)
+        # rsp and r12 need a SIB byte; without it the displacement is decoded as SIB.
         sib = b"\x24" if (base & 7) == 4 else b""
         rm = base & 7
         if disp == 0 and rm != 5:
@@ -431,6 +436,12 @@ class Asm:
             self._emit(bytes([rex, 0x69]) + _modrm(3, dst, dst) + struct.pack("<i", imm),
                        comment or f"imul r{dst}, {imm}")
 
+    def pushfq(self, comment="pushfq"):
+        self._emit(b"\x9c", comment)
+
+    def popfq(self, comment="popfq"):
+        self._emit(b"\x9d", comment)
+
     def push(self, reg, comment=""):
         prefix = b"\x41" if reg >= 8 else b""
         self._emit(prefix + bytes([0x50 + (reg & 7)]), comment or f"push r{reg}")
@@ -529,6 +540,30 @@ class Asm:
     def mul64(self, reg, comment=""):
         rex = 0x48 | (reg >> 3)
         self._emit(bytes([rex, 0xF7]) + _modrm(3, 4, reg), comment or f"mul r{reg}")
+
+    def idiv(self, reg, comment=""):
+        rex = 0x48 | (reg >> 3)
+        self._emit(bytes([rex, 0xF7]) + _modrm(3, 7, reg), comment or f"idiv r{reg}")
+
+    def imul_rr(self, dst, src, comment=""):
+        rex = 0x48 | ((dst >> 3) << 2) | (src >> 3)
+        self._emit(bytes([rex, 0x0F, 0xAF]) + _modrm(3, dst, src),
+                   comment or f"imul r{dst}, r{src}")
+
+    def sar_ri(self, dst, imm, comment=""):
+        rex = 0x48 | (dst >> 3)
+        if imm == 1:
+            self._emit(bytes([rex, 0xD1]) + _modrm(3, 7, dst), comment or f"sar r{dst}, 1")
+        else:
+            self._emit(bytes([rex, 0xC1]) + _modrm(3, 7, dst) + bytes([imm & 63]),
+                       comment or f"sar r{dst}, {imm}")
+
+    def sar_cl(self, dst, comment=""):
+        rex = 0x48 | (dst >> 3)
+        self._emit(bytes([rex, 0xD3]) + _modrm(3, 7, dst), comment or f"sar r{dst}, cl")
+
+    def cdq(self, comment="cdq"):
+        self._emit(b"\x99", comment)
 
     def movzx8_al(self, comment="movzx eax, al"):
         self._emit(b"\x0f\xb6\xc0", comment)

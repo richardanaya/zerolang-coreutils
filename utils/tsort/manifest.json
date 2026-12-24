@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/tsort",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:46d16d5c924ac4d29eb79d8c597c74186b6434fae1ad1360bcb9ec97287e9f8c",
+    "project.json": "sha256:7e4332ba71b4517fa2a07d50c559e9ab26555fed96b34d0854cabd9dba6317b0",
+    "src/x86_64/tsort.hex": "sha256:4d628e4fb5ab2d4b71881a29d77cc6f8d3e2699ab309541017903695fd0bf093",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:cc62f87b092b7119a0757d6e45854ea37d07d47b682e4ed35d5e3833815d12f0",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/factor",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:652e191604ff6285edd5600828c1986043c78385e1e6e69483ec566ffb5f08d8",
+    "project.json": "sha256:9b7b93edf0d53c2e79616247f57cf17ce0cb3f7b9081c6b6f2380b99817ecc8f",
+    "src/x86_64/factor.hex": "sha256:cecd69dac10167dae6ccf9086d309e63127906ed8d9c7aae2a01d4424b101417",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:36e5c01212e90f8ec6457c26b2324d4d82f3d0b8ae517a9e7055ef3406c36557",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}
