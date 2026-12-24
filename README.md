@@ -8,11 +8,11 @@ The MVP is `wc`. It is tested against the GNU coreutils 9.4 `wc` suite and bench
 
 ```text
 utils/wc/
+  manifest.json             zerolang-manifest-v2 seal
   intent.md                 behavior and limits
   project.json              ranges and allowed syscalls
   tests/public.json         ZeroLang project tests
-  src/x86_64/wc.hex         ELF header and read-only strings
-  src/x86_64/code.hex       wc_main
+  src/x86_64/wc.hex         standalone ELF64 program
 scripts/
   install-zero.sh
   build.sh
@@ -21,7 +21,11 @@ scripts/
   bench.sh
 ```
 
-More utilities can be added under `utils/<name>/` with the same files. `scripts/build.sh` concatenates the header source and `code.hex`, then packs the image.
+More utilities can be added under `utils/<name>/` with the same files. Each utility is one instruction-framed hex file, packed directly:
+
+```sh
+zero pack --file utils/wc/src/x86_64/wc.hex --out build/wc --executable
+```
 
 ## Build, verify, test, benchmark
 
@@ -38,6 +42,7 @@ make bench
 `make verify` runs:
 
 ```sh
+zero catalog validate --dir utils/wc
 zero verify-elf --elf build/wc --project utils/wc --layout standalone --require-guard-gaps --json
 ```
 
@@ -57,7 +62,7 @@ Suite: GNU coreutils 9.4, `tests/wc` from `https://ftp.gnu.org/gnu/coreutils/cor
 
 Passing tests: `wc.pl`, `wc-files0-from.pl`, `wc-files0.sh`, `wc-nbsp.sh`, `wc-parallel.sh`, `wc-proc.sh`, `wc-total.sh`.
 
-`zero verify-elf --layout standalone --require-guard-gaps` reported `verified` for the packed `build/wc` image.
+`zero catalog validate --dir utils/wc` reported `valid`. `zero verify-elf --layout standalone --require-guard-gaps` reported `verified` for the packed `build/wc` image.
 
 ## Performance and binary size
 

@@ -4,7 +4,7 @@ set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 UTIL=${1:-wc}
-SRC="$ROOT/utils/$UTIL/src/x86_64"
+SRC="$ROOT/utils/$UTIL/src/x86_64/$UTIL.hex"
 OUTDIR="$ROOT/build"
 OUT="$OUTDIR/$UTIL"
 
@@ -18,14 +18,12 @@ if ! command -v zero >/dev/null 2>&1; then
   fi
 fi
 
-if [ ! -f "$SRC/$UTIL.hex" ] || [ ! -f "$SRC/code.hex" ]; then
-  echo "missing hex sources for $UTIL" >&2
+if [ ! -f "$SRC" ]; then
+  echo "missing hex source for $UTIL" >&2
   exit 1
 fi
 
 mkdir -p "$OUTDIR"
-# The ELF header and strings live in $UTIL.hex; wc_main lives in code.hex.
-# Concatenation is source assembly of authored rulers, not instruction generation.
-cat "$SRC/$UTIL.hex" "$SRC/code.hex" > "$OUTDIR/$UTIL.hex"
-zero pack --file "$OUTDIR/$UTIL.hex" --out "$OUT" --executable
+cd "$ROOT"
+zero pack --file "utils/$UTIL/src/x86_64/$UTIL.hex" --out "build/$UTIL" --executable
 echo "built $OUT"

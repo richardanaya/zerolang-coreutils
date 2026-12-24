@@ -16,6 +16,9 @@ jobs:
       - name: Build
         run: ./scripts/build.sh wc
       - name: Verify
-        run: ./scripts/verify.sh wc
+        run: |
+          zero catalog validate --dir utils/wc
+          zero verify-elf --elf build/wc --project utils/wc --layout standalone --require-guard-gaps --json
+          ./scripts/verify.sh wc
       - name: GNU coreutils wc tests
         run: ./scripts/test-gnu.sh wc
