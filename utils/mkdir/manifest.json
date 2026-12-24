@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/mkdir",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:98536225a01d7929e9a9e4f3a54bfd5c4d35e9aec16b3ea3d1457b9d83ef2867",
+    "project.json": "sha256:594d47c4f38dfee8a931c991edb13a0373296a9a2dd3183e2d50ef28acd1705b",
+    "src/x86_64/mkdir.hex": "sha256:cc0430c8c25161c915e4ad158e546039d7acd2a6588932329ed54190821d6132",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:d5416063e770ecdc9dca21a2c2ed0b47e08616371e2e5bb09839e26890c47d07",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

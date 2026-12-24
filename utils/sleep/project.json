@@ -1,0 +1,19 @@
+{
+  "schema": "zerolang-project-v1",
+  "target": "linux-x86_64",
+  "abi": "zerolang-module-v1",
+  "ranges": [
+    {
+      "range_id": "sleep_main",
+      "file_offset": 4096,
+      "capacity": 2091,
+      "used_length": 2091,
+      "allowed_edges": []
+    }
+  ],
+  "allowed_syscalls": [
+    "write",
+    "nanosleep",
+    "exit_group"
+  ]
+}

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Benchmark ZeroLang wc against GNU coreutils and uutils/coreutils.
+# Benchmark a ZeroLang coreutil against GNU coreutils and uutils/coreutils.
 # Usage: scripts/bench.sh [util]
 set -eu
 
@@ -155,10 +155,242 @@ if [ "$is_tiny" -eq 1 ]; then
   exit 0
 fi
 
-if [ "$UTIL" != wc ]; then
-  echo "unknown utility $UTIL" >&2
+case "$UTIL" in
+  wc|mkdir|rmdir|touch|sleep|uname|readlink|mktemp) ;;
+  *)
+    echo "no benchmark for $UTIL" >&2
+    exit 1
+    ;;
+esac
+
+if [ ! -x "$ZL" ]; then
+  echo "missing $ZL; run scripts/build.sh $UTIL" >&2
   exit 1
 fi
+
+mkdir -p "$DEPS" "$WORK"
+
+if [ ! -x "$UUTILS" ]; then
+  archive="$DEPS/coreutils-$UUTILS_VERSION-x86_64-unknown-linux-musl.tar.gz"
+  url="https://github.com/uutils/coreutils/releases/download/$UUTILS_VERSION/coreutils-$UUTILS_VERSION-x86_64-unknown-linux-musl.tar.gz"
+  if [ ! -f "$archive" ]; then
+    curl -fsSL "$url" -o "$archive"
+  fi
+  tar -xzf "$archive" -C "$DEPS"
+fi
+
+if [ ! -x "$HYPERFINE" ]; then
+  archive="$DEPS/hyperfine-v$HYPERFINE_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+  url="https://github.com/sharkdp/hyperfine/releases/download/v$HYPERFINE_VERSION/hyperfine-v$HYPERFINE_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+  if [ ! -f "$archive" ]; then
+    curl -fsSL "$url" -o "$archive"
+  fi
+  tar -xzf "$archive" -C "$DEPS"
+fi
+
+if [ "$UTIL" != wc ]; then
+  GNU_BIN=${GNU_BIN:-}
+  if [ -z "$GNU_BIN" ]; then
+    if [ -x "/usr/bin/$UTIL" ]; then
+      GNU_BIN="/usr/bin/$UTIL"
+    elif [ -x "/bin/$UTIL" ]; then
+      GNU_BIN="/bin/$UTIL"
+    else
+      echo "GNU $UTIL not found" >&2
+      exit 1
+    fi
+  fi
+  OUT="$ROOT/build/bench-$UTIL.txt"
+  CASE="$WORK/$UTIL"
+  rm -rf "$CASE"
+  mkdir -p "$CASE"
+
+  gnu() { "$GNU_BIN" "$@"; }
+  zl() { "$ZL" "$@"; }
+  uu() { "$UUTILS" "$UTIL" "$@"; }
+
+  same_text() {
+    label=$1
+    shift
+    gnu_out=$(gnu "$@")
+    zl_out=$(zl "$@")
+    uu_out=$(uu "$@")
+    if [ "$gnu_out" != "$zl_out" ] || [ "$gnu_out" != "$uu_out" ]; then
+      echo "output mismatch for $UTIL $label: $*" >&2
+      echo "GNU: $gnu_out" >&2
+      echo "ZeroLang: $zl_out" >&2
+      echo "uutils: $uu_out" >&2
+      exit 1
+    fi
+  }
+
+  echo "checking $UTIL behavior"
+  case "$UTIL" in
+    mkdir)
+      gnu -p "$CASE/gnu/a/b/c"
+      zl -p "$CASE/zl/a/b/c"
+      uu -p "$CASE/uu/a/b/c"
+      test -d "$CASE/gnu/a/b/c" && test -d "$CASE/zl/a/b/c" && test -d "$CASE/uu/a/b/c"
+      ;;
+    rmdir)
+      # Relative -p removes the named chain and stops at the working directory.
+      # An absolute path keeps walking into non-empty ancestors and exits 1.
+      for impl in gnu zl uu; do
+        mkdir -p "$CASE/$impl/a/b/c"
+      done
+      (cd "$CASE/gnu" && gnu -p a/b/c)
+      (cd "$CASE/zl" && zl -p a/b/c)
+      (cd "$CASE/uu" && uu -p a/b/c)
+      test ! -e "$CASE/gnu/a" && test ! -e "$CASE/zl/a" && test ! -e "$CASE/uu/a"
+      ;;
+    touch)
+      gnu -t 202401020304.05 "$CASE/gnu-touch"
+      zl -t 202401020304.05 "$CASE/zl-touch"
+      uu -t 202401020304.05 "$CASE/uu-touch"
+      gnu_m=$(stat --format=%Y "$CASE/gnu-touch")
+      zl_m=$(stat --format=%Y "$CASE/zl-touch")
+      uu_m=$(stat --format=%Y "$CASE/uu-touch")
+      if [ "$gnu_m" != "$zl_m" ] || [ "$gnu_m" != "$uu_m" ]; then
+        echo "touch -t mismatch: gnu=$gnu_m zl=$zl_m uu=$uu_m" >&2
+        exit 1
+      fi
+      ;;
+    sleep)
+      gnu 0
+      zl 0
+      uu 0
+      ;;
+    uname)
+      gnu_out=$(gnu -a)
+      zl_out=$(zl -a)
+      uu_out=$(uu -a)
+      if [ "$gnu_out" != "$zl_out" ]; then
+        echo "output mismatch for uname -a" >&2
+        echo "GNU: $gnu_out" >&2
+        echo "ZeroLang: $zl_out" >&2
+        exit 1
+      fi
+      if [ "$gnu_out" != "$uu_out" ]; then
+        echo "uutils uname -a differs from GNU; timing it anyway"
+        echo "GNU: $gnu_out"
+        echo "uutils: $uu_out"
+      fi
+      ;;
+    readlink)
+      ln -s "$CASE/target" "$CASE/link"
+      : > "$CASE/target"
+      same_text canon -f "$CASE/link"
+      ;;
+    mktemp)
+      # Dry-run names are random, so compare the template shape and confirm
+      # that -u does not create the path.
+      for impl in gnu zl uu; do
+        case "$impl" in
+          gnu) name=$(gnu -u "$CASE/tmp.XXXXXX") ;;
+          zl) name=$(zl -u "$CASE/tmp.XXXXXX") ;;
+          uu) name=$(uu -u "$CASE/tmp.XXXXXX") ;;
+        esac
+        case "$name" in
+          "$CASE"/tmp.??????) ;;
+          *)
+            echo "mktemp -u shape mismatch for $impl: $name" >&2
+            exit 1
+            ;;
+        esac
+        if [ -e "$name" ]; then
+          echo "mktemp -u created $name" >&2
+          exit 1
+        fi
+      done
+      ;;
+  esac
+  echo "behavior matches"
+
+  {
+    echo "utility: $UTIL"
+    echo "host: $(uname -srm)"
+    echo "cpu: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ //')"
+    echo "cpus: $(nproc)"
+    echo "memory_kb: $(awk '/MemTotal/ {print $2}' /proc/meminfo)"
+    echo "gnu: $(gnu --version | head -1)"
+    echo "uutils: $(uu --version | head -1)"
+    echo "zerolang: $(zl --version | head -1)"
+    echo "gnu_bytes: $(wc -c < "$GNU_BIN")"
+    echo "uutils_bytes: $(wc -c < "$UUTILS")"
+    echo "zerolang_bytes: $(wc -c < "$ZL")"
+    echo "uutils_note: uutils size is the multi-call coreutils binary"
+  } > "$OUT"
+
+  run_util_case() {
+    name=$1
+    prepare=$2
+    shift 2
+    echo "benchmark $UTIL $name"
+    if [ -n "$prepare" ]; then
+      "$HYPERFINE" --warmup 2 --min-runs 8 --style none \
+        --prepare "$prepare" \
+        --export-markdown "$WORK/$UTIL-$name.md" \
+        -n GNU -n ZeroLang -n uutils \
+        "$GNU_BIN $*" \
+        "$ZL $*" \
+        "$UUTILS $UTIL $*"
+    else
+      "$HYPERFINE" --warmup 2 --min-runs 8 --style none \
+        --export-markdown "$WORK/$UTIL-$name.md" \
+        -n GNU -n ZeroLang -n uutils \
+        "$GNU_BIN $*" \
+        "$ZL $*" \
+        "$UUTILS $UTIL $*"
+    fi
+    {
+      echo
+      echo "## $name"
+      cat "$WORK/$UTIL-$name.md"
+    } >> "$OUT"
+  }
+
+  case "$UTIL" in
+    mkdir)
+      run_util_case parents "" -p "$CASE/bench/a/b/c"
+      ;;
+    rmdir)
+      echo "benchmark rmdir parents"
+      "$HYPERFINE" --shell=default --warmup 2 --min-runs 8 --style none \
+        --prepare "rm -rf $CASE/bench && mkdir -p $CASE/bench/a/b/c" \
+        --export-markdown "$WORK/rmdir-parents.md" \
+        -n GNU -n ZeroLang -n uutils \
+        "cd $CASE/bench && $GNU_BIN -p a/b/c" \
+        "cd $CASE/bench && $ZL -p a/b/c" \
+        "cd $CASE/bench && $UUTILS rmdir -p a/b/c"
+      {
+        echo
+        echo "## parents"
+        cat "$WORK/rmdir-parents.md"
+      } >> "$OUT"
+      ;;
+    touch)
+      : > "$CASE/bench-touch"
+      run_util_case update "" "$CASE/bench-touch"
+      ;;
+    sleep)
+      run_util_case zero "" 0
+      ;;
+    uname)
+      run_util_case all "" -a
+      ;;
+    readlink)
+      run_util_case canon "" -f "$CASE/link"
+      ;;
+    mktemp)
+      run_util_case dry-run "" -u "$CASE/bench.XXXXXX"
+      ;;
+  esac
+
+  echo "wrote $OUT"
+  cat "$OUT"
+  exit 0
+fi
+
 
 if [ ! -x "$ZL" ]; then
   echo "missing $ZL; run scripts/build.sh wc" >&2

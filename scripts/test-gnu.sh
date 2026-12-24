@@ -31,6 +31,12 @@ tests_for() {
     pwd) echo "pwd/pwd-option.sh pwd/pwd-long.sh" ;;
     sync) echo "misc/sync.sh" ;;
     nproc) echo "nproc/nproc-avail.sh nproc/nproc-override.sh nproc/nproc-positive.sh" ;;
+    mkdir) echo "mkdir/p-1.sh mkdir/p-2.sh mkdir/p-3.sh mkdir/p-acl.sh mkdir/p-slashdot.sh mkdir/p-thru-slink.sh mkdir/p-v.sh mkdir/parents.sh mkdir/perm.sh mkdir/restorecon.sh mkdir/selinux.sh mkdir/smack-no-root.sh mkdir/smack-root.sh mkdir/special-1.sh mkdir/t-slash.sh mkdir/writable-under-readonly.sh" ;;
+    rmdir) echo "rmdir/fail-perm.sh rmdir/ignore.sh rmdir/symlink-errors.sh rmdir/t-slash.sh" ;;
+    touch) echo "touch/60-seconds.sh touch/dangling-symlink.sh touch/dir-1.sh touch/empty-file.sh touch/fail-diag.sh touch/fifo.sh touch/no-create-missing.sh touch/no-dereference.sh touch/no-rights.sh touch/not-owner.sh touch/now-owned-by-other.sh touch/obsolescent.sh touch/read-only.sh touch/relative.sh touch/trailing-slash.sh" ;;
+    sleep) echo "misc/sleep.sh" ;;
+    readlink) echo "readlink/can-e.sh readlink/can-f.sh readlink/can-m.sh readlink/multi.sh readlink/readlink-fp-loop.sh readlink/readlink-root.sh readlink/rl-1.sh" ;;
+    mktemp) echo "misc/mktemp.pl" ;;
     *) echo "" ;;
   esac
 }
@@ -122,12 +128,33 @@ print(f"parity {util}: ok")
 PY
 }
 
+link_helper() {
+  suite=$1
+  helper=$2
+  srcbin=$(command -v "$helper" || true)
+  if [ -z "$srcbin" ]; then
+    echo "missing helper $helper" >&2
+    return 1
+  fi
+  ln -sf "$srcbin" "$suite/src/$helper"
+}
+
 run_util() {
   util=$1
   bin="$ROOT/build/$util"
   if [ ! -x "$bin" ]; then
     echo "missing $bin; run scripts/build.sh $util" >&2
     return 1
+  fi
+
+  # uname has no dedicated GNU coreutils 9.4 test. tests/misc/arch.sh checks
+  # the arch program, which this repository does not implement.
+  if [ "$util" = uname ]; then
+    echo "GNU coreutils $VERSION uname tests"
+    echo "source: $URL"
+    echo "no dedicated uname tests in GNU coreutils $VERSION"
+    echo "uname pass=0 fail=0 skip=0"
+    return 0
   fi
 
   suite="$DEPS/gnu-suite-$util"
@@ -137,18 +164,39 @@ run_util() {
   cp "$SRC/init.cfg" "$suite/init.cfg"
   cp "$bin" "$suite/src/$util"
   chmod +x "$suite/src/$util"
+  # Dummy config lets SELinux checks run far enough to skip, and lets
+  # touch -h tests see HAVE_UTIMENSAT.
+  printf '%s\n' '#define HAVE_UTIMENSAT 1' > "$suite/config.h"
   # false-status.sh exercises both true and false.
   if [ "$util" = true ] || [ "$util" = false ]; then
     if [ -x "$ROOT/build/true" ]; then cp "$ROOT/build/true" "$suite/src/true"; chmod +x "$suite/src/true"; fi
     if [ -x "$ROOT/build/false" ]; then cp "$ROOT/build/false" "$suite/src/false"; chmod +x "$suite/src/false"; fi
   fi
   ln -sf "$(command -v printf)" "$suite/src/printf"
+  built_programs="$util printf getlimits truncate true false"
+  case "$util" in
+    mkdir)
+      link_helper "$suite" mkfifo
+      link_helper "$suite" mknod
+      built_programs="mkdir mkfifo mknod printf getlimits"
+      ;;
+    touch)
+      link_helper "$suite" test
+      built_programs="touch test printf getlimits"
+      ;;
+    readlink)
+      # A real pwd binary. A symlink to a shell builtin wrapper can loop.
+      ln -sf /bin/pwd "$suite/src/pwd"
+      built_programs="readlink pwd printf getlimits"
+      ;;
+  esac
   cat > "$suite/src/getlimits" << 'EOF'
 #!/bin/sh
 echo 'UINTMAX_MAX=18446744073709551615'
 echo 'SIZE_MAX=18446744073709551615'
 echo 'INT_MAX=2147483647'
 echo 'UINT_MAX=4294967295'
+echo 'LDBL_MAX=1.189731495357231765021e+4932'
 EOF
   chmod +x "$suite/src/getlimits"
 
@@ -177,14 +225,18 @@ EOF
       (
         cd "$suite"
         srcdir="$suite"
-        built_programs="$util printf getlimits truncate true false"
         VERSION="$VERSION"
         PATH="$suite/src:$PATH"
         LC_ALL=C
+        CONFIG_HEADER="$suite/config.h"
         abs_top_builddir="$suite"
         abs_srcdir="$suite"
         abs_top_srcdir="$suite"
-        export srcdir built_programs VERSION PATH LC_ALL abs_top_builddir abs_srcdir abs_top_srcdir
+        # POSIXLY_CORRECT stops mktemp option parsing after the first operand.
+        # Tests that need it set it themselves.
+        unset POSIXLY_CORRECT
+        export srcdir built_programs VERSION PATH LC_ALL CONFIG_HEADER
+        export abs_top_builddir abs_srcdir abs_top_srcdir
         if [ "${name%.pl}" != "$name" ]; then
           perl -w -I "$suite/tests" -MCuSkip -MCoreutils "$suite/tests/$dir/$name"
         else
@@ -198,7 +250,12 @@ EOF
         echo "PASS $name"
       elif [ "$status" -eq 77 ]; then
         skip=$((skip + 1))
-        echo "SKIP $name"
+        reason=$(sed -n 's/.*skipped test: //p' "$log" | tail -1)
+        if [ -n "$reason" ]; then
+          echo "SKIP $name ($reason)"
+        else
+          echo "SKIP $name"
+        fi
       else
         fail=$((fail + 1))
         echo "FAIL $name (exit $status)"
