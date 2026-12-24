@@ -47,6 +47,21 @@ tests_for() {
     cksum) echo "cksum/cksum.sh cksum/cksum-a.sh cksum/cksum-c.sh cksum/cksum-base64.pl cksum/cksum-raw.sh cksum/sm3sum.pl" ;;
     sum) echo "cksum/sum.pl cksum/sum-sysv.sh" ;;
     basenc) echo "misc/basenc.pl" ;;
+    cat) echo "cat/cat-E.sh cat/cat-proc.sh cat/cat-buf.sh cat/cat-self.sh" ;;
+    head) echo "head/head.pl head/head-elide-tail.pl head/head-c.sh head/head-pos.sh head/head-write-error.sh" ;;
+    tac) echo "tac/tac.pl tac/tac-continue.sh tac/tac-2-nonseekable.sh" ;;
+    tr) echo "tr/tr.pl tr/tr-case-class.sh" ;;
+    cut) echo "cut/cut.pl cut/cut-huge-range.sh" ;;
+    uniq) echo "uniq/uniq.pl uniq/uniq-perf.sh uniq/uniq-collate.sh" ;;
+    nl) echo "misc/nl.sh" ;;
+    seq) echo "seq/seq.pl seq/seq-epipe.sh seq/seq-extra-number.sh seq/seq-io-errors.sh seq/seq-locale.sh seq/seq-long-double.sh seq/seq-precision.sh" ;;
+    base64|base32) echo "misc/base64.pl" ;;
+    arch) echo "misc/arch.sh" ;;
+    tty) echo "tty/tty.sh" ;;
+    id) echo "id/uid.sh id/zero.sh id/gnu-zero-uids.sh id/setgid.sh id/context.sh id/no-context.sh id/smack.sh" ;;
+    groups) echo "groups/groups-dash.sh groups/groups-process-all.sh groups/groups-version.sh" ;;
+    realpath) echo "misc/realpath.sh" ;;
+    pathchk) echo "misc/pathchk.sh" ;;
     *) echo "" ;;
   esac
 }
@@ -55,6 +70,9 @@ parity_check() {
   util=$1
   bin=$2
   gnu=/usr/bin/$util
+  if [ "$util" = uptime ] && [ -x "$DEPS/gnu-uptime" ]; then
+    gnu="$DEPS/gnu-uptime"
+  fi
   if [ ! -x "$gnu" ]; then
     echo "SKIP parity $util (no $gnu)"
     return 0
@@ -87,14 +105,31 @@ cases = {
     "unlink": [],
     "link": [],
     "wc": [],
+    "arch": [[], ["--help"], ["extra"]],
+    "hostid": [[], ["extra"]],
+    "tty": [[], ["-s"], ["extra"]],
+    "logname": [[], ["extra"]],
+    "id": [[], ["-u"], ["-g"], ["-G"], ["-un"], ["-nG"], ["ubuntu"], ["+1000"], ["-Gn", "ubuntu"]],
+    "groups": [[], ["ubuntu"], [":invalid"], [":1", ":2", ":3"]],
+    "users": [[]],
+    "realpath": [["."], ["/"], ["//"], ["-m", "no-such-realpath-path"], ["-sm", "--relative-to=/", "/usr"], ["-sm", "--relative-to=/usr", "/"]],
+    "pathchk": [["ok-path"], ["-p", ""], ["-P", ""]],
+    "uptime": [[]],
 }
 fail = 0
 for args in cases.get(util, []):
     z = run(zl, args)
     g = run(gnu, args)
+    if z != g and util == "uptime":
+        # Clock, uptime minutes, and load averages can move between the two runs.
+        z = run(zl, args)
+        g = run(gnu, args)
     if z != g:
         fail += 1
         print(f"parity mismatch {util} {args}: zl={z[0]} gnu={g[0]}")
+        if util == "uptime":
+            print(f"  zl={z[1]!r}")
+            print(f"  gnu={g[1]!r}")
 if util == "yes":
     z = subprocess.run(f"{zl} | head -n 3", shell=True, stdout=subprocess.PIPE)
     g = subprocess.run(f"{gnu} | head -n 3", shell=True, stdout=subprocess.PIPE)
@@ -157,8 +192,7 @@ run_util() {
     return 1
   fi
 
-  # uname has no dedicated GNU coreutils 9.4 test. tests/misc/arch.sh checks
-  # the arch program, which this repository does not implement.
+  # uname has no dedicated GNU coreutils 9.4 test. tests/misc/arch.sh checks arch.
   if [ "$util" = uname ]; then
     echo "GNU coreutils $VERSION uname tests"
     echo "source: $URL"
@@ -185,6 +219,26 @@ run_util() {
   ln -sf /usr/bin/printf "$suite/src/printf"
   built_programs="$util printf getlimits truncate true false"
   case "$util" in
+    cat|head|tac|tr|cut|uniq|nl|seq|base64|base32)
+      # GNU tests call helper programs for setup. Use the system tools so a
+      # partially compatible ZeroLang helper cannot change the test result.
+      for helper in cat head tac tr cut uniq nl seq wc yes timeout dd sleep mkfifo locale sed; do
+        if [ "$helper" = "$util" ]; then
+          continue
+        fi
+        helper_path=$(command -v "$helper" 2>/dev/null || true)
+        case $helper_path in
+          /*) ln -sf "$helper_path" "$suite/src/$helper" ;;
+        esac
+      done
+      cp "$bin" "$suite/src/$util"
+      chmod +x "$suite/src/$util"
+      if [ "$util" = base64 ] || [ "$util" = base32 ]; then
+        if [ -x "$ROOT/build/base64" ]; then cp "$ROOT/build/base64" "$suite/src/base64"; chmod +x "$suite/src/base64"; fi
+        if [ -x "$ROOT/build/base32" ]; then cp "$ROOT/build/base32" "$suite/src/base32"; chmod +x "$suite/src/base32"; fi
+        built_programs="base64 base32 printf getlimits"
+      fi
+      ;;
     mkdir)
       link_helper "$suite" mkfifo
       link_helper "$suite" mknod
@@ -213,6 +267,24 @@ run_util() {
         built_programs="b2sum cksum printf getlimits"
       fi
       ;;
+    arch)
+      # arch.sh compares arch output with uname -m.
+      ln -sf /usr/bin/uname "$suite/src/uname"
+      built_programs="arch uname printf getlimits"
+      ;;
+    groups)
+      # groups-version.sh compares groups --version with id --version.
+      if [ ! -x "$ROOT/build/id" ]; then
+        "$ROOT/scripts/build.sh" id
+      fi
+      cp "$ROOT/build/id" "$suite/src/id"
+      chmod +x "$suite/src/id"
+      built_programs="groups id printf getlimits"
+      ;;
+    realpath)
+      link_helper "$suite" stat
+      built_programs="realpath stat printf getlimits"
+      ;;
   esac
   cat > "$suite/src/getlimits" << 'EOF'
 #!/bin/sh
@@ -221,6 +293,20 @@ echo 'SIZE_MAX=18446744073709551615'
 echo 'INT_MAX=2147483647'
 echo 'UINT_MAX=4294967295'
 echo 'LDBL_MAX=1.189731495357231765021e+4932'
+echo 'INTMAX_MAX=9223372036854775807'
+echo 'INTMAX_MIN=-9223372036854775808'
+echo 'UINTMAX_OFLOW=18446744073709551616'
+echo 'INTMAX_OFLOW=9223372036854775808'
+echo 'INTMAX_UFLOW=-9223372036854775809'
+echo 'SIZE_OFLOW=18446744073709551616'
+echo 'SSIZE_MAX=9223372036854775807'
+echo 'ULONG_MAX=18446744073709551615'
+echo 'LONG_MAX=9223372036854775807'
+echo 'UID_MAX=4294967295'
+echo 'GID_MAX=4294967295'
+echo 'PID_MAX=4194304'
+echo 'OFF_T_MAX=9223372036854775807'
+echo 'OFF_T_MIN=-9223372036854775808'
 EOF
   chmod +x "$suite/src/getlimits"
 
@@ -231,6 +317,21 @@ EOF
   echo "GNU coreutils $VERSION $util tests"
   if [ -z "$tests" ]; then
     echo "no dedicated GNU 9.4 test file for $util; running parity against /usr/bin/$util"
+    if [ "$util" = uptime ]; then
+      echo "host /usr/bin/uptime is procps-ng, not GNU coreutils; parity uses GNU coreutils $VERSION uptime"
+      if [ ! -x "$DEPS/gnu-uptime" ]; then
+        cc=gcc
+        if command -v gcc-14 >/dev/null 2>&1; then
+          cc=gcc-14
+        fi
+        if [ ! -f "$SRC/Makefile" ]; then
+          (cd "$SRC" && CC="$cc" ./configure --disable-nls)
+        fi
+        # A full make creates the gnulib headers that src/uptime includes.
+        make -C "$SRC" -j"$(nproc)" CC="$cc" CFLAGS="-g -O2 -std=gnu17"
+        cp "$SRC/src/uptime" "$DEPS/gnu-uptime"
+      fi
+    fi
     if parity_check "$util" "$bin"; then
       pass=1
       echo "PASS parity-$util"
@@ -259,8 +360,11 @@ EOF
         # POSIXLY_CORRECT stops mktemp option parsing after the first operand.
         # Tests that need it set it themselves.
         unset POSIXLY_CORRECT
+        # Coreutils TESTS_ENVIRONMENT sets AWK. retry_delay_ runs `$AWK -v`.
+        AWK=${AWK:-awk}
+        EGREP=${EGREP:-grep -E}
         export srcdir built_programs VERSION PATH LC_ALL CONFIG_HEADER
-        export abs_top_builddir abs_srcdir abs_top_srcdir
+        export abs_top_builddir abs_srcdir abs_top_srcdir AWK EGREP
         if [ "${name%.pl}" != "$name" ]; then
           perl -w -I "$suite/tests" -MCuSkip -MCoreutils "$suite/tests/$dir/$name"
         else

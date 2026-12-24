@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/arch",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:86f3c153adc503d7a01f0c1b12f267369de9901de3a0d0b4816a751589c489fa",
+    "project.json": "sha256:ea9fae5153fe8fca4d98c6f89b9364e087bf41b2db9c1b82f2584c2bf06336ba",
+    "src/x86_64/arch.hex": "sha256:9aeed8ce81c724c70cf83892fe13595b60667a1d7e512d008a6dcc6701f546d1",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:9a7464594d7d15afe0012e91cf184d46c01955e9fffb983f281401ff8a70fb8e",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

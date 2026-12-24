@@ -1,0 +1,23 @@
+{
+  "schema": "zerolang-project-v1",
+  "target": "linux-x86_64",
+  "abi": "zerolang-module-v1",
+  "ranges": [
+    {
+      "range_id": "tac_main",
+      "file_offset": 4096,
+      "capacity": 5214,
+      "used_length": 5214,
+      "allowed_edges": []
+    }
+  ],
+  "allowed_syscalls": [
+    "read",
+    "write",
+    "close",
+    "mmap",
+    "munmap",
+    "openat",
+    "exit_group"
+  ]
+}

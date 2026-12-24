@@ -2,7 +2,7 @@
 
 GNU/POSIX coreutils implemented in [ZeroLang](https://github.com/vercel-labs/zerolang): hand-authored Linux x86-64 static PIE ELF64 programs, packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf`.
 
-The utilities are `wc`, `true`, `false`, `yes`, `echo`, `basename`, `dirname`, `printenv`, `pwd`, `sync`, `whoami`, `nproc`, `unlink`, `link`, `mkdir`, `rmdir`, `touch`, `sleep`, `uname`, `readlink`, `mktemp`, `cksum`, `sum`, `md5sum`, `sha1sum`, `sha224sum`, `sha256sum`, `sha384sum`, `sha512sum`, `b2sum`, and `basenc`. Each one lives under `utils/<name>/` and is tested against the GNU coreutils 9.4 suite where that suite has tests, then benchmarked against GNU coreutils and Rust `uutils/coreutils`.
+The utilities are `wc`, `true`, `false`, `yes`, `echo`, `basename`, `dirname`, `printenv`, `pwd`, `sync`, `whoami`, `nproc`, `unlink`, `link`, `mkdir`, `rmdir`, `touch`, `sleep`, `uname`, `readlink`, `mktemp`, `cat`, `head`, `tac`, `tr`, `cut`, `uniq`, `nl`, `seq`, `base64`, `base32`, `arch`, `hostid`, `tty`, `logname`, `id`, `groups`, `users`, `uptime`, `realpath`, `pathchk`, `cksum`, `sum`, `md5sum`, `sha1sum`, `sha224sum`, `sha256sum`, `sha384sum`, `sha512sum`, `b2sum`, and `basenc`. Each one lives under `utils/<name>/` and is tested against the GNU coreutils 9.4 suite where that suite has tests, then benchmarked against GNU coreutils and Rust `uutils/coreutils`.
 
 ## Layout
 
@@ -21,6 +21,8 @@ scripts/
   bench.sh
 benchmarks/file-sys.md
 benchmarks/tiny.md
+benchmarks/text-stream.md
+benchmarks/sys-identity.md
 benchmarks/checksum-encoding.md
 ```
 
@@ -109,6 +111,25 @@ Measured with `scripts/bench.sh`. Full tables are in `benchmarks/file-sys.md`. Z
 
 The uutils comparison binary is the 13,681,760-byte multi-call `coreutils` release.
 
+## Text and stream GNU tests
+
+| Utility | Pass | Fail | Skip |
+| --- | ---: | ---: | ---: |
+| cat | 4 | 0 | 0 |
+| head | 4 | 0 | 1 |
+| tac | 2 | 0 | 1 |
+| tr | 2 | 0 | 0 |
+| cut | 1 | 0 | 1 |
+| uniq | 3 | 0 | 0 |
+| nl | 1 | 0 | 0 |
+| seq | 6 | 0 | 1 |
+| base64 | 1 | 0 | 0 |
+| base32 | 1 | 0 | 0 |
+
+Skipped tests: `head-c.sh`, `tac-continue.sh`, `cut-huge-range.sh`, `seq-long-double.sh`.
+
+Bulk timings, binary sizes, and the startup cases are in `benchmarks/text-stream.md`. ZeroLang startup was faster than GNU and uutils for each of these utilities. `head -c` on 16 MiB was faster than both. `cat` on 32 MiB was close to GNU. `tac`, `cut`, `uniq`, `nl`, `seq`, `base64`, and `base32` were slower than GNU on the bulk workloads.
+
 ## Performance and binary size
 
 Measured on this machine after `./scripts/bench.sh wc`. Each timing is the hyperfine mean. Outputs of all three programs matched before timing.
@@ -191,6 +212,44 @@ Startup is the hyperfine mean of `--version`. Sizes are the packed ZeroLang bina
 The uutils size is the 13,681,760-byte multi-call `coreutils` binary.
 
 Two verifier limits affect this batch. The ZeroLang syscall table has no `sync`, `syncfs`, or `sched_getaffinity` names, so bare `sync` fsyncs `/`, `sync -f` fsyncs the opened file, and `nproc` reads `Cpus_allowed_list` from `/proc/self/status`. Linux `getcwd` returns `ERANGE` above `PATH_MAX`, so `pwd` walks parent directories when the path is longer than 4096 bytes.
+
+## System, identity, and path utilities
+
+GNU coreutils 9.4 tests, plus a parity check against GNU coreutils when GNU 9.4 has no dedicated test file:
+
+| Utility | Suite | Pass | Fail | Skip | Notes |
+| --- | --- | ---: | ---: | ---: | --- |
+| arch | `tests/misc/arch.sh` | 1 | 0 | 0 | |
+| hostid | parity with `/usr/bin/hostid` | 1 | 0 | 0 | GNU coreutils 9.4 has no dedicated `hostid` test |
+| tty | `tests/tty/tty.sh` | 1 | 0 | 0 | |
+| logname | parity with `/usr/bin/logname` | 1 | 0 | 0 | GNU coreutils 9.4 has no dedicated `logname` test. This host has no login record, so both print `no login name` and exit 1 |
+| id | `tests/id/uid.sh`, `zero.sh`, `gnu-zero-uids.sh`, `setgid.sh`, `context.sh`, `no-context.sh`, `smack.sh` | 2 | 0 | 5 | Skipped by GNU: `gnu-zero-uids.sh` (not GNU/Hurd), `setgid.sh` (root), `context.sh` and `no-context.sh` (no SELinux), `smack.sh` (no SMACK) |
+| groups | `tests/groups/groups-dash.sh`, `groups-process-all.sh`, `groups-version.sh` | 3 | 0 | 0 | |
+| users | parity with `/usr/bin/users` | 1 | 0 | 0 | GNU coreutils 9.4 has no dedicated `users` test. This host has no utmp file, so both print nothing and exit 0 |
+| uptime | parity with GNU coreutils 9.4 `uptime` | 1 | 0 | 0 | GNU coreutils 9.4 has no dedicated `uptime` test. `/usr/bin/uptime` is procps-ng, so parity uses a GNU coreutils 9.4 build |
+| realpath | `tests/misc/realpath.sh` | 1 | 0 | 0 | |
+| pathchk | `tests/misc/pathchk.sh` | 1 | 0 | 0 | |
+
+`zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps` both passed for every utility in this batch.
+
+Startup is the hyperfine mean of `--version`. Sizes are the packed ZeroLang binary and the GNU single-utility binary. The GNU `uptime` size is a stripped local GNU coreutils 9.4 build, because this host's `/usr/bin/uptime` is procps-ng. Full tables are in `benchmarks/sys-identity.md`.
+
+| Utility | GNU startup | ZeroLang startup | uutils startup | GNU bytes | ZeroLang bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| arch | 467.7 µs | 106.8 µs | 856.3 µs | 35,336 | 5,676 |
+| hostid | 462.8 µs | 140.6 µs | 946.5 µs | 35,336 | 6,498 |
+| tty | 470.2 µs | 128.7 µs | 896.2 µs | 35,336 | 7,411 |
+| logname | 461.1 µs | 122.8 µs | 890.8 µs | 35,336 | 6,529 |
+| id | 567.4 µs | 128.3 µs | 1,039.3 µs | 39,432 | 20,016 |
+| groups | 563.1 µs | 139.4 µs | 952.3 µs | 35,336 | 9,248 |
+| users | 432.8 µs | 123.3 µs | 930.4 µs | 35,336 | 6,366 |
+| uptime | 443.6 µs | 122.5 µs | 866.4 µs | 59,768 | 9,601 |
+| realpath | 453.7 µs | 109.0 µs | 840.1 µs | 43,432 | 36,336 |
+| pathchk | 423.3 µs | 116.7 µs | 933.5 µs | 35,336 | 10,940 |
+
+The uutils size is the 13,681,760-byte multi-call `coreutils` binary. uutils `uptime` uses one space after the clock and one space after `up`, while GNU and ZeroLang use two spaces in both places.
+
+The ZeroLang syscall table has no `getgroups` name, so `id` and `groups` read supplementary groups from `/proc/self/status`.
 
 ## Checksum and encoding utilities
 

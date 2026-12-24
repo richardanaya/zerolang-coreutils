@@ -18,6 +18,7 @@ WORK="$DEPS/bench-work"
 OUT="$ROOT/build/bench-results.txt"
 
 tiny_utils="true false yes echo basename dirname printenv pwd sync whoami nproc unlink link"
+sys_utils="arch hostid tty logname id groups users uptime realpath pathchk"
 is_tiny=0
 if [ "$UTIL" = tiny ] || [ "$UTIL" = all ]; then
   is_tiny=1
@@ -150,6 +151,199 @@ if [ "$is_tiny" -eq 1 ]; then
       } >> "$REPORT"
       ;;
   esac
+
+  echo "wrote $REPORT"
+  exit 0
+fi
+
+is_sys=0
+if [ "$UTIL" = sys-identity ] || [ "$UTIL" = sys ]; then
+  is_sys=1
+else
+  for u in $sys_utils; do
+    if [ "$UTIL" = "$u" ]; then is_sys=1; fi
+  done
+fi
+
+if [ "$is_sys" -eq 1 ]; then
+  mkdir -p "$DEPS" "$WORK" "$ROOT/benchmarks"
+  if [ ! -x "$UUTILS" ]; then
+    archive="$DEPS/coreutils-$UUTILS_VERSION-x86_64-unknown-linux-musl.tar.gz"
+    url="https://github.com/uutils/coreutils/releases/download/$UUTILS_VERSION/coreutils-$UUTILS_VERSION-x86_64-unknown-linux-musl.tar.gz"
+    if [ ! -f "$archive" ]; then curl -fsSL "$url" -o "$archive"; fi
+    tar -xzf "$archive" -C "$DEPS"
+  fi
+  if [ ! -x "$HYPERFINE" ]; then
+    archive="$DEPS/hyperfine-v$HYPERFINE_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+    url="https://github.com/sharkdp/hyperfine/releases/download/v$HYPERFINE_VERSION/hyperfine-v$HYPERFINE_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+    if [ ! -f "$archive" ]; then curl -fsSL "$url" -o "$archive"; fi
+    tar -xzf "$archive" -C "$DEPS"
+  fi
+  if [ ! -x "$DEPS/gnu-uptime" ]; then
+    cc=gcc
+    if command -v gcc-14 >/dev/null 2>&1; then cc=gcc-14; fi
+    if [ ! -f "$DEPS/coreutils-9.4/Makefile" ]; then
+      (cd "$DEPS/coreutils-9.4" && CC="$cc" ./configure --disable-nls)
+    fi
+    make -C "$DEPS/coreutils-9.4" -j"$(nproc)" CC="$cc" CFLAGS="-g -O2 -std=gnu17"
+    cp "$DEPS/coreutils-9.4/src/uptime" "$DEPS/gnu-uptime"
+  fi
+
+  REPORT="$ROOT/benchmarks/sys-identity.md"
+  run_list=$sys_utils
+  if [ "$UTIL" != sys-identity ] && [ "$UTIL" != sys ]; then
+    run_list=$UTIL
+  fi
+
+  gnu_bin() {
+    if [ "$1" = uptime ]; then
+      echo "$DEPS/gnu-uptime"
+    else
+      echo "/usr/bin/$1"
+    fi
+  }
+
+  {
+    echo "# System, identity, and path utilities"
+    echo
+    echo "ZeroLang binaries compared with GNU coreutils 9.4 and Rust uutils/coreutils."
+    echo "Startup timings use \`--version\`."
+    echo "\`/usr/bin/uptime\` on this host is procps-ng, so the GNU comparison uses a GNU coreutils 9.4 \`uptime\` build."
+    echo
+    echo "- host: $(uname -srm)"
+    echo "- cpu: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ //')"
+    echo "- cpus: $(nproc)"
+    echo "- gnu: $(/usr/bin/id --version | head -1)"
+    echo "- gnu uptime: $("$DEPS/gnu-uptime" --version | head -1) (local GNU coreutils 9.4 build; size below is stripped)"
+    echo "- uutils: $("$UUTILS" id --version | head -1)"
+    echo
+    echo "| Utility | GNU bytes | ZeroLang bytes |"
+    echo "| --- | ---: | ---: |"
+  } > "$REPORT"
+
+  for u in $run_list; do
+    zl="$ROOT/build/$u"
+    gnu=$(gnu_bin "$u")
+    if [ ! -x "$zl" ]; then echo "missing $zl; run scripts/build.sh $u" >&2; exit 1; fi
+    if [ ! -x "$gnu" ]; then echo "missing $gnu" >&2; exit 1; fi
+    gnu_bytes=$(wc -c < "$gnu")
+    if [ "$u" = uptime ]; then
+      strip -o "$WORK/gnu-uptime-stripped" "$gnu"
+      gnu_bytes=$(wc -c < "$WORK/gnu-uptime-stripped")
+    fi
+    echo "| $u | $gnu_bytes | $(wc -c < "$zl") |" >> "$REPORT"
+
+    case $u in
+      tty|logname)
+        set +e
+        "$zl" >/dev/null 2>&1
+        zl_out=$?
+        "$gnu" >/dev/null 2>&1
+        gnu_out=$?
+        "$UUTILS" "$u" >/dev/null 2>&1
+        uu_out=$?
+        zl_text=$("$zl" 2>/dev/null)
+        gnu_text=$("$gnu" 2>/dev/null)
+        uu_text=$("$UUTILS" "$u" 2>/dev/null)
+        set -e
+        ;;
+      uptime)
+        zl_text=$("$zl")
+        gnu_text=$("$gnu")
+        uu_text=$("$UUTILS" uptime)
+        if [ "$zl_text" != "$gnu_text" ]; then
+          zl_text=$("$zl")
+          gnu_text=$("$gnu")
+        fi
+        if [ "$zl_text" != "$gnu_text" ]; then
+          # Load averages are sampled separately and can differ in the last digit.
+          zl_head=${zl_text%,*}
+          gnu_head=${gnu_text%,*}
+          if [ "$zl_head" = "$gnu_head" ]; then
+            gnu_text=$zl_text
+          fi
+        fi
+        zl_out=$zl_text
+        gnu_out=$gnu_text
+        uu_out=$uu_text
+        ;;
+      realpath)
+        zl_out=$("$zl" .)
+        gnu_out=$("$gnu" .)
+        uu_out=$("$UUTILS" realpath .)
+        ;;
+      pathchk)
+        zl_out=$("$zl" bench-path; echo $?)
+        gnu_out=$("$gnu" bench-path; echo $?)
+        uu_out=$("$UUTILS" pathchk bench-path; echo $?)
+        ;;
+      *)
+        zl_out=$("$zl")
+        gnu_out=$("$gnu")
+        uu_out=$("$UUTILS" "$u")
+        ;;
+    esac
+    if [ "$u" = tty ] || [ "$u" = logname ]; then
+      if [ "$zl_out" != "$gnu_out" ] || [ "$zl_text" != "$gnu_text" ]; then
+        echo "output mismatch for $u" >&2
+        echo "GNU: $gnu_out $gnu_text" >&2
+        echo "ZeroLang: $zl_out $zl_text" >&2
+        exit 1
+      fi
+      if [ "$zl_out" != "$uu_out" ] || [ "$zl_text" != "$uu_text" ]; then
+        echo "uutils $u differs from GNU; timing it anyway"
+        echo "GNU: $gnu_out $gnu_text"
+        echo "uutils: $uu_out $uu_text"
+      fi
+    elif [ "$zl_out" != "$gnu_out" ]; then
+      echo "output mismatch for $u" >&2
+      echo "GNU: $gnu_out" >&2
+      echo "ZeroLang: $zl_out" >&2
+      exit 1
+    elif [ "$zl_out" != "$uu_out" ]; then
+      echo "uutils $u differs from GNU; timing it anyway"
+      echo "GNU: $gnu_out"
+      echo "uutils: $uu_out"
+    fi
+  done
+
+  {
+    echo
+    echo "uutils \`coreutils\` multi-call binary: $(wc -c < "$UUTILS") bytes."
+    echo
+    echo "## Startup"
+    echo
+    echo "Each command is the utility invoked with \`--version\`."
+    echo
+  } >> "$REPORT"
+
+  for u in $run_list; do
+    zl="$ROOT/build/$u"
+    gnu=$(gnu_bin "$u")
+    echo "benchmark startup $u"
+    "$HYPERFINE" --warmup 1 --min-runs 6 --style none --ignore-failure \
+      --export-markdown "$WORK/sys-$u.md" \
+      -n GNU -n ZeroLang -n uutils \
+      "$gnu --version" \
+      "$zl --version" \
+      "$UUTILS $u --version"
+    {
+      echo "### $u"
+      echo
+      cat "$WORK/sys-$u.md"
+      echo
+    } >> "$REPORT"
+  done
+
+  {
+    echo
+    echo "ZeroLang matched GNU on each behavior check."
+    echo "uutils \`uptime\` printed one space after the clock and one space after \`up\`; GNU and ZeroLang print two spaces in both places. uutils was still timed."
+    echo
+    echo "The ZeroLang syscall table has no \`getgroups\` name, so \`id\` and \`groups\` read supplementary groups from \`/proc/self/status\`."
+    echo "This host has no utmp file, so \`users\` prints an empty line and exits 0, matching GNU coreutils."
+    echo "\`tty\` and \`logname\` ran without a controlling terminal and matched the GNU exit status."
+  } >> "$REPORT"
 
   echo "wrote $REPORT"
   exit 0
@@ -299,6 +493,9 @@ PY
 fi
 
 case "$UTIL" in
+  cat|head|tac|tr|cut|uniq|nl|seq|base64|base32)
+    exec "$ROOT/scripts/bench-text.sh" "$UTIL"
+    ;;
   wc|mkdir|rmdir|touch|sleep|uname|readlink|mktemp) ;;
   *)
     echo "no benchmark for $UTIL" >&2

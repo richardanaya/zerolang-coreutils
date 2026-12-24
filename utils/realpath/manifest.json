@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/realpath",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:202e0126511e95c3f21ab2a9bbeabc075bcc0e90123a97deec989e587d0901ef",
+    "project.json": "sha256:1d94cbf18b9eaa48dd86804e2257cc718584c3b13735e9b4a3e6168747b47d31",
+    "src/x86_64/realpath.hex": "sha256:0cff2586e0a3f87621d0bf16ef7d636611fe68c34a278af102d103cf2082d3e4",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:2d9d0d3d2b2da76dde46b1df8e0f656294614ee25d84736feec9db33114f8273",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}
