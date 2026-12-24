@@ -1,0 +1,649 @@
+#!/usr/bin/env python3
+"""Assemble ZeroLang standalone static PIE images from labeled instruction helpers.
+
+The committed utility sources remain the generated .hex files. This module is the
+encoder used to produce those files for the tiny coreutils batch.
+"""
+from __future__ import annotations
+
+import struct
+from pathlib import Path
+
+# Register numbers
+RAX, RCX, RDX, RBX, RSP, RBP, RSI, RDI = range(8)
+R8, R9, R10, R11, R12, R13, R14, R15 = range(8, 16)
+
+# Syscall numbers (x86-64 Linux)
+SYS_READ = 0
+SYS_WRITE = 1
+SYS_OPEN = 2
+SYS_CLOSE = 3
+SYS_STAT = 4
+SYS_FSTAT = 5
+SYS_LSTAT = 6
+SYS_LSEEK = 8
+SYS_FCNTL = 72
+SYS_MMAP = 9
+SYS_MUNMAP = 11
+SYS_GETPID = 39
+SYS_EXIT = 60
+SYS_UNAME = 63
+SYS_GETCWD = 79
+SYS_CHDIR = 80
+SYS_FSYNC = 74
+SYS_FDATASYNC = 75
+SYS_GETUID = 102
+SYS_GETEUID = 107
+SYS_SYNC = 162
+SYS_SCHED_GETAFFINITY = 204
+SYS_GETDENTS64 = 217
+SYS_OPENAT = 257
+SYS_NEWFSTATAT = 262
+SYS_UNLINKAT = 263
+SYS_LINKAT = 265
+SYS_SYNCFS = 306
+SYS_EXIT_GROUP = 231
+
+AT_FDCWD = -100
+O_RDONLY = 0
+O_WRONLY = 1
+O_NONBLOCK = 0x800
+O_DIRECTORY = 0x10000
+
+CODE_FILE = 0x1000
+CODE_VA = 0x2000
+STRINGS_VA = 0xE8
+
+
+def _rex(w, r, x, b):
+    v = 0x40 | (w << 3) | (r << 2) | (x << 1) | b
+    return bytes([v]) if v != 0x40 or w else b""
+
+
+def _modrm(mod, reg, rm):
+    return bytes([((mod & 3) << 6) | ((reg & 7) << 3) | (rm & 7)])
+
+
+class Asm:
+    def __init__(self):
+        self.code = bytearray()
+        self.labels: dict[str, int] = {}
+        self.fixups: list[tuple] = []
+        self.chunks: list[tuple[int, int, str]] = []  # off, length, comment
+        self.str_labels: dict[str, int] = {}
+
+    def label(self, name: str) -> None:
+        if name in self.labels:
+            raise ValueError(f"duplicate label {name}")
+        self.labels[name] = len(self.code)
+
+    def _emit(self, b: bytes, comment: str = "") -> None:
+        off = len(self.code)
+        self.code.extend(b)
+        self.chunks.append((off, len(b), comment))
+
+    def raw(self, hexstr: str, comment: str = "") -> None:
+        self._emit(bytes.fromhex(hexstr.replace(" ", "")), comment)
+
+    # --- data movement ---
+    def mov_rr(self, dst, src, comment=""):
+        # MOV r64, r/m64 (8B): reg=dst, rm=src
+        rex = 0x48 | ((dst >> 3) << 2) | (src >> 3)
+        self._emit(bytes([rex, 0x8B]) + _modrm(3, dst, src), comment or f"mov r{dst}, r{src}")
+
+    def mov_ri(self, dst, imm, comment=""):
+        if -0x80000000 <= imm <= 0x7FFFFFFF:
+            rex = 0x48 | (dst >> 3)
+            self._emit(bytes([rex, 0xC7]) + _modrm(3, 0, dst) + struct.pack("<i", imm),
+                       comment or f"mov r{dst}, {imm}")
+        else:
+            rex = 0x48 | (dst >> 3)
+            self._emit(bytes([rex, 0xB8 + (dst & 7)]) + struct.pack("<Q", imm & 0xFFFFFFFFFFFFFFFF),
+                       comment or f"mov r{dst}, {imm}")
+
+    def mov_ri32(self, dst, imm, comment=""):
+        # 32-bit mov zero-extends
+        prefix = b"\x41" if dst >= 8 else b""
+        self._emit(prefix + bytes([0xB8 + (dst & 7)]) + struct.pack("<I", imm & 0xFFFFFFFF),
+                   comment or f"mov e{dst}, {imm}")
+
+    def xor_rr(self, dst, src, comment=""):
+        # XOR r/m64, r64 (31): rm=dst, reg=src
+        rex = 0x48 | ((src >> 3) << 2) | (dst >> 3)
+        self._emit(bytes([rex, 0x31]) + _modrm(3, src, dst), comment or f"xor r{dst}, r{src}")
+
+    def xor32(self, dst, comment=""):
+        prefix = b"\x45" if dst >= 8 else b""
+        self._emit(prefix + bytes([0x31, 0xC0 | ((dst & 7) << 3) | (dst & 7)]),
+                   comment or f"xor e{dst}, e{dst}")
+
+    def lea_rip(self, dst, str_name, comment=""):
+        rex = 0x48 | ((dst >> 3) << 2)
+        off = len(self.code)
+        self._emit(bytes([rex, 0x8D]) + _modrm(0, dst, 5) + b"\x00\x00\x00\x00",
+                   comment or f"lea r{dst}, [rip+{str_name}]")
+        self.fixups.append(("rip", off + 3, off + 7, str_name))
+
+    def lea_base_disp(self, dst, base, disp, comment=""):
+        rex = 0x48 | ((dst >> 3) << 2) | (base >> 3)
+        if disp == 0 and (base & 7) != 5:
+            self._emit(bytes([rex, 0x8D]) + _modrm(0, dst, base),
+                       comment or f"lea r{dst}, [r{base}]")
+        elif -128 <= disp <= 127:
+            self._emit(bytes([rex, 0x8D]) + _modrm(1, dst, base) + struct.pack("<b", disp),
+                       comment or f"lea r{dst}, [r{base}+{disp}]")
+        else:
+            self._emit(bytes([rex, 0x8D]) + _modrm(2, dst, base) + struct.pack("<i", disp),
+                       comment or f"lea r{dst}, [r{base}+{disp}]")
+
+    def load64(self, dst, base, disp=0, comment=""):
+        rex = 0x48 | ((dst >> 3) << 2) | (base >> 3)
+        sib = b""
+        rm = base & 7
+        if rm == 4:
+            sib = b"\x24"
+        if disp == 0 and rm != 5:
+            mod = 0
+            extra = sib
+        elif -128 <= disp <= 127:
+            mod = 1
+            extra = sib + struct.pack("<b", disp)
+        else:
+            mod = 2
+            extra = sib + struct.pack("<i", disp)
+        self._emit(bytes([rex, 0x8B]) + _modrm(mod, dst, base) + extra,
+                   comment or f"mov r{dst}, [r{base}+{disp}]")
+
+    def store64(self, base, src, disp=0, comment=""):
+        rex = 0x48 | ((src >> 3) << 2) | (base >> 3)
+        sib = b""
+        rm = base & 7
+        if rm == 4:
+            sib = b"\x24"
+        if disp == 0 and rm != 5:
+            mod = 0
+            extra = sib
+        elif -128 <= disp <= 127:
+            mod = 1
+            extra = sib + struct.pack("<b", disp)
+        else:
+            mod = 2
+            extra = sib + struct.pack("<i", disp)
+        self._emit(bytes([rex, 0x89]) + _modrm(mod, src, base) + extra,
+                   comment or f"mov [r{base}+{disp}], r{src}")
+
+    def load8(self, dst, base, disp=0, comment=""):
+        # movzx dst, byte [base+disp]
+        rex = 0x48 | ((dst >> 3) << 2) | (base >> 3)
+        sib = b"\x24" if (base & 7) == 4 else b""
+        rm = base & 7
+        if disp == 0 and rm != 5:
+            extra = sib
+            mod = 0
+        elif -128 <= disp <= 127:
+            extra = sib + struct.pack("<b", disp)
+            mod = 1
+        else:
+            extra = sib + struct.pack("<i", disp)
+            mod = 2
+        self._emit(bytes([rex, 0x0F, 0xB6]) + _modrm(mod, dst, base) + extra,
+                   comment or f"movzx r{dst}, byte [r{base}+{disp}]")
+
+    def store8_ri(self, base, imm, disp=0, comment=""):
+        rex = 0x40 | (base >> 3)
+        prefix = bytes([rex]) if rex != 0x40 else b""
+        sib = b"\x24" if (base & 7) == 4 else b""
+        rm = base & 7
+        if disp == 0 and rm != 5:
+            extra = sib
+            mod = 0
+        elif -128 <= disp <= 127:
+            extra = sib + struct.pack("<b", disp)
+            mod = 1
+        else:
+            extra = sib + struct.pack("<i", disp)
+            mod = 2
+        self._emit(prefix + bytes([0xC6]) + _modrm(mod, 0, base) + extra + bytes([imm & 0xFF]),
+                   comment or f"mov byte [r{base}+{disp}], {imm}")
+
+    def store8_r(self, base, src, disp=0, comment=""):
+        # mov [base+disp], src8  — src must be al/cl/dl/bl or r8b+
+        rex_r = 1 if src >= 8 else 0
+        rex_b = 1 if base >= 8 else 0
+        need_rex = rex_r or rex_b or src >= 4
+        prefix = bytes([0x40 | (rex_r << 2) | rex_b]) if need_rex else b""
+        sib = b"\x24" if (base & 7) == 4 else b""
+        rm = base & 7
+        if disp == 0 and rm != 5:
+            extra = sib
+            mod = 0
+        elif -128 <= disp <= 127:
+            extra = sib + struct.pack("<b", disp)
+            mod = 1
+        else:
+            extra = sib + struct.pack("<i", disp)
+            mod = 2
+        self._emit(prefix + bytes([0x88]) + _modrm(mod, src, base) + extra,
+                   comment or f"mov [r{base}+{disp}], r{src}b")
+
+    def cmp_ri(self, reg, imm, comment=""):
+        rex = 0x48 | (reg >> 3)
+        if -128 <= imm <= 127:
+            self._emit(bytes([rex, 0x83]) + _modrm(3, 7, reg) + struct.pack("<b", imm),
+                       comment or f"cmp r{reg}, {imm}")
+        else:
+            self._emit(bytes([rex, 0x81]) + _modrm(3, 7, reg) + struct.pack("<i", imm),
+                       comment or f"cmp r{reg}, {imm}")
+
+    def cmp_rr(self, a, b, comment=""):
+        # CMP r/m64, r64 (39): rm=a, reg=b  => cmp a, b
+        rex = 0x48 | ((b >> 3) << 2) | (a >> 3)
+        self._emit(bytes([rex, 0x39]) + _modrm(3, b, a), comment or f"cmp r{a}, r{b}")
+
+    def cmp8_ri(self, reg, imm, comment=""):
+        # cmp reg8, imm8. For al use 3c; otherwise rex if needed
+        if reg == RAX:
+            self._emit(bytes([0x3C, imm & 0xFF]), comment or f"cmp al, {imm}")
+            return
+        rex_b = 1 if reg >= 8 else 0
+        need = rex_b or reg >= 4
+        prefix = bytes([0x40 | rex_b]) if need else b""
+        self._emit(prefix + bytes([0x80]) + _modrm(3, 7, reg) + bytes([imm & 0xFF]),
+                   comment or f"cmp r{reg}b, {imm}")
+
+    def test_rr(self, a, b, comment=""):
+        # TEST r/m64, r64 (85): rm=a, reg=b
+        rex = 0x48 | ((b >> 3) << 2) | (a >> 3)
+        self._emit(bytes([rex, 0x85]) + _modrm(3, b, a), comment or f"test r{a}, r{b}")
+
+    def test8(self, reg, comment=""):
+        if reg == RAX:
+            self._emit(bytes([0x84, 0xC0]), comment or "test al, al")
+            return
+        rex_b = 1 if reg >= 8 else 0
+        need = rex_b or reg >= 4
+        prefix = bytes([0x40 | rex_b]) if need else b""
+        self._emit(prefix + bytes([0x84]) + _modrm(3, reg, reg), comment or f"test r{reg}b, r{reg}b")
+
+    def add_ri(self, dst, imm, comment=""):
+        rex = 0x48 | (dst >> 3)
+        if -128 <= imm <= 127:
+            self._emit(bytes([rex, 0x83]) + _modrm(3, 0, dst) + struct.pack("<b", imm),
+                       comment or f"add r{dst}, {imm}")
+        else:
+            self._emit(bytes([rex, 0x81]) + _modrm(3, 0, dst) + struct.pack("<i", imm),
+                       comment or f"add r{dst}, {imm}")
+
+    def sub_ri(self, dst, imm, comment=""):
+        rex = 0x48 | (dst >> 3)
+        if -128 <= imm <= 127:
+            self._emit(bytes([rex, 0x83]) + _modrm(3, 5, dst) + struct.pack("<b", imm),
+                       comment or f"sub r{dst}, {imm}")
+        else:
+            self._emit(bytes([rex, 0x81]) + _modrm(3, 5, dst) + struct.pack("<i", imm),
+                       comment or f"sub r{dst}, {imm}")
+
+    def add_rr(self, dst, src, comment=""):
+        # ADD r/m64, r64 (01): rm=dst, reg=src
+        rex = 0x48 | ((src >> 3) << 2) | (dst >> 3)
+        self._emit(bytes([rex, 0x01]) + _modrm(3, src, dst), comment or f"add r{dst}, r{src}")
+
+    def sub_rr(self, dst, src, comment=""):
+        # SUB r/m64, r64 (29): rm=dst, reg=src
+        rex = 0x48 | ((src >> 3) << 2) | (dst >> 3)
+        self._emit(bytes([rex, 0x29]) + _modrm(3, src, dst), comment or f"sub r{dst}, r{src}")
+
+    def and_ri(self, dst, imm, comment=""):
+        rex = 0x48 | (dst >> 3)
+        if -128 <= imm <= 127:
+            self._emit(bytes([rex, 0x83]) + _modrm(3, 4, dst) + struct.pack("<b", imm),
+                       comment or f"and r{dst}, {imm}")
+        else:
+            self._emit(bytes([rex, 0x81]) + _modrm(3, 4, dst) + struct.pack("<i", imm),
+                       comment or f"and r{dst}, {imm}")
+
+    def or_ri(self, dst, imm, comment=""):
+        rex = 0x48 | (dst >> 3)
+        if -128 <= imm <= 127:
+            self._emit(bytes([rex, 0x83]) + _modrm(3, 1, dst) + struct.pack("<b", imm),
+                       comment or f"or r{dst}, {imm}")
+        else:
+            self._emit(bytes([rex, 0x81]) + _modrm(3, 1, dst) + struct.pack("<i", imm),
+                       comment or f"or r{dst}, {imm}")
+
+    def or_rr(self, dst, src, comment=""):
+        # OR r/m64, r64 (09): rm=dst, reg=src
+        rex = 0x48 | ((src >> 3) << 2) | (dst >> 3)
+        self._emit(bytes([rex, 0x09]) + _modrm(3, src, dst), comment or f"or r{dst}, r{src}")
+
+    def shl_ri(self, dst, imm, comment=""):
+        rex = 0x48 | (dst >> 3)
+        if imm == 1:
+            self._emit(bytes([rex, 0xD1]) + _modrm(3, 4, dst), comment or f"shl r{dst}, 1")
+        else:
+            self._emit(bytes([rex, 0xC1]) + _modrm(3, 4, dst) + bytes([imm]),
+                       comment or f"shl r{dst}, {imm}")
+
+    def shr_ri(self, dst, imm, comment=""):
+        rex = 0x48 | (dst >> 3)
+        if imm == 1:
+            self._emit(bytes([rex, 0xD1]) + _modrm(3, 5, dst), comment or f"shr r{dst}, 1")
+        else:
+            self._emit(bytes([rex, 0xC1]) + _modrm(3, 5, dst) + bytes([imm]),
+                       comment or f"shr r{dst}, {imm}")
+
+    def inc(self, dst, comment=""):
+        rex = 0x48 | (dst >> 3)
+        self._emit(bytes([rex, 0xFF]) + _modrm(3, 0, dst), comment or f"inc r{dst}")
+
+    def dec(self, dst, comment=""):
+        rex = 0x48 | (dst >> 3)
+        self._emit(bytes([rex, 0xFF]) + _modrm(3, 1, dst), comment or f"dec r{dst}")
+
+    def neg(self, dst, comment=""):
+        rex = 0x48 | (dst >> 3)
+        self._emit(bytes([rex, 0xF7]) + _modrm(3, 3, dst), comment or f"neg r{dst}")
+
+    def imul_ri(self, dst, imm, comment=""):
+        rex = 0x48 | ((dst >> 3) << 2) | (dst >> 3)
+        if -128 <= imm <= 127:
+            self._emit(bytes([rex, 0x6B]) + _modrm(3, dst, dst) + struct.pack("<b", imm),
+                       comment or f"imul r{dst}, {imm}")
+        else:
+            self._emit(bytes([rex, 0x69]) + _modrm(3, dst, dst) + struct.pack("<i", imm),
+                       comment or f"imul r{dst}, {imm}")
+
+    def push(self, reg, comment=""):
+        prefix = b"\x41" if reg >= 8 else b""
+        self._emit(prefix + bytes([0x50 + (reg & 7)]), comment or f"push r{reg}")
+
+    def pop(self, reg, comment=""):
+        prefix = b"\x41" if reg >= 8 else b""
+        self._emit(prefix + bytes([0x58 + (reg & 7)]), comment or f"pop r{reg}")
+
+    def syscall(self, comment="syscall"):
+        self._emit(b"\x0f\x05", comment)
+
+    def jmp(self, label, comment=""):
+        off = len(self.code)
+        self._emit(b"\xe9\x00\x00\x00\x00", comment or f"jmp {label}")
+        self.fixups.append(("rel32", off + 1, off + 5, label))
+
+    def jcc(self, cc, label, comment=""):
+        # cc is second opcode byte of 0F 8x
+        off = len(self.code)
+        self._emit(bytes([0x0F, cc, 0, 0, 0, 0]), comment or f"jcc {label}")
+        self.fixups.append(("rel32", off + 2, off + 6, label))
+
+    def je(self, label, comment=""):
+        self.jcc(0x84, label, comment or f"je {label}")
+
+    def jne(self, label, comment=""):
+        self.jcc(0x85, label, comment or f"jne {label}")
+
+    def jz(self, label, comment=""):
+        self.je(label, comment or f"jz {label}")
+
+    def jnz(self, label, comment=""):
+        self.jne(label, comment or f"jnz {label}")
+
+    def jb(self, label, comment=""):
+        self.jcc(0x82, label, comment or f"jb {label}")
+
+    def jae(self, label, comment=""):
+        self.jcc(0x83, label, comment or f"jae {label}")
+
+    def jbe(self, label, comment=""):
+        self.jcc(0x86, label, comment or f"jbe {label}")
+
+    def ja(self, label, comment=""):
+        self.jcc(0x87, label, comment or f"ja {label}")
+
+    def jl(self, label, comment=""):
+        self.jcc(0x8C, label, comment or f"jl {label}")
+
+    def jge(self, label, comment=""):
+        self.jcc(0x8D, label, comment or f"jge {label}")
+
+    def jle(self, label, comment=""):
+        self.jcc(0x8E, label, comment or f"jle {label}")
+
+    def jg(self, label, comment=""):
+        self.jcc(0x8F, label, comment or f"jg {label}")
+
+    def js(self, label, comment=""):
+        self.jcc(0x88, label, comment or f"js {label}")
+
+    def jns(self, label, comment=""):
+        self.jcc(0x89, label, comment or f"jns {label}")
+
+    def call(self, label, comment=""):
+        off = len(self.code)
+        self._emit(b"\xe8\x00\x00\x00\x00", comment or f"call {label}")
+        self.fixups.append(("rel32", off + 1, off + 5, label))
+
+    def ret(self, comment="ret"):
+        self._emit(b"\xc3", comment)
+
+    def cqo(self, comment="cqo"):
+        self._emit(b"\x48\x99", comment)
+
+    def div(self, reg, comment=""):
+        rex = 0x48 | (reg >> 3)
+        self._emit(bytes([rex, 0xF7]) + _modrm(3, 6, reg), comment or f"div r{reg}")
+
+    def mul64(self, reg, comment=""):
+        rex = 0x48 | (reg >> 3)
+        self._emit(bytes([rex, 0xF7]) + _modrm(3, 4, reg), comment or f"mul r{reg}")
+
+    def movzx8_al(self, comment="movzx eax, al"):
+        self._emit(b"\x0f\xb6\xc0", comment)
+
+    def setcc_al(self, cc, comment=""):
+        # setcc al : 0F 9x C0
+        self._emit(bytes([0x0F, cc, 0xC0]), comment or "setcc al")
+
+    def nop(self):
+        self._emit(b"\x90", "nop")
+
+    def resolve(self):
+        for kind, at, end, target in self.fixups:
+            if kind == "rel32":
+                if target not in self.labels:
+                    raise ValueError(f"missing label {target}")
+                rel = self.labels[target] - end
+                self.code[at:at + 4] = struct.pack("<i", rel)
+            elif kind == "rip":
+                if target not in self.str_labels:
+                    raise ValueError(f"missing string {target}")
+                # instruction ends at `end` file-code offset
+                inst_file = CODE_FILE + end
+                rip_va = CODE_VA + (inst_file - CODE_FILE)
+                disp = self.str_labels[target] - rip_va
+                self.code[at:at + 4] = struct.pack("<i", disp)
+            else:
+                raise ValueError(kind)
+
+    def hex_text(self, header_comment: str) -> str:
+        lines = [header_comment.rstrip(), ""]
+        for off, length, comment in self.chunks:
+            raw = bytes(self.code[off:off + length])
+            hx = " ".join(f"{x:02x}" for x in raw)
+            file_off = CODE_FILE + off
+            pad = max(1, 33 - len(hx))
+            if comment:
+                lines.append(f"{file_off:04x}: {hx}{' ' * pad}; {comment}")
+            else:
+                lines.append(f"{file_off:04x}: {hx}")
+        return "\n".join(lines) + "\n"
+
+
+class Strings:
+    def __init__(self):
+        self.buf = bytearray()
+        self.labels: dict[str, int] = {}
+
+    def add(self, name: str, data: bytes) -> int:
+        if name in self.labels:
+            raise ValueError(name)
+        va = STRINGS_VA + len(self.buf)
+        self.labels[name] = va
+        self.buf.extend(data)
+        return va
+
+    def addz(self, name: str, text: str) -> int:
+        return self.add(name, text.encode() + b"\x00")
+
+
+def elf_header(ro_size: int, code_size: int) -> bytes:
+    hdr = bytearray(0xE8)
+    hdr[0:16] = bytes.fromhex("7f454c46020101000000000000000000")
+    struct.pack_into("<H", hdr, 16, 3)
+    struct.pack_into("<H", hdr, 18, 62)
+    struct.pack_into("<I", hdr, 20, 1)
+    struct.pack_into("<Q", hdr, 24, CODE_VA)
+    struct.pack_into("<Q", hdr, 32, 64)
+    struct.pack_into("<H", hdr, 52, 64)
+    struct.pack_into("<H", hdr, 54, 56)
+    struct.pack_into("<H", hdr, 56, 3)
+    # PH0 R
+    o = 64
+    struct.pack_into("<II", hdr, o, 1, 4)
+    struct.pack_into("<Q", hdr, o + 32, ro_size)
+    struct.pack_into("<Q", hdr, o + 40, ro_size)
+    struct.pack_into("<Q", hdr, o + 48, 4096)
+    # PH1 RX
+    o = 120
+    struct.pack_into("<II", hdr, o, 1, 5)
+    struct.pack_into("<Q", hdr, o + 8, CODE_FILE)
+    struct.pack_into("<Q", hdr, o + 16, CODE_VA)
+    struct.pack_into("<Q", hdr, o + 24, CODE_VA)
+    struct.pack_into("<Q", hdr, o + 32, code_size)
+    struct.pack_into("<Q", hdr, o + 40, code_size)
+    struct.pack_into("<Q", hdr, o + 48, 4096)
+    # PH2 GNU_STACK
+    o = 176
+    struct.pack_into("<II", hdr, o, 0x6474E551, 6)
+    struct.pack_into("<Q", hdr, o + 48, 16)
+    return bytes(hdr)
+
+
+def ro_hex(data: bytes, comments: list[str]) -> str:
+    lines = comments + [""]
+    i = 0
+    # header first 0xE8 with coarse comments
+    header_notes = {
+        0x00: "e_ident: ELF64 LSB v1",
+        0x10: "e_type=ET_DYN, e_machine=EM_X86_64, e_version=1",
+        0x18: "e_entry = 0x2000",
+        0x20: "e_phoff = 64",
+        0x28: "e_shoff = 0",
+        0x30: "ehsize=64, phentsize=56, phnum=3",
+        0x40: "PT_LOAD PF_R",
+        0x78: "PT_LOAD PF_R|PF_X",
+        0xB0: "PT_GNU_STACK PF_R|PF_W",
+    }
+    while i < len(data):
+        n = 16 if i + 16 <= len(data) else len(data) - i
+        # keep header rows aligned to notes when possible
+        if i < 0xE8:
+            # emit exact slices used by wc for the header
+            pass
+        chunk = data[i:i + n]
+        hx = " ".join(f"{x:02x}" for x in chunk)
+        note = header_notes.get(i, "")
+        if i >= 0xE8:
+            ascii_part = "".join(chr(b) if 32 <= b < 127 else "." for b in chunk)
+            note = ascii_part
+        if note:
+            lines.append(f"{i:04x}: {hx}  ; {note}")
+        else:
+            lines.append(f"{i:04x}: {hx}")
+        i += n
+    return "\n".join(lines) + "\n"
+
+
+def write_project(util_dir: Path, name: str, code_len: int, syscalls: list[str]) -> None:
+    util_dir.mkdir(parents=True, exist_ok=True)
+    (util_dir / "src" / "x86_64").mkdir(parents=True, exist_ok=True)
+    (util_dir / "tests").mkdir(parents=True, exist_ok=True)
+    project = {
+        "schema": "zerolang-project-v1",
+        "target": "linux-x86_64",
+        "abi": "zerolang-module-v1",
+        "ranges": [
+            {
+                "range_id": f"{name}_main",
+                "file_offset": 4096,
+                "capacity": code_len,
+                "used_length": code_len,
+                "allowed_edges": [],
+            }
+        ],
+        "allowed_syscalls": syscalls,
+    }
+    import json
+    (util_dir / "project.json").write_text(json.dumps(project, indent=2) + "\n")
+    (util_dir / "tests" / "public.json").write_text(
+        json.dumps({"schema": "zerolang-tests-v1", "cases": []}, indent=2) + "\n"
+    )
+
+
+def finish_image(name: str, strings: Strings, asm: Asm, syscalls: list[str],
+                 intent: str, util_root: Path) -> int:
+    asm.str_labels = strings.labels
+    asm.resolve()
+    code = bytes(asm.code)
+    ro = elf_header(STRINGS_VA + len(strings.buf), len(code)) + bytes(strings.buf)
+    if len(ro) > 0x1000:
+        raise SystemExit(f"{name}: read-only segment {len(ro)} exceeds 4096")
+    util_dir = util_root / name
+    write_project(util_dir, name, len(code), syscalls)
+    (util_dir / "intent.md").write_text(intent)
+    header_comment = [
+        f"; {name} — ZeroLang standalone Linux x86-64 static PIE ELF64",
+        "; W^X, NX stack, 4 KiB guard gap. Headers and read-only strings.",
+        ";",
+        "; Layout:",
+        ";   0x0000..0x00e7  ELF64 header + 3 program headers",
+        f";   0x00e8..0x{len(ro)-1:04x}  read-only strings",
+        ";   then zero gap filled by zero pack",
+        f";   0x1000..        {name}_main at vaddr 0x2000",
+    ]
+    code_comment = f"; === {name}_main at file 0x1000 / vaddr 0x2000 ==="
+    hex_path = util_dir / "src" / "x86_64" / f"{name}.hex"
+    hex_path.write_text(ro_hex(ro, header_comment) + asm.hex_text(code_comment))
+    stale = util_dir / "src" / "x86_64" / "code.hex"
+    if stale.exists():
+        stale.unlink()
+    write_manifest(util_dir, name)
+    return len(code)
+
+
+def write_manifest(util_dir: Path, name: str) -> None:
+    import hashlib
+    import json
+
+    def sha(path: Path) -> str:
+        return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+
+    files = {
+        "intent.md": sha(util_dir / "intent.md"),
+        "project.json": sha(util_dir / "project.json"),
+        f"src/x86_64/{name}.hex": sha(util_dir / "src" / "x86_64" / f"{name}.hex"),
+        "tests/public.json": sha(util_dir / "tests" / "public.json"),
+    }
+    sealed = sorted((path, digest) for path, digest in files.items() if not path.startswith("tests/"))
+    tests = sorted((path, digest) for path, digest in files.items() if path.startswith("tests/"))
+    bundle = "kind program\n" + "".join(f"{path} {digest}\n" for path, digest in sealed)
+    test_lines = "".join(f"{path} {digest}\n" for path, digest in tests)
+    manifest = {
+        "schema": "zerolang-manifest-v2",
+        "kind": "program",
+        "id": f"utils/{name}",
+        "version": "0.0.0",
+        "files": files,
+        "bundle_digest": "sha256:" + hashlib.sha256(bundle.encode()).hexdigest(),
+        "tests_digest": "sha256:" + hashlib.sha256(test_lines.encode()).hexdigest(),
+    }
+    (util_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

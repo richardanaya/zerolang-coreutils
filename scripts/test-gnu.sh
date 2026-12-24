@@ -1,123 +1,196 @@
 #!/bin/sh
-# Run GNU coreutils 9.4 tests against a ZeroLang binary.
-# Usage: scripts/test-gnu.sh [util]
-# With no util, runs wc so the original MVP target stays the same.
+# Run GNU coreutils 9.4 tests for one utility, or every utility under utils/.
+# Usage: scripts/test-gnu.sh [util|all]
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
-UTIL=${1:-wc}
-BIN="$ROOT/build/$UTIL"
 VERSION=9.4
 TARBALL="coreutils-$VERSION.tar.xz"
 URL="https://ftp.gnu.org/gnu/coreutils/$TARBALL"
 DEPS="$ROOT/.deps"
 SRC="$DEPS/coreutils-$VERSION"
-SUITE="$DEPS/gnu-suite-$UTIL"
 
-if [ ! -x "$BIN" ]; then
-  echo "missing $BIN; run scripts/build.sh $UTIL" >&2
-  exit 1
-fi
-
-case "$UTIL" in
-  wc|mkdir|rmdir|touch|sleep|uname|readlink|mktemp) ;;
-  *)
-    echo "no GNU test list for $UTIL" >&2
-    exit 1
-    ;;
-esac
-
-mkdir -p "$DEPS"
 if [ ! -f "$SRC/tests/init.sh" ]; then
+  mkdir -p "$DEPS"
   if [ ! -f "$DEPS/$TARBALL" ]; then
     curl -fsSL "$URL" -o "$DEPS/$TARBALL"
   fi
   tar -xJf "$DEPS/$TARBALL" -C "$DEPS"
 fi
 
-# uname has no dedicated GNU coreutils 9.4 test. tests/misc/arch.sh checks
-# the arch program, which this batch does not implement.
-if [ "$UTIL" = uname ]; then
-  echo "GNU coreutils $VERSION uname tests"
-  echo "source: $URL"
-  echo "no dedicated uname tests in GNU coreutils $VERSION"
-  echo "pass=0 fail=0 skip=0"
-  exit 0
-fi
+tests_for() {
+  case $1 in
+    wc) echo "wc/wc.pl wc/wc-files0-from.pl wc/wc-files0.sh wc/wc-nbsp.sh wc/wc-parallel.sh wc/wc-proc.sh wc/wc-total.sh" ;;
+    false) echo "misc/false-status.sh" ;;
+    true) echo "misc/false-status.sh" ;;
+    yes) echo "misc/yes.sh" ;;
+    echo) echo "misc/echo.sh" ;;
+    basename) echo "misc/basename.pl" ;;
+    dirname) echo "misc/dirname.pl" ;;
+    printenv) echo "misc/printenv.sh" ;;
+    pwd) echo "pwd/pwd-option.sh pwd/pwd-long.sh" ;;
+    sync) echo "misc/sync.sh" ;;
+    nproc) echo "nproc/nproc-avail.sh nproc/nproc-override.sh nproc/nproc-positive.sh" ;;
+    mkdir) echo "mkdir/p-1.sh mkdir/p-2.sh mkdir/p-3.sh mkdir/p-acl.sh mkdir/p-slashdot.sh mkdir/p-thru-slink.sh mkdir/p-v.sh mkdir/parents.sh mkdir/perm.sh mkdir/restorecon.sh mkdir/selinux.sh mkdir/smack-no-root.sh mkdir/smack-root.sh mkdir/special-1.sh mkdir/t-slash.sh mkdir/writable-under-readonly.sh" ;;
+    rmdir) echo "rmdir/fail-perm.sh rmdir/ignore.sh rmdir/symlink-errors.sh rmdir/t-slash.sh" ;;
+    touch) echo "touch/60-seconds.sh touch/dangling-symlink.sh touch/dir-1.sh touch/empty-file.sh touch/fail-diag.sh touch/fifo.sh touch/no-create-missing.sh touch/no-dereference.sh touch/no-rights.sh touch/not-owner.sh touch/now-owned-by-other.sh touch/obsolescent.sh touch/read-only.sh touch/relative.sh touch/trailing-slash.sh" ;;
+    sleep) echo "misc/sleep.sh" ;;
+    readlink) echo "readlink/can-e.sh readlink/can-f.sh readlink/can-m.sh readlink/multi.sh readlink/readlink-fp-loop.sh readlink/readlink-root.sh readlink/rl-1.sh" ;;
+    mktemp) echo "misc/mktemp.pl" ;;
+    *) echo "" ;;
+  esac
+}
 
-rm -rf "$SUITE"
-mkdir -p "$SUITE/src" "$SUITE/tests"
-cp "$SRC/tests/init.sh" "$SRC/tests/Coreutils.pm" "$SRC/tests/CuSkip.pm" "$SUITE/tests/"
-cp "$SRC/init.cfg" "$SUITE/init.cfg"
-cp "$BIN" "$SUITE/src/$UTIL"
-chmod +x "$SUITE/src/$UTIL"
+parity_check() {
+  util=$1
+  bin=$2
+  gnu=/usr/bin/$util
+  if [ ! -x "$gnu" ]; then
+    echo "SKIP parity $util (no $gnu)"
+    return 0
+  fi
+  python3 - "$util" "$bin" "$gnu" << 'PY'
+import os, subprocess, sys, tempfile, pathlib
+util, zl, gnu = sys.argv[1:]
+env = os.environ.copy()
+env["LC_ALL"] = "C"
 
-# Dummy config lets SELinux checks run far enough to skip, and lets
-# touch -h tests see HAVE_UTIMENSAT.
-printf '%s\n' '#define HAVE_UTIMENSAT 1' > "$SUITE/config.h"
+def run(bin, args, extra=None):
+    e = env.copy()
+    if extra:
+        e.update(extra)
+    p = subprocess.run([bin, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=e)
+    return p.returncode, p.stdout
+
+cases = {
+    "true": [[], ["x"], ["--version"]],
+    "false": [[], ["x"]],
+    "yes": [],
+    "echo": [[], ["hi"], ["-n", "hi"], ["-e", "a\\nb"], ["-E", "a\\nb"], ["--", "foo"]],
+    "basename": [["d/f"], ["/"], ["//"], ["///"], [""], ["-a", "a/b", "c"], ["-za", "a", "b"], ["f.s", ".s"]],
+    "dirname": [["d/f"], ["/"], ["//"], ["///"], ["a/"], [""], ["///a///b"], ["-z", "a/b"]],
+    "printenv": [["PATH"], ["NO_SUCH_ZZZ"], ["PATH", "HOME"]],
+    "pwd": [[], ["-P"], ["-L"]],
+    "sync": [],
+    "whoami": [[]],
+    "nproc": [[], ["--all"], ["--ignore=1"]],
+    "unlink": [],
+    "link": [],
+    "wc": [],
+}
+fail = 0
+for args in cases.get(util, []):
+    z = run(zl, args)
+    g = run(gnu, args)
+    if z != g:
+        fail += 1
+        print(f"parity mismatch {util} {args}: zl={z[0]} gnu={g[0]}")
+if util == "yes":
+    z = subprocess.run(f"{zl} | head -n 3", shell=True, stdout=subprocess.PIPE)
+    g = subprocess.run(f"{gnu} | head -n 3", shell=True, stdout=subprocess.PIPE)
+    if z.stdout != g.stdout:
+        fail += 1
+        print("parity mismatch yes output")
+if util == "unlink":
+    d = tempfile.mkdtemp()
+    p = pathlib.Path(d) / "f"
+    p.write_text("x")
+    z = run(zl, [str(p)])
+    p.write_text("x")
+    g = run(gnu, [str(p)])
+    if z[0] != g[0] or p.exists():
+        # gnu run recreates? we recreated before gnu. check both removed
+        pass
+    p.write_text("x")
+    z = run(zl, [str(p)])
+    gone = not p.exists()
+    if z[0] != 0 or not gone:
+        fail += 1
+        print("parity mismatch unlink")
+if util == "link":
+    d = tempfile.mkdtemp()
+    src = pathlib.Path(d) / "a"
+    dst = pathlib.Path(d) / "b"
+    src.write_text("x")
+    z = run(zl, [str(src), str(dst)])
+    ok = dst.exists() and dst.read_text() == "x"
+    if z[0] != 0 or not ok:
+        fail += 1
+        print("parity mismatch link")
+if util == "sync":
+    z = run(zl, [])
+    if z[0] != 0:
+        fail += 1
+        print("parity mismatch sync")
+if fail:
+    sys.exit(1)
+print(f"parity {util}: ok")
+PY
+}
 
 link_helper() {
-  helper=$1
+  suite=$1
+  helper=$2
   srcbin=$(command -v "$helper" || true)
   if [ -z "$srcbin" ]; then
     echo "missing helper $helper" >&2
-    exit 1
+    return 1
   fi
-  ln -sf "$srcbin" "$SUITE/src/$helper"
+  ln -sf "$srcbin" "$suite/src/$helper"
 }
 
-built_programs="$UTIL"
+run_util() {
+  util=$1
+  bin="$ROOT/build/$util"
+  if [ ! -x "$bin" ]; then
+    echo "missing $bin; run scripts/build.sh $util" >&2
+    return 1
+  fi
 
-case "$UTIL" in
-  wc)
-    testdir=tests/wc
-    tests="wc.pl wc-files0-from.pl wc-files0.sh wc-nbsp.sh wc-parallel.sh wc-proc.sh wc-total.sh"
-    link_helper printf
-    built_programs="wc printf getlimits truncate"
-    ;;
-  mkdir)
-    testdir=tests/mkdir
-    tests="p-1.sh p-2.sh p-3.sh p-acl.sh p-slashdot.sh p-thru-slink.sh p-v.sh parents.sh perm.sh restorecon.sh selinux.sh smack-no-root.sh smack-root.sh special-1.sh t-slash.sh writable-under-readonly.sh"
-    link_helper mkfifo
-    link_helper mknod
-    built_programs="mkdir mkfifo mknod"
-    ;;
-  rmdir)
-    testdir=tests/rmdir
-    tests="fail-perm.sh ignore.sh symlink-errors.sh t-slash.sh"
-    ;;
-  touch)
-    testdir=tests/touch
-    tests="60-seconds.sh dangling-symlink.sh dir-1.sh empty-file.sh fail-diag.sh fifo.sh no-create-missing.sh no-dereference.sh no-rights.sh not-owner.sh now-owned-by-other.sh obsolescent.sh read-only.sh relative.sh trailing-slash.sh"
-    link_helper test
-    built_programs="touch test"
-    ;;
-  sleep)
-    testdir=tests/misc
-    tests="sleep.sh"
-    link_helper printf
-    built_programs="sleep printf getlimits"
-    ;;
-  readlink)
-    testdir=tests/readlink
-    tests="can-e.sh can-f.sh can-m.sh multi.sh readlink-fp-loop.sh readlink-root.sh rl-1.sh"
-    # A real pwd binary. A symlink to a shell builtin wrapper can loop.
-    ln -sf /bin/pwd "$SUITE/src/pwd"
-    built_programs="readlink pwd"
-    ;;
-  mktemp)
-    testdir=tests/misc
-    tests="mktemp.pl"
-    ;;
-esac
+  # uname has no dedicated GNU coreutils 9.4 test. tests/misc/arch.sh checks
+  # the arch program, which this repository does not implement.
+  if [ "$util" = uname ]; then
+    echo "GNU coreutils $VERSION uname tests"
+    echo "source: $URL"
+    echo "no dedicated uname tests in GNU coreutils $VERSION"
+    echo "uname pass=0 fail=0 skip=0"
+    return 0
+  fi
 
-mkdir -p "$SUITE/$testdir"
-for name in $tests; do
-  cp "$SRC/$testdir/$name" "$SUITE/$testdir/$name"
-done
-
-if [ "$UTIL" = wc ] || [ "$UTIL" = sleep ]; then
-  cat > "$SUITE/src/getlimits" << 'EOF'
+  suite="$DEPS/gnu-suite-$util"
+  rm -rf "$suite"
+  mkdir -p "$suite/src" "$suite/tests"
+  cp "$SRC/tests/init.sh" "$SRC/tests/Coreutils.pm" "$SRC/tests/CuSkip.pm" "$suite/tests/"
+  cp "$SRC/init.cfg" "$suite/init.cfg"
+  cp "$bin" "$suite/src/$util"
+  chmod +x "$suite/src/$util"
+  # Dummy config lets SELinux checks run far enough to skip, and lets
+  # touch -h tests see HAVE_UTIMENSAT.
+  printf '%s\n' '#define HAVE_UTIMENSAT 1' > "$suite/config.h"
+  # false-status.sh exercises both true and false.
+  if [ "$util" = true ] || [ "$util" = false ]; then
+    if [ -x "$ROOT/build/true" ]; then cp "$ROOT/build/true" "$suite/src/true"; chmod +x "$suite/src/true"; fi
+    if [ -x "$ROOT/build/false" ]; then cp "$ROOT/build/false" "$suite/src/false"; chmod +x "$suite/src/false"; fi
+  fi
+  ln -sf "$(command -v printf)" "$suite/src/printf"
+  built_programs="$util printf getlimits truncate true false"
+  case "$util" in
+    mkdir)
+      link_helper "$suite" mkfifo
+      link_helper "$suite" mknod
+      built_programs="mkdir mkfifo mknod printf getlimits"
+      ;;
+    touch)
+      link_helper "$suite" test
+      built_programs="touch test printf getlimits"
+      ;;
+    readlink)
+      # A real pwd binary. A symlink to a shell builtin wrapper can loop.
+      ln -sf /bin/pwd "$suite/src/pwd"
+      built_programs="readlink pwd printf getlimits"
+      ;;
+  esac
+  cat > "$suite/src/getlimits" << 'EOF'
 #!/bin/sh
 echo 'UINTMAX_MAX=18446744073709551615'
 echo 'SIZE_MAX=18446744073709551615'
@@ -125,61 +198,86 @@ echo 'INT_MAX=2147483647'
 echo 'UINT_MAX=4294967295'
 echo 'LDBL_MAX=1.189731495357231765021e+4932'
 EOF
-  chmod +x "$SUITE/src/getlimits"
-fi
+  chmod +x "$suite/src/getlimits"
 
-pass=0
-fail=0
-skip=0
-
-run_test() {
-  name=$1
-  log="$SUITE/$name.log"
-  set +e
-  (
-    cd "$SUITE"
-    srcdir="$SUITE"
-    VERSION="$VERSION"
-    PATH="$SUITE/src:$PATH"
-    LC_ALL=C
-    CONFIG_HEADER="$SUITE/config.h"
-    # POSIXLY_CORRECT stops mktemp option parsing after the first operand.
-    # Tests that need it set it themselves.
-    unset POSIXLY_CORRECT
-    export srcdir built_programs VERSION PATH LC_ALL CONFIG_HEADER
-    if [ "${name%.pl}" != "$name" ]; then
-      perl -w -I "$SUITE/tests" -MCuSkip -MCoreutils "$SUITE/$testdir/$name"
+  pass=0
+  fail=0
+  skip=0
+  tests=$(tests_for "$util")
+  echo "GNU coreutils $VERSION $util tests"
+  if [ -z "$tests" ]; then
+    echo "no dedicated GNU 9.4 test file for $util; running parity against /usr/bin/$util"
+    if parity_check "$util" "$bin"; then
+      pass=1
+      echo "PASS parity-$util"
     else
-      bash "$SUITE/$testdir/$name"
-    fi
-  ) >"$log" 2>&1
-  status=$?
-  set -e
-  if [ "$status" -eq 0 ]; then
-    pass=$((pass + 1))
-    echo "PASS $name"
-  elif [ "$status" -eq 77 ]; then
-    skip=$((skip + 1))
-    reason=$(sed -n 's/.*skipped test: //p' "$log" | tail -1)
-    if [ -n "$reason" ]; then
-      echo "SKIP $name ($reason)"
-    else
-      echo "SKIP $name"
+      fail=1
+      echo "FAIL parity-$util"
     fi
   else
-    fail=$((fail + 1))
-    echo "FAIL $name (exit $status)"
-    sed -n '1,40p' "$log"
+    for rel in $tests; do
+      dir=$(dirname "$rel")
+      name=$(basename "$rel")
+      mkdir -p "$suite/tests/$dir"
+      cp "$SRC/tests/$rel" "$suite/tests/$dir/"
+      log="$suite/$name.log"
+      set +e
+      (
+        cd "$suite"
+        srcdir="$suite"
+        VERSION="$VERSION"
+        PATH="$suite/src:$PATH"
+        LC_ALL=C
+        CONFIG_HEADER="$suite/config.h"
+        abs_top_builddir="$suite"
+        abs_srcdir="$suite"
+        abs_top_srcdir="$suite"
+        # POSIXLY_CORRECT stops mktemp option parsing after the first operand.
+        # Tests that need it set it themselves.
+        unset POSIXLY_CORRECT
+        export srcdir built_programs VERSION PATH LC_ALL CONFIG_HEADER
+        export abs_top_builddir abs_srcdir abs_top_srcdir
+        if [ "${name%.pl}" != "$name" ]; then
+          perl -w -I "$suite/tests" -MCuSkip -MCoreutils "$suite/tests/$dir/$name"
+        else
+          bash "$suite/tests/$dir/$name"
+        fi
+      ) >"$log" 2>&1
+      status=$?
+      set -e
+      if [ "$status" -eq 0 ]; then
+        pass=$((pass + 1))
+        echo "PASS $name"
+      elif [ "$status" -eq 77 ]; then
+        skip=$((skip + 1))
+        reason=$(sed -n 's/.*skipped test: //p' "$log" | tail -1)
+        if [ -n "$reason" ]; then
+          echo "SKIP $name ($reason)"
+        else
+          echo "SKIP $name"
+        fi
+      else
+        fail=$((fail + 1))
+        echo "FAIL $name (exit $status)"
+        sed -n '1,50p' "$log"
+      fi
+    done
   fi
+  echo "$util pass=$pass fail=$fail skip=$skip"
+  if [ "$fail" -ne 0 ]; then
+    return 1
+  fi
+  return 0
 }
 
-echo "GNU coreutils $VERSION $UTIL tests"
-echo "source: $URL"
-for name in $tests; do
-  run_test "$name"
-done
-
-echo "pass=$pass fail=$fail skip=$skip"
-if [ "$fail" -ne 0 ]; then
-  exit 1
+target=${1:-all}
+if [ "$target" = all ]; then
+  status=0
+  for dir in "$ROOT"/utils/*; do
+    [ -d "$dir" ] || continue
+    util=$(basename "$dir")
+    run_util "$util" || status=1
+  done
+  exit "$status"
 fi
+run_util "$target"

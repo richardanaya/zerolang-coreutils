@@ -2,7 +2,7 @@
 
 GNU/POSIX coreutils implemented in [ZeroLang](https://github.com/vercel-labs/zerolang): hand-authored Linux x86-64 static PIE ELF64 programs, packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf`.
 
-The MVP is `wc`. This branch also includes `mkdir`, `rmdir`, `touch`, `sleep`, `uname`, `readlink`, and `mktemp`. Each utility is tested against the GNU coreutils 9.4 suite where that suite has tests, and benchmarked against GNU coreutils and Rust `uutils/coreutils`.
+The utilities are `wc`, `true`, `false`, `yes`, `echo`, `basename`, `dirname`, `printenv`, `pwd`, `sync`, `whoami`, `nproc`, `unlink`, `link`, `mkdir`, `rmdir`, `touch`, `sleep`, `uname`, `readlink`, and `mktemp`. Each one lives under `utils/<name>/` and is tested against the GNU coreutils 9.4 suite where that suite has tests, then benchmarked against GNU coreutils and Rust `uutils/coreutils`.
 
 ## Layout
 
@@ -20,6 +20,7 @@ scripts/
   test-gnu.sh
   bench.sh
 benchmarks/file-sys.md
+benchmarks/tiny.md
 ```
 
 More utilities can be added under `utils/<name>/` with the same files. Each utility is one instruction-framed hex file, packed directly:
@@ -143,3 +144,49 @@ Workload files: `small.txt` is two short lines. `large.txt` is 32 MiB of newline
 The uutils size is the whole multi-call release binary, which is how that build ships `wc`.
 
 On this run, ZeroLang `wc` was faster than GNU and uutils for startup, `-c`, and default `-lwc`. uutils was fastest for `-w`. GNU was fastest for `-l`. ZeroLang `-l` uses an SSE2 newline scan and was slower than both GNU and uutils on the 32 MiB text file.
+
+## Tiny batch
+
+GNU coreutils 9.4 tests, plus a parity check against `/usr/bin/<name>` when GNU 9.4 has no dedicated test file:
+
+| Utility | Suite | Pass | Fail | Skip |
+| --- | --- | ---: | ---: | ---: |
+| true | `tests/misc/false-status.sh` | 1 | 0 | 0 |
+| false | `tests/misc/false-status.sh` | 1 | 0 | 0 |
+| yes | `tests/misc/yes.sh` | 1 | 0 | 0 |
+| echo | `tests/misc/echo.sh` | 1 | 0 | 0 |
+| basename | `tests/misc/basename.pl` | 1 | 0 | 0 |
+| dirname | `tests/misc/dirname.pl` | 1 | 0 | 0 |
+| printenv | `tests/misc/printenv.sh` | 1 | 0 | 0 |
+| pwd | `tests/pwd/pwd-option.sh`, `pwd-long.sh` | 2 | 0 | 0 |
+| sync | `tests/misc/sync.sh` | 1 | 0 | 0 |
+| nproc | `tests/nproc/nproc-avail.sh`, `nproc-override.sh`, `nproc-positive.sh` | 3 | 0 | 0 |
+| whoami | parity with `/usr/bin/whoami` | 1 | 0 | 0 |
+| unlink | parity with `/usr/bin/unlink` | 1 | 0 | 0 |
+| link | parity with `/usr/bin/link` | 1 | 0 | 0 |
+
+`zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps` both passed for every utility in this batch.
+
+Startup is the hyperfine mean of `--version`. Sizes are the packed ZeroLang binary and the GNU single-utility binary. Full tables are in `benchmarks/tiny.md`.
+
+| Utility | GNU startup | ZeroLang startup | uutils startup | GNU bytes | ZeroLang bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| true | 565.2 µs | 136.8 µs | 934.1 µs | 26,936 | 4,611 |
+| false | 563.8 µs | 125.9 µs | 911.8 µs | 26,936 | 4,611 |
+| yes | 574.5 µs | 130.8 µs | 1,045.6 µs | 35,208 | 5,449 |
+| echo | 572.2 µs | 140.7 µs | 993.1 µs | 35,208 | 6,463 |
+| basename | 555.7 µs | 129.7 µs | 1,042.6 µs | 35,336 | 9,709 |
+| dirname | 551.6 µs | 129.8 µs | 916.0 µs | 35,208 | 7,026 |
+| printenv | 490.2 µs | 118.2 µs | 844.9 µs | 35,208 | 6,586 |
+| pwd | 519.3 µs | 126.0 µs | 932.2 µs | 35,336 | 7,164 |
+| sync | 522.5 µs | 123.4 µs | 879.9 µs | 35,240 | 9,052 |
+| whoami | 487.2 µs | 113.4 µs | 882.3 µs | 35,336 | 6,499 |
+| nproc | 556.7 µs | 132.0 µs | 1,085.9 µs | 35,336 | 7,754 |
+| unlink | 563.8 µs | 128.0 µs | 924.3 µs | 35,336 | 7,602 |
+| link | 520.1 µs | 126.3 µs | 1,001.2 µs | 35,336 | 8,691 |
+
+`yes` throughput for 64 MiB through `head -c` to `/dev/null`: GNU 42.9 ± 8.9 ms, ZeroLang 42.0 ± 7.4 ms, uutils 16.5 ± 2.7 ms. ZeroLang `yes` tiles output through a 128 KiB buffer.
+
+The uutils size is the 13,681,760-byte multi-call `coreutils` binary.
+
+Two verifier limits affect this batch. The ZeroLang syscall table has no `sync`, `syncfs`, or `sched_getaffinity` names, so bare `sync` fsyncs `/`, `sync -f` fsyncs the opened file, and `nproc` reads `Cpus_allowed_list` from `/proc/self/status`. Linux `getcwd` returns `ERANGE` above `PATH_MAX`, so `pwd` walks parent directories when the path is longer than 4096 bytes.

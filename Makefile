@@ -19,3 +19,8 @@ test: build
 
 bench: build
 	./scripts/bench.sh $(UTIL)
+
+tiny:
+	@for util in true false yes echo basename dirname printenv pwd sync whoami nproc unlink link; do \
+	  ./scripts/build.sh $$util && ./scripts/verify.sh $$util >/dev/null && ./scripts/test-gnu.sh $$util || exit 1; \
+	done

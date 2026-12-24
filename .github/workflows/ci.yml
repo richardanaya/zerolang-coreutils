@@ -13,9 +13,9 @@ jobs:
         run: |
           curl -fsSL https://zerolang.ai/install.sh | sh
           echo "$HOME/.zerolang/bin" >> "$GITHUB_PATH"
-      - name: Build, verify, and test
+      - name: Build, catalog-validate, verify-elf, and test
         run: |
-          for util in wc mkdir rmdir touch sleep uname readlink mktemp; do
+          for util in wc true false yes echo basename dirname printenv pwd sync whoami nproc unlink link mkdir rmdir touch sleep uname readlink mktemp; do
             ./scripts/build.sh "$util"
             zero catalog validate --dir "utils/$util"
             ./scripts/verify.sh "$util"

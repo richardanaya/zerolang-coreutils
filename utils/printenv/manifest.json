@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/printenv",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:8c7d6dd2ecc353628975e53ae482c3c09b4f51e4b843204f877fb4da707676dc",
+    "project.json": "sha256:ba26e9af03077ff185ef0f0ea597724efa50b2c01d3da5f34a9b94d423d1aae0",
+    "src/x86_64/printenv.hex": "sha256:fd2cc842949edc5abf87e881062169bc8ada7c6013d8304561be7174c9a31370",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:765367bd398b20221fcd46a90d79fe7ca9e00c995838b000656580818d5dcc93",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

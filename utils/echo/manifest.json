@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/echo",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:ba9fce813878ea649ec4b0d06d7ba88a84004f1b57562375a7e115cd2e549ec7",
+    "project.json": "sha256:d3db9336da787d338395ff44c658e44cf7a2fef9f3cbd344469325db5255eeb8",
+    "src/x86_64/echo.hex": "sha256:05933e4e5ea4e63a2236c5a27008b287068db79fa379cd6426ed3c6ebba27943",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:8217153401db18ac6d6c9ccd5bcab49c1affc5773168629454ef9228f1a0a1d9",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}
