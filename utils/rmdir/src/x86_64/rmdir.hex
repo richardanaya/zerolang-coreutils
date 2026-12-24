@@ -1,0 +1,143 @@
+; rmdir — remove empty directories
+; Standalone Linux x86-64 static PIE ELF64, W^X, NX stack, 4 KiB guard gap
+; Hand-authored instruction bytes. No compiler, assembler, or catalog items.
+;
+; Layout:
+;   0x0000..0x00e7  ELF64 header + 3 program headers
+;   0x00e8..0x04c5  read-only strings
+;   0x04c6..0x0fff  zero gap filled by zero pack
+;   0x1000..        rmdir_main at vaddr 0x2000
+
+; === ELF64 Header (64 bytes) ===
+0000: 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00  ; e_ident: ELF64 LSB v1
+0010: 03 00 3e 00 01 00 00 00                          ; e_type=ET_DYN, e_machine=EM_X86_64, e_version=1
+0018: 00 20 00 00 00 00 00 00                          ; e_entry = 0x2000
+0020: 40 00 00 00 00 00 00 00                          ; e_phoff = 64
+0028: 00 00 00 00 00 00 00 00                          ; e_shoff = 0
+0030: 00 00 00 00 40 00 38 00 03 00 00 00 00 00 00 00  ; ehsize=64, phentsize=56, phnum=3
+
+; === Program Header 0: PT_LOAD PF_R (headers + strings) ===
+0040: 01 00 00 00 04 00 00 00                          ; p_type=PT_LOAD, p_flags=PF_R
+0048: 00 00 00 00 00 00 00 00                          ; p_offset = 0
+0050: 00 00 00 00 00 00 00 00                          ; p_vaddr = 0
+0058: 00 00 00 00 00 00 00 00                          ; p_paddr = 0
+0060: c6 04 00 00 00 00 00 00                          ; p_filesz = 1222 (0x04c6)
+0068: c6 04 00 00 00 00 00 00                          ; p_memsz  = 1222
+0070: 00 10 00 00 00 00 00 00                          ; p_align = 4096
+
+; === Program Header 1: PT_LOAD PF_R|PF_X (code after 4 KiB guard gap) ===
+0078: 01 00 00 00 05 00 00 00                          ; p_type=PT_LOAD, p_flags=PF_R|PF_X
+0080: 00 10 00 00 00 00 00 00                          ; p_offset = 0x1000
+0088: 00 20 00 00 00 00 00 00                          ; p_vaddr = 0x2000
+0090: 00 20 00 00 00 00 00 00                          ; p_paddr = 0x2000
+0098: 5d 08 00 00 00 00 00 00                          ; p_filesz = 2141
+00a0: 5d 08 00 00 00 00 00 00                          ; p_memsz = 2141
+00a8: 00 10 00 00 00 00 00 00                          ; p_align = 4096
+
+; === Program Header 2: PT_GNU_STACK PF_R|PF_W ===
+00b0: 51 e5 74 64 06 00 00 00
+00b8: 00 00 00 00 00 00 00 00
+00c0: 00 00 00 00 00 00 00 00
+00c8: 00 00 00 00 00 00 00 00
+00d0: 00 00 00 00 00 00 00 00
+00d8: 00 00 00 00 00 00 00 00
+00e0: 10 00 00 00 00 00 00 00
+
+; === Read-only strings ===
+; version (33 bytes) @ 0x00e8
+00e8: 72 6d 64 69 72 20 28 7a 65 72 6f 6c 61 6e 67 2d ; rmdir (zerolang-
+00f8: 63 6f 72 65 75 74 69 6c 73 29 20 30 2e 31 2e 30 ; coreutils) 0.1.0
+0108: 0a                                              ; .
+; help (489 bytes) @ 0x0109
+0109: 55 73 61 67 65 3a 20 72 6d 64 69 72 20 5b 4f 50 ; Usage: rmdir [OP
+0119: 54 49 4f 4e 5d 2e 2e 2e 20 44 49 52 45 43 54 4f ; TION]... DIRECTO
+0129: 52 59 2e 2e 2e 0a 52 65 6d 6f 76 65 20 74 68 65 ; RY....Remove the
+0139: 20 44 49 52 45 43 54 4f 52 59 28 69 65 73 29 2c ;  DIRECTORY(ies),
+0149: 20 69 66 20 74 68 65 79 20 61 72 65 20 65 6d 70 ;  if they are emp
+0159: 74 79 2e 0a 0a 20 20 20 20 20 20 2d 2d 69 67 6e ; ty...      --ign
+0169: 6f 72 65 2d 66 61 69 6c 2d 6f 6e 2d 6e 6f 6e 2d ; ore-fail-on-non-
+0179: 65 6d 70 74 79 0a 20 20 20 20 20 20 20 20 20 20 ; empty.          
+0189: 20 20 20 20 20 20 20 20 20 20 69 67 6e 6f 72 65 ;           ignore
+0199: 20 65 61 63 68 20 66 61 69 6c 75 72 65 20 74 6f ;  each failure to
+01a9: 20 72 65 6d 6f 76 65 20 61 20 6e 6f 6e 2d 65 6d ;  remove a non-em
+01b9: 70 74 79 20 64 69 72 65 63 74 6f 72 79 0a 20 20 ; pty directory.  
+01c9: 2d 70 2c 20 2d 2d 70 61 72 65 6e 74 73 20 20 20 ; -p, --parents   
+01d9: 20 20 72 65 6d 6f 76 65 20 44 49 52 45 43 54 4f ;   remove DIRECTO
+01e9: 52 59 20 61 6e 64 20 69 74 73 20 61 6e 63 65 73 ; RY and its ances
+01f9: 74 6f 72 73 3b 0a 20 20 20 20 20 20 20 20 20 20 ; tors;.          
+0209: 20 20 20 20 20 20 20 20 20 20 65 2e 67 2e 2c 20 ;           e.g., 
+0219: 27 72 6d 64 69 72 20 2d 70 20 61 2f 62 27 20 69 ; 'rmdir -p a/b' i
+0229: 73 20 73 69 6d 69 6c 61 72 20 74 6f 20 27 72 6d ; s similar to 'rm
+0239: 64 69 72 20 61 2f 62 20 61 27 0a 0a 20 20 2d 76 ; dir a/b a'..  -v
+0249: 2c 20 2d 2d 76 65 72 62 6f 73 65 20 20 20 20 20 ; , --verbose     
+0259: 6f 75 74 70 75 74 20 61 20 64 69 61 67 6e 6f 73 ; output a diagnos
+0269: 74 69 63 20 66 6f 72 20 65 76 65 72 79 20 64 69 ; tic for every di
+0279: 72 65 63 74 6f 72 79 20 70 72 6f 63 65 73 73 65 ; rectory processe
+0289: 64 0a 20 20 20 20 20 20 2d 2d 68 65 6c 70 20 20 ; d.      --help  
+0299: 20 20 20 20 20 20 64 69 73 70 6c 61 79 20 74 68 ;       display th
+02a9: 69 73 20 68 65 6c 70 20 61 6e 64 20 65 78 69 74 ; is help and exit
+02b9: 0a 20 20 20 20 20 20 2d 2d 76 65 72 73 69 6f 6e ; .      --version
+02c9: 20 20 20 20 20 6f 75 74 70 75 74 20 76 65 72 73 ;      output vers
+02d9: 69 6f 6e 20 69 6e 66 6f 72 6d 61 74 69 6f 6e 20 ; ion information 
+02e9: 61 6e 64 20 65 78 69 74 0a                      ; and exit.
+; missing (23 bytes) @ 0x02f2
+02f2: 72 6d 64 69 72 3a 20 6d 69 73 73 69 6e 67 20 6f ; rmdir: missing o
+0302: 70 65 72 61 6e 64 0a                            ; perand.
+; try_help (41 bytes) @ 0x0309
+0309: 54 72 79 20 27 72 6d 64 69 72 20 2d 2d 68 65 6c ; Try 'rmdir --hel
+0319: 70 27 20 66 6f 72 20 6d 6f 72 65 20 69 6e 66 6f ; p' for more info
+0329: 72 6d 61 74 69 6f 6e 2e 0a                      ; rmation..
+; fail (25 bytes) @ 0x0332
+0332: 72 6d 64 69 72 3a 20 66 61 69 6c 65 64 20 74 6f ; rmdir: failed to
+0342: 20 72 65 6d 6f 76 65 20 27                      ;  remove '
+; fail_dir (35 bytes) @ 0x034b
+034b: 72 6d 64 69 72 3a 20 66 61 69 6c 65 64 20 74 6f ; rmdir: failed to
+035b: 20 72 65 6d 6f 76 65 20 64 69 72 65 63 74 6f 72 ;  remove director
+036b: 79 20 27                                        ; y '
+; qcolon (3 bytes) @ 0x036e
+036e: 27 3a 20                                        ; ': 
+; symlink (30 bytes) @ 0x0371
+0371: 27 3a 20 53 79 6d 62 6f 6c 69 63 20 6c 69 6e 6b ; ': Symbolic link
+0381: 20 6e 6f 74 20 66 6f 6c 6c 6f 77 65 64 0a       ;  not followed.
+; verbose (28 bytes) @ 0x038f
+038f: 72 6d 64 69 72 3a 20 72 65 6d 6f 76 69 6e 67 20 ; rmdir: removing 
+039f: 64 69 72 65 63 74 6f 72 79 2c 20 27             ; directory, '
+; quote_nl (2 bytes) @ 0x03ab
+03ab: 27 0a                                           ; '.
+; inval_opt (26 bytes) @ 0x03ad
+03ad: 72 6d 64 69 72 3a 20 69 6e 76 61 6c 69 64 20 6f ; rmdir: invalid o
+03bd: 70 74 69 6f 6e 20 2d 2d 20 27                   ; ption -- '
+; unrec (28 bytes) @ 0x03c7
+03c7: 72 6d 64 69 72 3a 20 75 6e 72 65 63 6f 67 6e 69 ; rmdir: unrecogni
+03d7: 7a 65 64 20 6f 70 74 69 6f 6e 20 27             ; zed option '
+; eperm (24 bytes) @ 0x03e3
+03e3: 4f 70 65 72 61 74 69 6f 6e 20 6e 6f 74 20 70 65 ; Operation not pe
+03f3: 72 6d 69 74 74 65 64 0a                         ; rmitted.
+; enoent (26 bytes) @ 0x03fb
+03fb: 4e 6f 20 73 75 63 68 20 66 69 6c 65 20 6f 72 20 ; No such file or 
+040b: 64 69 72 65 63 74 6f 72 79 0a                   ; directory.
+; eacces (18 bytes) @ 0x0415
+0415: 50 65 72 6d 69 73 73 69 6f 6e 20 64 65 6e 69 65 ; Permission denie
+0425: 64 0a                                           ; d.
+; ebusy (24 bytes) @ 0x0427
+0427: 44 65 76 69 63 65 20 6f 72 20 72 65 73 6f 75 72 ; Device or resour
+0437: 63 65 20 62 75 73 79 0a                         ; ce busy.
+; eexist (12 bytes) @ 0x043f
+043f: 46 69 6c 65 20 65 78 69 73 74 73 0a             ; File exists.
+; enotdir (16 bytes) @ 0x044b
+044b: 4e 6f 74 20 61 20 64 69 72 65 63 74 6f 72 79 0a ; Not a directory.
+; einval (17 bytes) @ 0x045b
+045b: 49 6e 76 61 6c 69 64 20 61 72 67 75 6d 65 6e 74 ; Invalid argument
+046b: 0a                                              ; .
+; erofs (22 bytes) @ 0x046c
+046c: 52 65 61 64 2d 6f 6e 6c 79 20 66 69 6c 65 20 73 ; Read-only file s
+047c: 79 73 74 65 6d 0a                               ; ystem.
+; enotempty (20 bytes) @ 0x0482
+0482: 44 69 72 65 63 74 6f 72 79 20 6e 6f 74 20 65 6d ; Directory not em
+0492: 70 74 79 0a                                     ; pty.
+; eloop (34 bytes) @ 0x0496
+0496: 54 6f 6f 20 6d 61 6e 79 20 6c 65 76 65 6c 73 20 ; Too many levels 
+04a6: 6f 66 20 73 79 6d 62 6f 6c 69 63 20 6c 69 6e 6b ; of symbolic link
+04b6: 73 0a                                           ; s.
+; eunknown (14 bytes) @ 0x04b8
+04b8: 55 6e 6b 6e 6f 77 6e 20 65 72 72 6f 72 0a       ; Unknown error.
