@@ -78,6 +78,14 @@ tests_for() {
     timeout) echo "timeout/timeout.sh timeout/timeout-parameters.sh timeout/timeout-large-parameters.sh timeout/timeout-group.sh timeout/timeout-blocked.pl" ;;
     truncate) echo "truncate/truncate-dangling-symlink.sh truncate/truncate-dir-fail.sh truncate/truncate-fail-diag.sh truncate/truncate-fifo.sh truncate/truncate-no-create-missing.sh truncate/truncate-overflow.sh truncate/truncate-owned-by-other.sh truncate/truncate-parameters.sh truncate/truncate-relative.sh" ;;
     ln) echo "ln/backup-1.sh ln/hard-backup.sh ln/hard-to-sym.sh ln/misc.sh ln/relative.sh ln/sf-1.sh ln/slash-decorated-nonexistent-dest.sh ln/target-1.sh" ;;
+    test) echo "test/test.pl test/test-diag.pl test/test-N.sh" ;;
+    tsort) echo "misc/tsort.pl" ;;
+    dircolors) echo "misc/dircolors.pl" ;;
+    lbracket|\[) echo "" ;;
+    factor) echo "factor/factor.pl factor/factor-parallel.sh" ;;
+    printf) echo "printf/printf.sh printf/printf-hex.sh printf/printf-quote.sh printf/printf-cov.pl printf/printf-mb.sh printf/printf-surprise.sh" ;;
+    expr) echo "expr/expr.pl expr/expr-multibyte.pl" ;;
+    numfmt) echo "misc/numfmt.pl" ;;
     mknod) echo "misc/mknod.sh" ;;
     split) echo "split/additional-suffix.sh split/b-chunk.sh split/fail.sh split/filter.sh split/guard-input.sh split/l-chunk-root.sh split/l-chunk.sh split/line-bytes.sh split/lines.sh split/numeric.sh split/r-chunk.sh split/record-sep.sh split/suffix-auto-length.sh split/suffix-length.sh" ;;
     od) echo "od/od-endian.sh od/od-float.sh od/od-j.sh od/od-multiple-t.sh od/od-N.sh od/od.pl od/od-x8.sh" ;;
@@ -89,6 +97,9 @@ parity_check() {
   util=$1
   bin=$2
   gnu=/usr/bin/$util
+  if [ "$util" = lbracket ]; then
+    gnu="/usr/bin/["
+  fi
   if [ "$util" = uptime ] && [ -x "$DEPS/gnu-uptime" ]; then
     gnu="$DEPS/gnu-uptime"
   fi
@@ -135,6 +146,7 @@ cases = {
     "pathchk": [["ok-path"], ["-p", ""], ["-P", ""]],
     "uptime": [[]],
     "mkfifo": [],
+    "lbracket": [["x", "]"], ["", "]"], ["!", "x", "]"], ["3", "-eq", "3", "]"], ["x"]],
 }
 fail = 0
 for args in cases.get(util, []):
@@ -219,6 +231,10 @@ link_helper() {
 run_util() {
   util=$1
   bin="$ROOT/build/$util"
+  if [ "$util" = lbracket ] || [ "$util" = "[" ]; then
+    util=lbracket
+    bin="$ROOT/build/["
+  fi
   if [ ! -x "$bin" ]; then
     echo "missing $bin; run scripts/build.sh $util" >&2
     return 1
@@ -238,8 +254,13 @@ run_util() {
   mkdir -p "$suite/src" "$suite/tests"
   cp "$SRC/tests/init.sh" "$SRC/tests/Coreutils.pm" "$SRC/tests/CuSkip.pm" "$suite/tests/"
   cp "$SRC/init.cfg" "$suite/init.cfg"
-  cp "$bin" "$suite/src/$util"
-  chmod +x "$suite/src/$util"
+  if [ "$util" = lbracket ]; then
+    cp "$bin" "$suite/src/["
+    chmod +x "$suite/src/["
+  else
+    cp "$bin" "$suite/src/$util"
+    chmod +x "$suite/src/$util"
+  fi
   # Dummy config lets SELinux checks run far enough to skip, and lets
   # touch -h tests see HAVE_UTIMENSAT.
   printf '%s\n' '#define HAVE_UTIMENSAT 1' > "$suite/config.h"
@@ -248,7 +269,9 @@ run_util() {
     if [ -x "$ROOT/build/true" ]; then cp "$ROOT/build/true" "$suite/src/true"; chmod +x "$suite/src/true"; fi
     if [ -x "$ROOT/build/false" ]; then cp "$ROOT/build/false" "$suite/src/false"; chmod +x "$suite/src/false"; fi
   fi
-  ln -sf /usr/bin/printf "$suite/src/printf"
+  if [ "$util" != printf ]; then
+    ln -sf /usr/bin/printf "$suite/src/printf"
+  fi
   built_programs="$util printf getlimits truncate true false"
   case "$util" in
     cat|head|tac|tr|cut|uniq|nl|seq|base64|base32)
@@ -365,12 +388,20 @@ run_util() {
       link_helper "$suite" truncate
       built_programs="split truncate printf getlimits"
       ;;
+    test)
+      link_helper "$suite" stat
+      link_helper "$suite" touch
+      built_programs="test stat touch printf getlimits"
+      ;;
   esac
   cat > "$suite/src/getlimits" << 'EOF'
 #!/bin/sh
 echo 'UINTMAX_MAX=18446744073709551615'
 echo 'SIZE_MAX=18446744073709551615'
 echo 'INT_MAX=2147483647'
+echo 'INT_MIN=-2147483648'
+echo 'INT_UFLOW=-2147483649'
+echo 'INT_OFLOW=2147483648'
 echo 'UINT_MAX=4294967295'
 echo 'OFF_T_MAX=9223372036854775807'
 echo 'OFF_T_OFLOW=9223372036854775808'
@@ -391,6 +422,8 @@ echo 'SIZE_OFLOW=18446744073709551616'
 echo 'SSIZE_MAX=9223372036854775807'
 echo 'ULONG_MAX=18446744073709551615'
 echo 'LONG_MAX=9223372036854775807'
+echo 'LONG_MIN=-9223372036854775808'
+echo 'LONG_OFLOW=9223372036854775808'
 echo 'UID_MAX=4294967295'
 echo 'GID_MAX=4294967295'
 echo 'PID_MAX=4194304'

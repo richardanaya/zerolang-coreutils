@@ -13,6 +13,9 @@ F_VS1 = 0x56810
 F_VS2 = 0x56818
 F_VID = 0x56820
 F_VSTACK = 0x56840
+# setcc flag bytes: cf, zf, sf, of. pushfq/lahf/sahf are outside the
+# zerolang-module-v1 allowlist, so returns rebuild flags from these bytes.
+F_VFL = 0x27028
 VSTACK_LIMIT = 96
 
 
@@ -51,8 +54,48 @@ class SoftCalls:
         a.jmp(target, comment or f"vcall {target}")
         a.label(ret)
 
+    def _save_flags(self) -> None:
+        a = self.asm
+        # setcc does not clobber flags. Bytes: cf, zf, sf, of.
+        a.raw("41 0f 92 87 28 70 02 00", "setc [r15+flags]")
+        a.raw("41 0f 94 87 29 70 02 00", "setz [r15+flags+1]")
+        a.raw("41 0f 98 87 2a 70 02 00", "sets [r15+flags+2]")
+        a.raw("41 0f 90 87 2b 70 02 00", "seto [r15+flags+3]")
+
+    def _restore_flags(self, tag: str) -> None:
+        """Rebuild CF/ZF/SF. OF is left clear; callers re-test signed compares."""
+        a = self.asm
+        a.push(RAX)
+        a.load8(RAX, R15, F_VFL)
+        a.test_rr(RAX, RAX)
+        a.jz(f"vf_cf0_{tag}")
+        a.raw("f9", "stc")
+        a.jmp(f"vf_zs_{tag}")
+        a.label(f"vf_cf0_{tag}")
+        a.raw("f8", "clc")
+        a.label(f"vf_zs_{tag}")
+        a.load8(RAX, R15, F_VFL + 1)
+        a.test_rr(RAX, RAX)
+        a.jnz(f"vf_z_{tag}")
+        a.load8(RAX, R15, F_VFL + 2)
+        a.test_rr(RAX, RAX)
+        a.jnz(f"vf_s_{tag}")
+        a.mov_ri(RAX, 1)
+        a.test_rr(RAX, RAX)
+        a.jmp(f"vf_fdone_{tag}")
+        a.label(f"vf_z_{tag}")
+        a.xor32(RAX)
+        a.test_rr(RAX, RAX)
+        a.jmp(f"vf_fdone_{tag}")
+        a.label(f"vf_s_{tag}")
+        a.mov_ri(RAX, -1)
+        a.test_rr(RAX, RAX)
+        a.label(f"vf_fdone_{tag}")
+        a.pop(RAX)
+
     def ret(self, comment: str = "vret") -> None:
         a = self.asm
+        self._save_flags()
         self._save()
         a.load64(RCX, R15, F_VSP)
         a.dec(RCX)
@@ -74,6 +117,7 @@ class SoftCalls:
             a.jne(f"vd_{rid}")
             a.pop(RCX)
             a.pop(RAX)
+            self._restore_flags(str(rid))
             a.jmp(ret)
             a.label(f"vd_{rid}")
         a.pop(RCX)
