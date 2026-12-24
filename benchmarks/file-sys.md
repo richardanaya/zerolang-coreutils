@@ -36,7 +36,7 @@ ZeroLang output matched GNU for every check. uutils `uname -a` printed `Linux cu
 
 | Utility | GNU bytes | ZeroLang bytes | uutils bytes |
 | --- | ---: | ---: | ---: |
-| mkdir | 76,296 | 7,779 | 13,681,760 |
+| mkdir | 76,296 | 7,804 | 13,681,760 |
 | rmdir | 47,528 | 6,239 | 13,681,760 |
 | touch | 96,776 | 11,941 | 13,681,760 |
 | sleep | 35,336 | 6,189 | 13,681,760 |
@@ -50,7 +50,7 @@ The uutils size is the whole multi-call `coreutils` binary.
 
 | Workload | GNU | ZeroLang | uutils |
 | --- | ---: | ---: | ---: |
-| `mkdir -p a/b/c` | 575.8 ± 128.8 µs | 131.0 ± 76.3 µs | 973.6 ± 167.8 µs |
+| `mkdir -p a/b/c` | 624.8 ± 170.3 µs | 139.2 ± 75.7 µs | 1070.7 ± 205.7 µs |
 | `rmdir -p a/b/c` | 616.3 ± 159.2 µs | 265.8 ± 179.6 µs | 1228.7 ± 316.9 µs |
 | `touch` existing file | 442.2 ± 128.9 µs | 116.6 ± 43.0 µs | 1017.0 ± 210.5 µs |
 | `sleep 0` | 475.5 ± 71.9 µs | 166.1 ± 61.5 µs | 1050.3 ± 367.3 µs |

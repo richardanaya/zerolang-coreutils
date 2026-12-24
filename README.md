@@ -71,7 +71,7 @@ GNU coreutils 9.4 tests, run with `scripts/test-gnu.sh <util>`:
 
 | Utility | Pass | Fail | Skip | Notes |
 | --- | ---: | ---: | ---: | --- |
-| mkdir | 10 | 0 | 6 | Skipped by GNU: `p-acl.sh` (setfacl), `restorecon.sh` and `selinux.sh` (no SELinux), `smack-no-root.sh` and `smack-root.sh` (no SMACK), `writable-under-readonly.sh` (root) |
+| mkdir | 11 | 0 | 5 | Skipped by GNU: `restorecon.sh` and `selinux.sh` (no SELinux), `smack-no-root.sh` and `smack-root.sh` (no SMACK), `writable-under-readonly.sh` (root) |
 | rmdir | 4 | 0 | 0 | |
 | touch | 14 | 0 | 1 | Skipped by GNU: `now-owned-by-other.sh` (root) |
 | sleep | 1 | 0 | 0 | `tests/misc/sleep.sh` |
@@ -87,7 +87,7 @@ Measured with `scripts/bench.sh`. Full tables are in `benchmarks/file-sys.md`. Z
 
 | Workload | GNU | ZeroLang | uutils |
 | --- | ---: | ---: | ---: |
-| `mkdir -p a/b/c` | 575.8 ± 128.8 µs | 131.0 ± 76.3 µs | 973.6 ± 167.8 µs |
+| `mkdir -p a/b/c` | 624.8 ± 170.3 µs | 139.2 ± 75.7 µs | 1070.7 ± 205.7 µs |
 | `rmdir -p a/b/c` | 616.3 ± 159.2 µs | 265.8 ± 179.6 µs | 1228.7 ± 316.9 µs |
 | `touch` existing file | 442.2 ± 128.9 µs | 116.6 ± 43.0 µs | 1017.0 ± 210.5 µs |
 | `sleep 0` | 475.5 ± 71.9 µs | 166.1 ± 61.5 µs | 1050.3 ± 367.3 µs |
@@ -97,7 +97,7 @@ Measured with `scripts/bench.sh`. Full tables are in `benchmarks/file-sys.md`. Z
 
 | Utility | GNU bytes | ZeroLang bytes |
 | --- | ---: | ---: |
-| mkdir | 76,296 | 7,779 |
+| mkdir | 76,296 | 7,804 |
 | rmdir | 47,528 | 6,239 |
 | touch | 96,776 | 11,941 |
 | sleep | 35,336 | 6,189 |
