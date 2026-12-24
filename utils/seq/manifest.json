@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/seq",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:17f3702e59af37bd86c8ba24797a328d8f857cac376c34e2b641ecbba2585051",
+    "project.json": "sha256:167810f77aba1c24151a1fd6565a545bf570678cf9306a755570b42b588cdbaa",
+    "src/x86_64/seq.hex": "sha256:9be1da191f1679e26b83b46acb00e0717d076fc7d5d1356ef57736ac7c0c636c",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:4fc0d52f7a2db10f8167d54f17164fe94c16f38e18f63d83e5944cd5a6ebc2b4",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

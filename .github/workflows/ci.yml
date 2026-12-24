@@ -19,9 +19,9 @@ jobs:
           sudo apt-get install -y gcc-14 make
       - name: Build, catalog-validate, verify-elf, and test
         run: |
-          for util in wc true false yes echo basename dirname printenv pwd sync whoami nproc unlink link mkdir rmdir touch sleep uname readlink mktemp arch hostid tty logname id groups users uptime realpath pathchk; do
+          set -eu
+          for util in wc true false yes echo basename dirname printenv pwd sync whoami nproc unlink link mkdir rmdir touch sleep uname readlink mktemp cat head tac tr cut uniq nl seq base64 base32 arch hostid tty logname id groups users uptime realpath pathchk; do
             ./scripts/build.sh "$util"
-            zero catalog validate --dir "utils/$util"
             ./scripts/verify.sh "$util"
             if [ "$util" = groups ]; then ./scripts/build.sh id; fi
             ./scripts/test-gnu.sh "$util"

@@ -350,6 +350,9 @@ if [ "$is_sys" -eq 1 ]; then
 fi
 
 case "$UTIL" in
+  cat|head|tac|tr|cut|uniq|nl|seq|base64|base32)
+    exec "$ROOT/scripts/bench-text.sh" "$UTIL"
+    ;;
   wc|mkdir|rmdir|touch|sleep|uname|readlink|mktemp) ;;
   *)
     echo "no benchmark for $UTIL" >&2

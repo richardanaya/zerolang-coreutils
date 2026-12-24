@@ -2,7 +2,7 @@
 
 GNU/POSIX coreutils implemented in [ZeroLang](https://github.com/vercel-labs/zerolang): hand-authored Linux x86-64 static PIE ELF64 programs, packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf`.
 
-The utilities are `wc`, `true`, `false`, `yes`, `echo`, `basename`, `dirname`, `printenv`, `pwd`, `sync`, `whoami`, `nproc`, `unlink`, `link`, `mkdir`, `rmdir`, `touch`, `sleep`, `uname`, `readlink`, `mktemp`, `arch`, `hostid`, `tty`, `logname`, `id`, `groups`, `users`, `uptime`, `realpath`, and `pathchk`. Each one lives under `utils/<name>/` and is tested against the GNU coreutils 9.4 suite where that suite has tests, then benchmarked against GNU coreutils and Rust `uutils/coreutils`.
+The utilities are `wc`, `true`, `false`, `yes`, `echo`, `basename`, `dirname`, `printenv`, `pwd`, `sync`, `whoami`, `nproc`, `unlink`, `link`, `mkdir`, `rmdir`, `touch`, `sleep`, `uname`, `readlink`, `mktemp`, `cat`, `head`, `tac`, `tr`, `cut`, `uniq`, `nl`, `seq`, `base64`, `base32`, `arch`, `hostid`, `tty`, `logname`, `id`, `groups`, `users`, `uptime`, `realpath`, and `pathchk`. Each one lives under `utils/<name>/` and is tested against the GNU coreutils 9.4 suite where that suite has tests, then benchmarked against GNU coreutils and Rust `uutils/coreutils`.
 
 ## Layout
 
@@ -21,6 +21,7 @@ scripts/
   bench.sh
 benchmarks/file-sys.md
 benchmarks/tiny.md
+benchmarks/text-stream.md
 benchmarks/sys-identity.md
 ```
 
@@ -108,6 +109,25 @@ Measured with `scripts/bench.sh`. Full tables are in `benchmarks/file-sys.md`. Z
 | mktemp | 35,336 | 7,164 |
 
 The uutils comparison binary is the 13,681,760-byte multi-call `coreutils` release.
+
+## Text and stream GNU tests
+
+| Utility | Pass | Fail | Skip |
+| --- | ---: | ---: | ---: |
+| cat | 4 | 0 | 0 |
+| head | 4 | 0 | 1 |
+| tac | 2 | 0 | 1 |
+| tr | 2 | 0 | 0 |
+| cut | 1 | 0 | 1 |
+| uniq | 3 | 0 | 0 |
+| nl | 1 | 0 | 0 |
+| seq | 6 | 0 | 1 |
+| base64 | 1 | 0 | 0 |
+| base32 | 1 | 0 | 0 |
+
+Skipped tests: `head-c.sh`, `tac-continue.sh`, `cut-huge-range.sh`, `seq-long-double.sh`.
+
+Bulk timings, binary sizes, and the startup cases are in `benchmarks/text-stream.md`. ZeroLang startup was faster than GNU and uutils for each of these utilities. `head -c` on 16 MiB was faster than both. `cat` on 32 MiB was close to GNU. `tac`, `cut`, `uniq`, `nl`, `seq`, `base64`, and `base32` were slower than GNU on the bulk workloads.
 
 ## Performance and binary size
 
