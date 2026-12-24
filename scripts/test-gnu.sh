@@ -181,11 +181,15 @@ run_util() {
     if [ -x "$ROOT/build/true" ]; then cp "$ROOT/build/true" "$suite/src/true"; chmod +x "$suite/src/true"; fi
     if [ -x "$ROOT/build/false" ]; then cp "$ROOT/build/false" "$suite/src/false"; chmod +x "$suite/src/false"; fi
   fi
-  ln -sf "$(command -v printf)" "$suite/src/printf"
+  printf_path=$(command -v printf 2>/dev/null || true)
+  case $printf_path in
+    /*) ln -sf "$printf_path" "$suite/src/printf" ;;
+    *) ln -sf /usr/bin/printf "$suite/src/printf" ;;
+  esac
   built_programs="$util printf getlimits truncate true false"
   case "$util" in
     cat|head|tac|tr|cut|uniq|nl|seq|base64|base32)
-      for helper in cat head tac tr cut uniq nl seq wc yes timeout dd sleep mkfifo locale; do
+      for helper in cat head tac tr cut uniq nl seq wc yes timeout dd sleep mkfifo locale sed; do
         if [ -x "$ROOT/build/$helper" ]; then
           cp "$ROOT/build/$helper" "$suite/src/$helper"
           chmod +x "$suite/src/$helper"
@@ -224,6 +228,20 @@ echo 'SIZE_MAX=18446744073709551615'
 echo 'INT_MAX=2147483647'
 echo 'UINT_MAX=4294967295'
 echo 'LDBL_MAX=1.189731495357231765021e+4932'
+echo 'INTMAX_MAX=9223372036854775807'
+echo 'INTMAX_MIN=-9223372036854775808'
+echo 'UINTMAX_OFLOW=18446744073709551616'
+echo 'INTMAX_OFLOW=9223372036854775808'
+echo 'INTMAX_UFLOW=-9223372036854775809'
+echo 'SIZE_OFLOW=18446744073709551616'
+echo 'SSIZE_MAX=9223372036854775807'
+echo 'ULONG_MAX=18446744073709551615'
+echo 'LONG_MAX=9223372036854775807'
+echo 'UID_MAX=4294967295'
+echo 'GID_MAX=4294967295'
+echo 'PID_MAX=4194304'
+echo 'OFF_T_MAX=9223372036854775807'
+echo 'OFF_T_MIN=-9223372036854775808'
 EOF
   chmod +x "$suite/src/getlimits"
 

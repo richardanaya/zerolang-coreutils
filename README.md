@@ -21,6 +21,7 @@ scripts/
   bench.sh
 benchmarks/file-sys.md
 benchmarks/tiny.md
+benchmarks/text-stream.md
 ```
 
 More utilities can be added under `utils/<name>/` with the same files. Each utility is one instruction-framed hex file, packed directly:
