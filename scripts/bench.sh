@@ -156,6 +156,214 @@ if [ "$is_tiny" -eq 1 ]; then
   exit 0
 fi
 
+text_utils="tee tail fold expand unexpand paste comm join fmt shuf"
+is_text=0
+if [ "$UTIL" = text ]; then
+  is_text=1
+else
+  for u in $text_utils; do
+    if [ "$UTIL" = "$u" ]; then is_text=1; fi
+  done
+fi
+
+if [ "$is_text" -eq 1 ]; then
+  mkdir -p "$DEPS" "$WORK" "$ROOT/benchmarks"
+  if [ ! -x "$UUTILS" ]; then
+    archive="$DEPS/coreutils-$UUTILS_VERSION-x86_64-unknown-linux-musl.tar.gz"
+    url="https://github.com/uutils/coreutils/releases/download/$UUTILS_VERSION/coreutils-$UUTILS_VERSION-x86_64-unknown-linux-musl.tar.gz"
+    if [ ! -f "$archive" ]; then curl -fsSL "$url" -o "$archive"; fi
+    tar -xzf "$archive" -C "$DEPS"
+  fi
+  if [ ! -x "$HYPERFINE" ]; then
+    archive="$DEPS/hyperfine-v$HYPERFINE_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+    url="https://github.com/sharkdp/hyperfine/releases/download/v$HYPERFINE_VERSION/hyperfine-v$HYPERFINE_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+    if [ ! -f "$archive" ]; then curl -fsSL "$url" -o "$archive"; fi
+    tar -xzf "$archive" -C "$DEPS"
+  fi
+
+  TEXT="$WORK/text-8m.txt"
+  TEXT2="$WORK/text-8m-b.txt"
+  SORTED="$WORK/text-sorted.txt"
+  SORTED2="$WORK/text-sorted-b.txt"
+  python3 - "$TEXT" "$TEXT2" "$SORTED" "$SORTED2" << 'PY'
+import pathlib, sys
+text, text2, sorted_path, sorted2 = map(pathlib.Path, sys.argv[1:])
+line = ("word " * 12) + "\n"
+need = 8 * 1024 * 1024
+def write_text(path, prefix):
+    with path.open("w") as fh:
+        written = 0
+        n = 0
+        while written < need:
+            row = f"{prefix}{n:08d} {line}"
+            fh.write(row)
+            written += len(row)
+            n += 1
+write_text(text, "a")
+write_text(text2, "b")
+rows = [f"{i:08d} shared line {i}\n" for i in range(200000)]
+sorted_path.write_text("".join(rows))
+sorted2.write_text("".join(rows[::2] + [f"{i:08d} only-b {i}\n" for i in range(1, 200000, 2)]))
+# sorted2 must stay sorted
+lines = sorted(sorted2.read_text().splitlines())
+sorted2.write_text("\n".join(lines) + "\n")
+PY
+
+  REPORT="$ROOT/benchmarks/text-format.md"
+  run_list=$text_utils
+  if [ "$UTIL" != text ]; then
+    run_list=$UTIL
+    REPORT="$ROOT/build/bench-$UTIL.md"
+  fi
+
+  {
+    echo "# Text formatting and stream benchmarks"
+    echo
+    echo "ZeroLang binaries compared with GNU coreutils 9.4 and Rust uutils/coreutils 0.13.0."
+    echo "Startup timings use \`--version\`. Throughput uses multi-MiB text inputs."
+    echo "Outputs were checked against GNU and uutils before timing, except \`shuf\`, whose output order is random. \`shuf\` is checked by sorting both outputs and comparing them with the input."
+    echo
+    echo "- host: $(uname -srm)"
+    echo "- cpu: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ //')"
+    echo "- cpus: $(nproc)"
+    echo "- gnu: $(/usr/bin/fold --version | head -1)"
+    echo "- uutils: $("$UUTILS" fold --version | head -1)"
+    echo
+    echo "| Utility | GNU bytes | ZeroLang bytes |"
+    echo "| --- | ---: | ---: |"
+  } > "$REPORT"
+
+  check_text() {
+    u=$1
+    zl="$ROOT/build/$u"
+    gnu="/usr/bin/$u"
+    if [ ! -x "$zl" ]; then echo "missing $zl; run scripts/build.sh $u" >&2; exit 1; fi
+    case $u in
+      tee)
+        gnu_out=$("$gnu" "$WORK/gnu-tee.out" < "$TEXT")
+        zl_out=$("$zl" "$WORK/zl-tee.out" < "$TEXT")
+        uu_out=$("$UUTILS" tee "$WORK/uu-tee.out" < "$TEXT")
+        if [ "$gnu_out" != "$zl_out" ] || [ "$gnu_out" != "$uu_out" ] || ! cmp -s "$WORK/gnu-tee.out" "$WORK/zl-tee.out" || ! cmp -s "$WORK/gnu-tee.out" "$WORK/uu-tee.out"; then
+          echo "output mismatch for tee" >&2
+          exit 1
+        fi
+        ;;
+      shuf)
+        "$gnu" "$TEXT" | sort > "$WORK/gnu-shuf"
+        "$zl" "$TEXT" | sort > "$WORK/zl-shuf"
+        "$UUTILS" shuf "$TEXT" | sort > "$WORK/uu-shuf"
+        sort "$TEXT" > "$WORK/in-shuf"
+        if ! cmp -s "$WORK/in-shuf" "$WORK/gnu-shuf" || ! cmp -s "$WORK/in-shuf" "$WORK/zl-shuf" || ! cmp -s "$WORK/in-shuf" "$WORK/uu-shuf"; then
+          echo "shuf output is not a permutation of the input" >&2
+          exit 1
+        fi
+        ;;
+      paste)
+        gnu_out=$("$gnu" "$SORTED" "$SORTED2")
+        zl_out=$("$zl" "$SORTED" "$SORTED2")
+        uu_out=$("$UUTILS" paste "$SORTED" "$SORTED2")
+        ;;
+      comm)
+        gnu_out=$("$gnu" "$SORTED" "$SORTED2")
+        zl_out=$("$zl" "$SORTED" "$SORTED2")
+        uu_out=$("$UUTILS" comm "$SORTED" "$SORTED2")
+        ;;
+      join)
+        gnu_out=$("$gnu" "$SORTED" "$SORTED2")
+        zl_out=$("$zl" "$SORTED" "$SORTED2")
+        uu_out=$("$UUTILS" join "$SORTED" "$SORTED2")
+        ;;
+      *)
+        gnu_out=$("$gnu" "$TEXT")
+        zl_out=$("$zl" "$TEXT")
+        uu_out=$("$UUTILS" "$u" "$TEXT")
+        ;;
+    esac
+    if [ "$u" != tee ] && [ "$u" != shuf ]; then
+      if [ "$gnu_out" != "$zl_out" ] || [ "$gnu_out" != "$uu_out" ]; then
+        echo "output mismatch for $u" >&2
+        exit 1
+      fi
+    fi
+    echo "| $u | $(wc -c < "$gnu") | $(wc -c < "$zl") |" >> "$REPORT"
+  }
+
+  for u in $run_list; do
+    echo "checking $u behavior"
+    check_text "$u"
+  done
+
+  {
+    echo
+    echo "uutils \`coreutils\` multi-call binary: $(wc -c < "$UUTILS") bytes."
+    echo
+    echo "## Startup"
+    echo
+    echo "Each command is the utility invoked with \`--version\`."
+    echo
+  } >> "$REPORT"
+
+  for u in $run_list; do
+    zl="$ROOT/build/$u"
+    gnu="/usr/bin/$u"
+    echo "benchmark startup $u"
+    "$HYPERFINE" --warmup 1 --min-runs 6 --style none \
+      --export-markdown "$WORK/text-$u-startup.md" \
+      -n GNU -n ZeroLang -n uutils \
+      "$gnu --version" \
+      "$zl --version" \
+      "$UUTILS $u --version"
+    {
+      echo "### $u"
+      echo
+      cat "$WORK/text-$u-startup.md"
+      echo
+    } >> "$REPORT"
+  done
+
+  {
+    echo "## Throughput"
+    echo
+    echo "\`tee\`, \`tail\`, \`fold\`, \`expand\`, \`unexpand\`, and \`fmt\` read an 8 MiB text file. \`paste\`, \`comm\`, and \`join\` read two sorted files of 200000 lines. \`shuf\` shuffles the 8 MiB text file."
+    echo
+  } >> "$REPORT"
+
+  for u in $run_list; do
+    zl="$ROOT/build/$u"
+    gnu="/usr/bin/$u"
+    echo "benchmark throughput $u"
+    case $u in
+      tee)
+        cmd_gnu="$gnu $WORK/gnu-tee-bench.out < $TEXT > /dev/null"
+        cmd_zl="$zl $WORK/zl-tee-bench.out < $TEXT > /dev/null"
+        cmd_uu="$UUTILS tee $WORK/uu-tee-bench.out < $TEXT > /dev/null"
+        ;;
+      paste|comm|join)
+        cmd_gnu="$gnu $SORTED $SORTED2 > /dev/null"
+        cmd_zl="$zl $SORTED $SORTED2 > /dev/null"
+        cmd_uu="$UUTILS $u $SORTED $SORTED2 > /dev/null"
+        ;;
+      *)
+        cmd_gnu="$gnu $TEXT > /dev/null"
+        cmd_zl="$zl $TEXT > /dev/null"
+        cmd_uu="$UUTILS $u $TEXT > /dev/null"
+        ;;
+    esac
+    "$HYPERFINE" --warmup 1 --min-runs 4 --style none --shell=default \
+      --export-markdown "$WORK/text-$u-throughput.md" \
+      -n GNU -n ZeroLang -n uutils \
+      "$cmd_gnu" "$cmd_zl" "$cmd_uu"
+    {
+      echo "### $u"
+      echo
+      cat "$WORK/text-$u-throughput.md"
+      echo
+    } >> "$REPORT"
+  done
+
+  echo "wrote $REPORT"
+  exit 0
+fi
 is_sys=0
 if [ "$UTIL" = sys-identity ] || [ "$UTIL" = sys ]; then
   is_sys=1

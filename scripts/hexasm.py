@@ -21,34 +21,46 @@ SYS_CLOSE = 3
 SYS_STAT = 4
 SYS_FSTAT = 5
 SYS_LSTAT = 6
+SYS_POLL = 7
 SYS_LSEEK = 8
-SYS_FCNTL = 72
 SYS_MMAP = 9
 SYS_MUNMAP = 11
+SYS_RT_SIGACTION = 13
+SYS_RT_SIGPROCMASK = 14
+SYS_NANOSLEEP = 35
 SYS_GETPID = 39
 SYS_EXIT = 60
+SYS_KILL = 62
 SYS_UNAME = 63
-SYS_GETCWD = 79
-SYS_CHDIR = 80
+SYS_FCNTL = 72
 SYS_FSYNC = 74
 SYS_FDATASYNC = 75
+SYS_GETCWD = 79
+SYS_CHDIR = 80
 SYS_GETUID = 102
 SYS_GETEUID = 107
 SYS_SYNC = 162
 SYS_SCHED_GETAFFINITY = 204
 SYS_GETDENTS64 = 217
+SYS_EXIT_GROUP = 231
 SYS_OPENAT = 257
 SYS_NEWFSTATAT = 262
 SYS_UNLINKAT = 263
 SYS_LINKAT = 265
 SYS_SYNCFS = 306
-SYS_EXIT_GROUP = 231
+SYS_GETRANDOM = 318
 
 AT_FDCWD = -100
 O_RDONLY = 0
 O_WRONLY = 1
+O_RDWR = 2
+O_CREAT = 0x40
+O_TRUNC = 0x200
+O_APPEND = 0x400
 O_NONBLOCK = 0x800
 O_DIRECTORY = 0x10000
+F_GETFL = 3
+F_SETFL = 4
 
 CODE_FILE = 0x1000
 CODE_VA = 0x2000
@@ -71,6 +83,7 @@ class Asm:
         self.fixups: list[tuple] = []
         self.chunks: list[tuple[int, int, str]] = []  # off, length, comment
         self.str_labels: dict[str, int] = {}
+        self.syscall_at: set[int] = set()
 
     def label(self, name: str) -> None:
         if name in self.labels:
@@ -153,6 +166,43 @@ class Asm:
             extra = sib + struct.pack("<i", disp)
         self._emit(bytes([rex, 0x8B]) + _modrm(mod, dst, base) + extra,
                    comment or f"mov r{dst}, [r{base}+{disp}]")
+
+    def load32(self, dst, base, disp=0, comment=""):
+        # mov dst32, [base+disp] zero-extends
+        rex_r = 1 if dst >= 8 else 0
+        rex_b = 1 if base >= 8 else 0
+        prefix = bytes([0x40 | (rex_r << 2) | rex_b]) if (rex_r or rex_b) else b""
+        sib = b"\x24" if (base & 7) == 4 else b""
+        rm = base & 7
+        if disp == 0 and rm != 5:
+            extra = sib
+            mod = 0
+        elif -128 <= disp <= 127:
+            extra = sib + struct.pack("<b", disp)
+            mod = 1
+        else:
+            extra = sib + struct.pack("<i", disp)
+            mod = 2
+        self._emit(prefix + bytes([0x8B]) + _modrm(mod, dst, base) + extra,
+                   comment or f"mov e{dst}, [r{base}+{disp}]")
+
+    def store32(self, base, src, disp=0, comment=""):
+        rex_r = 1 if src >= 8 else 0
+        rex_b = 1 if base >= 8 else 0
+        prefix = bytes([0x40 | (rex_r << 2) | rex_b]) if (rex_r or rex_b) else b""
+        sib = b"\x24" if (base & 7) == 4 else b""
+        rm = base & 7
+        if disp == 0 and rm != 5:
+            extra = sib
+            mod = 0
+        elif -128 <= disp <= 127:
+            extra = sib + struct.pack("<b", disp)
+            mod = 1
+        else:
+            extra = sib + struct.pack("<i", disp)
+            mod = 2
+        self._emit(prefix + bytes([0x89]) + _modrm(mod, src, base) + extra,
+                   comment or f"mov [r{base}+{disp}], e{src}")
 
     def store64(self, base, src, disp=0, comment=""):
         rex = 0x48 | ((src >> 3) << 2) | (base >> 3)
@@ -293,6 +343,11 @@ class Asm:
         rex = 0x48 | ((src >> 3) << 2) | (dst >> 3)
         self._emit(bytes([rex, 0x29]) + _modrm(3, src, dst), comment or f"sub r{dst}, r{src}")
 
+    def and_rr(self, dst, src, comment=""):
+        # AND r/m64, r64 (21): rm=dst, reg=src
+        rex = 0x48 | ((src >> 3) << 2) | (dst >> 3)
+        self._emit(bytes([rex, 0x21]) + _modrm(3, src, dst), comment or f"and r{dst}, r{src}")
+
     def and_ri(self, dst, imm, comment=""):
         rex = 0x48 | (dst >> 3)
         if -128 <= imm <= 127:
@@ -370,6 +425,7 @@ class Asm:
         self._emit(prefix + bytes([0x58 + (reg & 7)]), comment or f"pop r{reg}")
 
     def syscall(self, comment="syscall"):
+        self.syscall_at.add(len(self.code))
         self._emit(b"\x0f\x05", comment)
 
     def lea_rip_label(self, dst, label, comment=""):
@@ -683,6 +739,55 @@ class Asm:
             else:
                 raise ValueError(kind)
 
+    def scrub_false_syscalls(self) -> None:
+        """Insert nops so displacement bytes cannot look like a syscall."""
+        for _ in range(4096):
+            self.resolve()
+            hit = None
+            for i in range(len(self.code) - 1):
+                if self.code[i] == 0x0F and self.code[i + 1] == 0x05 and i not in self.syscall_at:
+                    hit = i
+                    break
+            if hit is None:
+                return
+            # A forward rel32 keeps the same displacement if the nop lands inside it,
+            # because the target moves with the instruction end. Pad the target instead.
+            insert_at = hit
+            for kind, at, end, target in self.fixups:
+                if kind == "rel32" and at <= hit < at + 4:
+                    insert_at = self.labels[target]
+                    break
+                if kind == "rip" and at <= hit < at + 4:
+                    insert_at = end - 7 if end >= 7 else hit
+                    break
+            hit = insert_at
+            self.code.insert(hit, 0x90)
+            self.labels = {name: off + (1 if off >= hit else 0) for name, off in self.labels.items()}
+            self.fixups = [
+                (kind, at + (1 if at >= hit else 0), end + (1 if end > hit else 0), target)
+                for kind, at, end, target in self.fixups
+            ]
+            rebuilt = []
+            placed = False
+            for off, length, comment in self.chunks:
+                if off + length <= hit:
+                    rebuilt.append((off, length, comment))
+                elif off >= hit:
+                    if not placed:
+                        rebuilt.append((hit, 1, "nop"))
+                        placed = True
+                    rebuilt.append((off + 1, length, comment))
+                else:
+                    rebuilt.append((off, hit - off, comment))
+                    rebuilt.append((hit, 1, "nop"))
+                    rebuilt.append((hit + 1, off + length - hit, comment))
+                    placed = True
+            if not placed:
+                rebuilt.append((hit, 1, "nop"))
+            self.chunks = rebuilt
+            self.syscall_at = {off + (1 if off >= hit else 0) for off in self.syscall_at}
+        raise SystemExit("could not remove false syscall byte pairs")
+
     def hex_text(self, header_comment: str) -> str:
         lines = [header_comment.rstrip(), ""]
         for off, length, comment in self.chunks:
@@ -812,6 +917,7 @@ def finish_image(name: str, strings: Strings, asm: Asm, syscalls: list[str],
                  intent: str, util_root: Path) -> int:
     asm.str_labels = strings.labels
     asm.resolve()
+    asm.scrub_false_syscalls()
     code = bytes(asm.code)
     ro = elf_header(STRINGS_VA + len(strings.buf), len(code)) + bytes(strings.buf)
     if len(ro) > 0x1000:

@@ -14,7 +14,7 @@ Startup timings use `--version`.
 | Utility | GNU bytes | ZeroLang bytes |
 | --- | ---: | ---: |
 | arch | 35336 | 5676 |
-| hostid | 35336 | 6498 |
+| hostid | 35336 | 6500 |
 | tty | 35336 | 7411 |
 | logname | 35336 | 6529 |
 | id | 39432 | 20016 |

@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/fmt",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:9a9c336198462a589a0ff2b39a1794b439cfde9a9bc6376a37d8acc24d8c4267",
+    "project.json": "sha256:bd4e6946413babbabc50574e5b9379081f466e4f428f260684fcc8967bb7d17f",
+    "src/x86_64/fmt.hex": "sha256:5e3841be3d8418fda17eff3da81d51c2720066ba83a3ac6b061d2b697712fdcf",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:d296c52973f67bed04993df70270caf83d6f9b71a9991ea0876a6a7d0ff062ca",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

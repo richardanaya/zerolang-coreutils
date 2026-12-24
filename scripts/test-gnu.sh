@@ -13,7 +13,7 @@ SRC="$DEPS/coreutils-$VERSION"
 if [ ! -f "$SRC/tests/init.sh" ]; then
   mkdir -p "$DEPS"
   if [ ! -f "$DEPS/$TARBALL" ]; then
-    curl -fsSL "$URL" -o "$DEPS/$TARBALL"
+    curl -fsSL --max-time 60 "$URL" -o "$DEPS/$TARBALL"
   fi
   tar -xJf "$DEPS/$TARBALL" -C "$DEPS"
 fi
@@ -37,6 +37,16 @@ tests_for() {
     sleep) echo "misc/sleep.sh" ;;
     readlink) echo "readlink/can-e.sh readlink/can-f.sh readlink/can-m.sh readlink/multi.sh readlink/readlink-fp-loop.sh readlink/readlink-root.sh readlink/rl-1.sh" ;;
     mktemp) echo "misc/mktemp.pl" ;;
+    fold) echo "misc/fold.pl" ;;
+    expand) echo "misc/expand.pl" ;;
+    unexpand) echo "misc/unexpand.pl" ;;
+    paste) echo "misc/paste.pl" ;;
+    comm) echo "misc/comm.pl" ;;
+    join) echo "misc/join.pl" ;;
+    tee) echo "misc/tee.sh" ;;
+    tail) echo "tail/tail.pl tail/tail-c.sh tail/tail-n0f.sh tail/F-headers.sh tail/F-vs-missing.sh tail/F-vs-rename.sh tail/append-only.sh tail/assert-2.sh tail/assert.sh tail/big-4gb.sh tail/descriptor-vs-rename.sh tail/end-of-device.sh tail/flush-initial.sh tail/follow-name.sh tail/follow-stdin.sh tail/inotify-dir-recreate.sh tail/inotify-hash-abuse.sh tail/inotify-hash-abuse2.sh tail/inotify-only-regular.sh tail/inotify-race.sh tail/inotify-race2.sh tail/inotify-rotate-resources.sh tail/inotify-rotate.sh tail/overlay-headers.sh tail/pid.sh tail/pipe-f.sh tail/pipe-f2.sh tail/proc-ksyms.sh tail/retry.sh tail/start-middle.sh tail/symlink.sh tail/truncate.sh tail/wait.sh" ;;
+    shuf) echo "shuf/shuf.sh shuf/shuf-reservoir.sh" ;;
+    fmt) echo "fmt/base.pl fmt/goal-option.sh fmt/long-line.sh fmt/non-space.sh" ;;
     md5sum) echo "cksum/md5sum.pl cksum/md5sum-bsd.sh cksum/md5sum-newline.pl cksum/md5sum-parallel.sh" ;;
     sha1sum) echo "cksum/sha1sum.pl cksum/sha1sum-vec.pl" ;;
     sha224sum) echo "cksum/sha224sum.pl" ;;
@@ -137,7 +147,7 @@ for args in cases.get(util, []):
     if z != g:
         fail += 1
         print(f"parity mismatch {util} {args}: zl={z[0]} gnu={g[0]}")
-        if util == "uptime":
+        if util in ("uptime", "hostid"):
             print(f"  zl={z[1]!r}")
             print(f"  gnu={g[1]!r}")
 if util == "yes":
@@ -275,6 +285,12 @@ run_util() {
       ln -sf /bin/pwd "$suite/src/pwd"
       built_programs="readlink pwd printf getlimits"
       ;;
+    tail)
+      ln -sf /bin/sleep "$suite/src/sleep"
+      ln -sf /usr/bin/head "$suite/src/head"
+      ln -sf /usr/bin/test "$suite/src/test"
+      built_programs="tail sleep head test printf getlimits"
+      ;;
     cksum)
       link_helper "$suite" shuf
       link_helper "$suite" date
@@ -378,6 +394,7 @@ echo 'LONG_MAX=9223372036854775807'
 echo 'UID_MAX=4294967295'
 echo 'GID_MAX=4294967295'
 echo 'PID_MAX=4194304'
+echo 'PID_T_MAX=4194304'
 echo 'OFF_T_MAX=9223372036854775807'
 echo 'OFF_T_MIN=-9223372036854775808'
 EOF
@@ -422,6 +439,8 @@ EOF
       cp "$SRC/tests/$rel" "$suite/tests/$dir/"
       log="$suite/$name.log"
       set +e
+      # GNU follow tests can wait forever if the utility never exits. Bound
+      # each test so a hang is a failure instead of an unfinished CI job.
       (
         cd "$suite"
         srcdir="$suite"
@@ -443,14 +462,19 @@ EOF
         export srcdir built_programs VERSION PATH LC_ALL CONFIG_HEADER
         export abs_top_builddir abs_srcdir abs_top_srcdir AWK EGREP
         if [ "${name%.pl}" != "$name" ]; then
-          perl -w -I "$suite/tests" -MCuSkip -MCoreutils "$suite/tests/$dir/$name"
+          timeout --kill-after=5s 60s perl -w -I "$suite/tests" -MCuSkip -MCoreutils "$suite/tests/$dir/$name"
         else
-          bash "$suite/tests/$dir/$name"
+          timeout --kill-after=5s 60s bash "$suite/tests/$dir/$name"
         fi
       ) >"$log" 2>&1
       status=$?
       set -e
-      if [ "$status" -eq 0 ]; then
+      if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
+        fail=$((fail + 1))
+        failed_tests="$failed_tests $name"
+        echo "FAIL $name (timed out)"
+        sed -n '1,50p' "$log"
+      elif [ "$status" -eq 0 ]; then
         pass=$((pass + 1))
         echo "PASS $name"
       elif [ "$status" -eq 77 ]; then

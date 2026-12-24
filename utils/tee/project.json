@@ -1,0 +1,23 @@
+{
+  "schema": "zerolang-project-v1",
+  "target": "linux-x86_64",
+  "abi": "zerolang-module-v1",
+  "ranges": [
+    {
+      "range_id": "tee_main",
+      "file_offset": 4096,
+      "capacity": 3812,
+      "used_length": 3812,
+      "allowed_edges": []
+    }
+  ],
+  "allowed_syscalls": [
+    "close",
+    "exit_group",
+    "openat",
+    "poll",
+    "read",
+    "rt_sigprocmask",
+    "write"
+  ]
+}

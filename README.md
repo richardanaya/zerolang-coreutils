@@ -2,7 +2,7 @@
 
 GNU/POSIX coreutils implemented in [ZeroLang](https://github.com/vercel-labs/zerolang): hand-authored Linux x86-64 static PIE ELF64 programs, packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf`.
 
-The utilities are `wc`, `true`, `false`, `yes`, `echo`, `basename`, `dirname`, `printenv`, `pwd`, `sync`, `whoami`, `nproc`, `unlink`, `link`, `mkdir`, `rmdir`, `touch`, `sleep`, `uname`, `readlink`, `mktemp`, `cat`, `head`, `tac`, `tr`, `cut`, `uniq`, `nl`, `seq`, `base64`, `base32`, `arch`, `hostid`, `tty`, `logname`, `id`, `groups`, `users`, `uptime`, `realpath`, `pathchk`, `cksum`, `sum`, `md5sum`, `sha1sum`, `sha224sum`, `sha256sum`, `sha384sum`, `sha512sum`, `b2sum`, `basenc`, `env`, `nice`, `nohup`, `timeout`, `truncate`, `ln`, `mkfifo`, `mknod`, `split`, and `od`. Each one lives under `utils/<name>/` and is tested against the GNU coreutils 9.4 suite where that suite has tests, then benchmarked against GNU coreutils and Rust `uutils/coreutils`.
+The utilities are `wc`, `true`, `false`, `yes`, `echo`, `basename`, `dirname`, `printenv`, `pwd`, `sync`, `whoami`, `nproc`, `unlink`, `link`, `mkdir`, `rmdir`, `touch`, `sleep`, `uname`, `readlink`, `mktemp`, `cat`, `head`, `tac`, `tr`, `cut`, `uniq`, `nl`, `seq`, `base64`, `base32`, `arch`, `hostid`, `tty`, `logname`, `id`, `groups`, `users`, `uptime`, `realpath`, `pathchk`, `cksum`, `sum`, `md5sum`, `sha1sum`, `sha224sum`, `sha256sum`, `sha384sum`, `sha512sum`, `b2sum`, `basenc`, `env`, `nice`, `nohup`, `timeout`, `truncate`, `ln`, `mkfifo`, `mknod`, `split`, `od`, `tee`, `tail`, `fold`, `expand`, `unexpand`, `paste`, `comm`, `join`, `fmt`, and `shuf`. Each one lives under `utils/<name>/` and is tested against the GNU coreutils 9.4 suite where that suite has tests, then benchmarked against GNU coreutils and Rust `uutils/coreutils`.
 
 ## Layout
 
@@ -25,6 +25,7 @@ benchmarks/text-stream.md
 benchmarks/sys-identity.md
 benchmarks/checksum-encoding.md
 benchmarks/file-proc.md
+benchmarks/text-format.md
 ```
 
 More utilities can be added under `utils/<name>/` with the same files. Each utility is one instruction-framed hex file, packed directly:
@@ -238,7 +239,7 @@ Startup is the hyperfine mean of `--version`. Sizes are the packed ZeroLang bina
 | Utility | GNU startup | ZeroLang startup | uutils startup | GNU bytes | ZeroLang bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | arch | 467.7 µs | 106.8 µs | 856.3 µs | 35,336 | 5,676 |
-| hostid | 462.8 µs | 140.6 µs | 946.5 µs | 35,336 | 6,498 |
+| hostid | 462.8 µs | 140.6 µs | 946.5 µs | 35,336 | 6,500 |
 | tty | 470.2 µs | 128.7 µs | 896.2 µs | 35,336 | 7,411 |
 | logname | 461.1 µs | 122.8 µs | 890.8 µs | 35,336 | 6,529 |
 | id | 567.4 µs | 128.3 µs | 1,039.3 µs | 39,432 | 20,016 |
@@ -348,3 +349,39 @@ Measured with `scripts/bench.sh file-proc`. Full tables are in `benchmarks/file-
 | od | 72,200 | 14,414 |
 
 The uutils size is the 13,681,760-byte multi-call `coreutils` binary. ZeroLang `mkfifo` and `mknod` create timings are the failing path: the command exits 1 and does not create the node. ZeroLang `timeout 1 true` returns when `true` exits; the extra time is the wait loop. ZeroLang `split` and `od` matched GNU output on the benchmark inputs and were slower on those larger files.
+
+## Text formatting and stream utilities
+
+GNU coreutils 9.4 tests, run with `scripts/test-gnu.sh <util>`:
+
+| Utility | Pass | Fail | Skip | Notes |
+| --- | ---: | ---: | ---: | --- |
+| tee | 1 | 0 | 0 | `tests/misc/tee.sh` |
+| tail | 24 | 0 | 9 | Skipped by GNU: `append-only.sh` and `end-of-device.sh` (root), `big-4gb.sh` and `inotify-rotate.sh` (expensive), and five inotify tests because the dummy `config.h` does not define `HAVE_INOTIFY`. Follow uses polling. |
+| fold | 1 | 0 | 0 | `tests/misc/fold.pl` |
+| expand | 1 | 0 | 0 | `tests/misc/expand.pl` |
+| unexpand | 1 | 0 | 0 | `tests/misc/unexpand.pl` |
+| paste | 1 | 0 | 0 | `tests/misc/paste.pl` |
+| comm | 1 | 0 | 0 | `tests/misc/comm.pl` |
+| join | 1 | 0 | 0 | `tests/misc/join.pl` |
+| fmt | 4 | 0 | 0 | `tests/fmt` |
+| shuf | 1 | 0 | 1 | Skipped by GNU: `shuf-reservoir.sh` (expensive) |
+
+Every packed `build/<util>` image passed `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
+
+Measured with `scripts/bench.sh text`. Full tables are in `benchmarks/text-format.md`. Startup is `--version`. Throughput reads an 8 MiB text file, except `paste`, `comm`, and `join`, which read two sorted files of 200000 lines.
+
+| Utility | GNU startup | ZeroLang startup | uutils startup | GNU throughput | ZeroLang throughput | uutils throughput | GNU bytes | ZeroLang bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| tee | 510.4 µs | 109.4 µs | 920.5 µs | 13.1 ms | 11.1 ms | 11.0 ms | 39,432 | 7,908 |
+| tail | 514.6 µs | 115.0 µs | 1,093.4 µs | 481.2 µs | 18.3 ms | 1.2 ms | 64,032 | 46,202 |
+| fold | 518.7 µs | 112.7 µs | 929.0 µs | 19.1 ms | 44.8 ms | 21.5 ms | 35,336 | 8,154 |
+| expand | 486.4 µs | 106.8 µs | 896.3 µs | 18.5 ms | 890.0 ms | 7.4 ms | 35,360 | 10,745 |
+| unexpand | 490.8 µs | 111.9 µs | 961.6 µs | 18.5 ms | 854.8 ms | 11.0 ms | 39,456 | 11,401 |
+| paste | 587.3 µs | 114.3 µs | 896.8 µs | 21.5 ms | 111.6 ms | 81.4 ms | 39,336 | 9,396 |
+| comm | 550.3 µs | 116.6 µs | 953.5 µs | 82.1 ms | 143.4 ms | 137.1 ms | 39,440 | 16,501 |
+| join | 524.2 µs | 115.8 µs | 987.1 µs | 89.7 ms | 512.1 ms | 181.2 ms | 51,760 | 54,088 |
+| fmt | 512.4 µs | 113.8 µs | 1,178.8 µs | 95.9 ms | 588.5 ms | 265.6 ms | 39,432 | 67,457 |
+| shuf | 544.1 µs | 117.9 µs | 1,087.6 µs | 15.5 ms | 65.8 ms | 23.1 ms | 47,624 | 10,679 |
+
+ZeroLang startup was faster than GNU and uutils for every utility in this batch. ZeroLang `tee` throughput was close to GNU and uutils. The other throughput runs were slower than GNU, and `expand` and `unexpand` were the slowest because they update the column one byte at a time. `join` and `fmt` packed images are larger than the GNU single-utility binaries.
