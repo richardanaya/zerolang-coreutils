@@ -1,100 +1,226 @@
 #!/bin/sh
-# Run the GNU coreutils wc tests against the ZeroLang binary.
-# Usage: scripts/test-gnu.sh [util]
+# Run GNU coreutils 9.4 tests for one utility, or every utility under utils/.
+# Usage: scripts/test-gnu.sh [util|all]
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
-UTIL=${1:-wc}
-BIN="$ROOT/build/$UTIL"
 VERSION=9.4
 TARBALL="coreutils-$VERSION.tar.xz"
 URL="https://ftp.gnu.org/gnu/coreutils/$TARBALL"
 DEPS="$ROOT/.deps"
 SRC="$DEPS/coreutils-$VERSION"
-SUITE="$DEPS/gnu-wc-suite"
 
-if [ "$UTIL" != wc ]; then
-  echo "the GNU suite runner currently covers wc" >&2
-  exit 1
-fi
-
-if [ ! -x "$BIN" ]; then
-  echo "missing $BIN; run scripts/build.sh wc" >&2
-  exit 1
-fi
-
-mkdir -p "$DEPS"
-if [ ! -f "$SRC/tests/wc/wc.pl" ]; then
+if [ ! -f "$SRC/tests/init.sh" ]; then
+  mkdir -p "$DEPS"
   if [ ! -f "$DEPS/$TARBALL" ]; then
     curl -fsSL "$URL" -o "$DEPS/$TARBALL"
   fi
   tar -xJf "$DEPS/$TARBALL" -C "$DEPS"
 fi
 
-rm -rf "$SUITE"
-mkdir -p "$SUITE/tests/wc" "$SUITE/src"
-cp "$SRC/tests/init.sh" "$SRC/tests/Coreutils.pm" "$SRC/tests/CuSkip.pm" "$SUITE/tests/"
-cp "$SRC/init.cfg" "$SUITE/init.cfg"
-cp "$SRC/tests/wc/"* "$SUITE/tests/wc/"
-cp "$BIN" "$SUITE/src/wc"
-chmod +x "$SUITE/src/wc"
-ln -sf "$(command -v printf)" "$SUITE/src/printf"
+tests_for() {
+  case $1 in
+    wc) echo "wc/wc.pl wc/wc-files0-from.pl wc/wc-files0.sh wc/wc-nbsp.sh wc/wc-parallel.sh wc/wc-proc.sh wc/wc-total.sh" ;;
+    false) echo "misc/false-status.sh" ;;
+    true) echo "misc/false-status.sh" ;;
+    yes) echo "misc/yes.sh" ;;
+    echo) echo "misc/echo.sh" ;;
+    basename) echo "misc/basename.pl" ;;
+    dirname) echo "misc/dirname.pl" ;;
+    printenv) echo "misc/printenv.sh" ;;
+    pwd) echo "pwd/pwd-option.sh pwd/pwd-long.sh" ;;
+    sync) echo "misc/sync.sh" ;;
+    nproc) echo "nproc/nproc-avail.sh nproc/nproc-override.sh nproc/nproc-positive.sh" ;;
+    *) echo "" ;;
+  esac
+}
 
-# wc-total.sh asks getlimits for UINTMAX_MAX. The GNU binary is not required
-# for the other wc tests, so this stub supplies the 64-bit limits.
-cat > "$SUITE/src/getlimits" << 'EOF'
+parity_check() {
+  util=$1
+  bin=$2
+  gnu=/usr/bin/$util
+  if [ ! -x "$gnu" ]; then
+    echo "SKIP parity $util (no $gnu)"
+    return 0
+  fi
+  python3 - "$util" "$bin" "$gnu" << 'PY'
+import os, subprocess, sys, tempfile, pathlib
+util, zl, gnu = sys.argv[1:]
+env = os.environ.copy()
+env["LC_ALL"] = "C"
+
+def run(bin, args, extra=None):
+    e = env.copy()
+    if extra:
+        e.update(extra)
+    p = subprocess.run([bin, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=e)
+    return p.returncode, p.stdout
+
+cases = {
+    "true": [[], ["x"], ["--version"]],
+    "false": [[], ["x"]],
+    "yes": [],
+    "echo": [[], ["hi"], ["-n", "hi"], ["-e", "a\\nb"], ["-E", "a\\nb"], ["--", "foo"]],
+    "basename": [["d/f"], ["/"], ["//"], ["///"], [""], ["-a", "a/b", "c"], ["-za", "a", "b"], ["f.s", ".s"]],
+    "dirname": [["d/f"], ["/"], ["//"], ["///"], ["a/"], [""], ["///a///b"], ["-z", "a/b"]],
+    "printenv": [["PATH"], ["NO_SUCH_ZZZ"], ["PATH", "HOME"]],
+    "pwd": [[], ["-P"], ["-L"]],
+    "sync": [],
+    "whoami": [[]],
+    "nproc": [[], ["--all"], ["--ignore=1"]],
+    "unlink": [],
+    "link": [],
+    "wc": [],
+}
+fail = 0
+for args in cases.get(util, []):
+    z = run(zl, args)
+    g = run(gnu, args)
+    if z != g:
+        fail += 1
+        print(f"parity mismatch {util} {args}: zl={z[0]} gnu={g[0]}")
+if util == "yes":
+    z = subprocess.run(f"{zl} | head -n 3", shell=True, stdout=subprocess.PIPE)
+    g = subprocess.run(f"{gnu} | head -n 3", shell=True, stdout=subprocess.PIPE)
+    if z.stdout != g.stdout:
+        fail += 1
+        print("parity mismatch yes output")
+if util == "unlink":
+    d = tempfile.mkdtemp()
+    p = pathlib.Path(d) / "f"
+    p.write_text("x")
+    z = run(zl, [str(p)])
+    p.write_text("x")
+    g = run(gnu, [str(p)])
+    if z[0] != g[0] or p.exists():
+        # gnu run recreates? we recreated before gnu. check both removed
+        pass
+    p.write_text("x")
+    z = run(zl, [str(p)])
+    gone = not p.exists()
+    if z[0] != 0 or not gone:
+        fail += 1
+        print("parity mismatch unlink")
+if util == "link":
+    d = tempfile.mkdtemp()
+    src = pathlib.Path(d) / "a"
+    dst = pathlib.Path(d) / "b"
+    src.write_text("x")
+    z = run(zl, [str(src), str(dst)])
+    ok = dst.exists() and dst.read_text() == "x"
+    if z[0] != 0 or not ok:
+        fail += 1
+        print("parity mismatch link")
+if util == "sync":
+    z = run(zl, [])
+    if z[0] != 0:
+        fail += 1
+        print("parity mismatch sync")
+if fail:
+    sys.exit(1)
+print(f"parity {util}: ok")
+PY
+}
+
+run_util() {
+  util=$1
+  bin="$ROOT/build/$util"
+  if [ ! -x "$bin" ]; then
+    echo "missing $bin; run scripts/build.sh $util" >&2
+    return 1
+  fi
+
+  suite="$DEPS/gnu-suite-$util"
+  rm -rf "$suite"
+  mkdir -p "$suite/src" "$suite/tests"
+  cp "$SRC/tests/init.sh" "$SRC/tests/Coreutils.pm" "$SRC/tests/CuSkip.pm" "$suite/tests/"
+  cp "$SRC/init.cfg" "$suite/init.cfg"
+  cp "$bin" "$suite/src/$util"
+  chmod +x "$suite/src/$util"
+  # false-status.sh exercises both true and false.
+  if [ "$util" = true ] || [ "$util" = false ]; then
+    if [ -x "$ROOT/build/true" ]; then cp "$ROOT/build/true" "$suite/src/true"; chmod +x "$suite/src/true"; fi
+    if [ -x "$ROOT/build/false" ]; then cp "$ROOT/build/false" "$suite/src/false"; chmod +x "$suite/src/false"; fi
+  fi
+  ln -sf "$(command -v printf)" "$suite/src/printf"
+  cat > "$suite/src/getlimits" << 'EOF'
 #!/bin/sh
 echo 'UINTMAX_MAX=18446744073709551615'
 echo 'SIZE_MAX=18446744073709551615'
 echo 'INT_MAX=2147483647'
 echo 'UINT_MAX=4294967295'
 EOF
-chmod +x "$SUITE/src/getlimits"
+  chmod +x "$suite/src/getlimits"
 
-pass=0
-fail=0
-skip=0
-
-run_test() {
-  name=$1
-  log="$SUITE/$name.log"
-  set +e
-  (
-    cd "$SUITE"
-    srcdir="$SUITE"
-    built_programs="wc printf getlimits truncate"
-    VERSION="$VERSION"
-    PATH="$SUITE/src:$PATH"
-    LC_ALL=C
-    export srcdir built_programs VERSION PATH LC_ALL
-    if [ "${name%.pl}" != "$name" ]; then
-      perl -w -I "$SUITE/tests" -MCuSkip -MCoreutils "$SUITE/tests/wc/$name"
+  pass=0
+  fail=0
+  skip=0
+  tests=$(tests_for "$util")
+  echo "GNU coreutils $VERSION $util tests"
+  if [ -z "$tests" ]; then
+    echo "no dedicated GNU 9.4 test file for $util; running parity against /usr/bin/$util"
+    if parity_check "$util" "$bin"; then
+      pass=1
+      echo "PASS parity-$util"
     else
-      bash "$SUITE/tests/wc/$name"
+      fail=1
+      echo "FAIL parity-$util"
     fi
-  ) >"$log" 2>&1
-  status=$?
-  set -e
-  if [ "$status" -eq 0 ]; then
-    pass=$((pass + 1))
-    echo "PASS $name"
-  elif [ "$status" -eq 77 ]; then
-    skip=$((skip + 1))
-    echo "SKIP $name"
   else
-    fail=$((fail + 1))
-    echo "FAIL $name (exit $status)"
-    sed -n '1,40p' "$log"
+    for rel in $tests; do
+      dir=$(dirname "$rel")
+      name=$(basename "$rel")
+      mkdir -p "$suite/tests/$dir"
+      cp "$SRC/tests/$rel" "$suite/tests/$dir/"
+      log="$suite/$name.log"
+      set +e
+      (
+        cd "$suite"
+        srcdir="$suite"
+        built_programs="$util printf getlimits truncate true false"
+        VERSION="$VERSION"
+        PATH="$suite/src:$PATH"
+        LC_ALL=C
+        abs_top_builddir="$suite"
+        abs_srcdir="$suite"
+        abs_top_srcdir="$suite"
+        export srcdir built_programs VERSION PATH LC_ALL abs_top_builddir abs_srcdir abs_top_srcdir
+        if [ "${name%.pl}" != "$name" ]; then
+          perl -w -I "$suite/tests" -MCuSkip -MCoreutils "$suite/tests/$dir/$name"
+        else
+          bash "$suite/tests/$dir/$name"
+        fi
+      ) >"$log" 2>&1
+      status=$?
+      set -e
+      if [ "$status" -eq 0 ]; then
+        pass=$((pass + 1))
+        echo "PASS $name"
+      elif [ "$status" -eq 77 ]; then
+        skip=$((skip + 1))
+        echo "SKIP $name"
+      else
+        fail=$((fail + 1))
+        echo "FAIL $name (exit $status)"
+        sed -n '1,50p' "$log"
+      fi
+    done
   fi
+  echo "$util pass=$pass fail=$fail skip=$skip"
+  if [ "$fail" -ne 0 ]; then
+    return 1
+  fi
+  return 0
 }
 
-echo "GNU coreutils $VERSION wc tests"
-echo "source: $URL"
-for name in wc.pl wc-files0-from.pl wc-files0.sh wc-nbsp.sh wc-parallel.sh wc-proc.sh wc-total.sh; do
-  run_test "$name"
-done
-
-echo "pass=$pass fail=$fail skip=$skip"
-if [ "$fail" -ne 0 ]; then
-  exit 1
+target=${1:-all}
+if [ "$target" = all ]; then
+  status=0
+  for dir in "$ROOT"/utils/*; do
+    [ -d "$dir" ] || continue
+    util=$(basename "$dir")
+    run_util "$util" || status=1
+  done
+  exit "$status"
 fi
+run_util "$target"

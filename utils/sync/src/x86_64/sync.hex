@@ -1,0 +1,70 @@
+; sync — ZeroLang standalone Linux x86-64 static PIE ELF64
+; W^X, NX stack, 4 KiB guard gap. Headers and read-only strings.
+;
+; Layout:
+;   0x0000..0x00e7  ELF64 header + 3 program headers
+;   0x00e8..0x03cf  read-only strings
+;   then zero gap filled by zero pack
+;   0x1000..        sync_main at vaddr 0x2000
+
+0000: 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00  ; e_ident: ELF64 LSB v1
+0010: 03 00 3e 00 01 00 00 00 00 20 00 00 00 00 00 00  ; e_type=ET_DYN, e_machine=EM_X86_64, e_version=1
+0020: 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; e_phoff = 64
+0030: 00 00 00 00 40 00 38 00 03 00 00 00 00 00 00 00  ; ehsize=64, phentsize=56, phnum=3
+0040: 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 00  ; PT_LOAD PF_R
+0050: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0060: d0 03 00 00 00 00 00 00 d0 03 00 00 00 00 00 00
+0070: 00 10 00 00 00 00 00 00 01 00 00 00 05 00 00 00
+0080: 00 10 00 00 00 00 00 00 00 20 00 00 00 00 00 00
+0090: 00 20 00 00 00 00 00 00 5c 13 00 00 00 00 00 00
+00a0: 5c 13 00 00 00 00 00 00 00 10 00 00 00 00 00 00
+00b0: 51 e5 74 64 06 00 00 00 00 00 00 00 00 00 00 00  ; PT_GNU_STACK PF_R|PF_W
+00c0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00d0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00e0: 10 00 00 00 00 00 00 00 73 79 6e 63 20 28 7a 65
+00f0: 72 6f 6c 61 6e 67 2d 63 6f 72 65 75 74 69 6c 73  ; rolang-coreutils
+0100: 29 20 30 2e 31 2e 30 0a 55 73 61 67 65 3a 20 73  ; ) 0.1.0.Usage: s
+0110: 79 6e 63 20 5b 4f 50 54 49 4f 4e 5d 20 5b 46 49  ; ync [OPTION] [FI
+0120: 4c 45 5d 2e 2e 2e 0a 53 79 6e 63 68 72 6f 6e 69  ; LE]....Synchroni
+0130: 7a 65 20 63 61 63 68 65 64 20 77 72 69 74 65 73  ; ze cached writes
+0140: 20 74 6f 20 70 65 72 73 69 73 74 65 6e 74 20 73  ;  to persistent s
+0150: 74 6f 72 61 67 65 0a 0a 20 20 2d 64 2c 20 2d 2d  ; torage..  -d, --
+0160: 64 61 74 61 20 20 20 20 20 20 20 20 20 20 20 20  ; data            
+0170: 20 73 79 6e 63 20 6f 6e 6c 79 20 66 69 6c 65 20  ;  sync only file 
+0180: 64 61 74 61 2c 20 6e 6f 20 75 6e 6e 65 65 64 65  ; data, no unneede
+0190: 64 20 6d 65 74 61 64 61 74 61 0a 20 20 2d 66 2c  ; d metadata.  -f,
+01a0: 20 2d 2d 66 69 6c 65 2d 73 79 73 74 65 6d 20 20  ;  --file-system  
+01b0: 20 20 20 20 73 79 6e 63 20 74 68 65 20 66 69 6c  ;     sync the fil
+01c0: 65 20 73 79 73 74 65 6d 73 20 74 68 61 74 20 63  ; e systems that c
+01d0: 6f 6e 74 61 69 6e 20 74 68 65 20 66 69 6c 65 73  ; ontain the files
+01e0: 0a 20 20 20 20 20 20 2d 2d 68 65 6c 70 20 20 20  ; .      --help   
+01f0: 20 20 20 20 20 64 69 73 70 6c 61 79 20 74 68 69  ;      display thi
+0200: 73 20 68 65 6c 70 20 61 6e 64 20 65 78 69 74 0a  ; s help and exit.
+0210: 20 20 20 20 20 20 2d 2d 76 65 72 73 69 6f 6e 20  ;       --version 
+0220: 20 20 20 20 6f 75 74 70 75 74 20 76 65 72 73 69  ;     output versi
+0230: 6f 6e 20 69 6e 66 6f 72 6d 61 74 69 6f 6e 20 61  ; on information a
+0240: 6e 64 20 65 78 69 74 0a 2d 2d 68 65 6c 70 00 2d  ; nd exit.--help.-
+0250: 2d 76 65 72 73 69 6f 6e 00 3a 20 54 72 79 20 27  ; -version.: Try '
+0260: 20 2d 2d 68 65 6c 70 27 20 66 6f 72 20 6d 6f 72  ;  --help' for mor
+0270: 65 20 69 6e 66 6f 72 6d 61 74 69 6f 6e 2e 0a 0a  ; e information...
+0280: 20 2d 64 00 2d 66 00 2d 2d 64 61 74 61 00 2d 2d  ;  -d.-f.--data.--
+0290: 66 69 6c 65 2d 73 79 73 74 65 6d 00 63 61 6e 6e  ; file-system.cann
+02a0: 6f 74 20 73 70 65 63 69 66 79 20 62 6f 74 68 20  ; ot specify both 
+02b0: 2d 2d 64 61 74 61 20 61 6e 64 20 2d 2d 66 69 6c  ; --data and --fil
+02c0: 65 2d 73 79 73 74 65 6d 0a 00 2d 2d 64 61 74 61  ; e-system..--data
+02d0: 20 6e 65 65 64 73 20 61 74 20 6c 65 61 73 74 20  ;  needs at least 
+02e0: 6f 6e 65 20 61 72 67 75 6d 65 6e 74 0a 00 65 72  ; one argument..er
+02f0: 72 6f 72 20 6f 70 65 6e 69 6e 67 20 27 00 65 72  ; ror opening '.er
+0300: 72 6f 72 20 73 79 6e 63 69 6e 67 20 27 00 27 3a  ; ror syncing '.':
+0310: 20 00 2f 00 4f 70 65 72 61 74 69 6f 6e 20 6e 6f  ;  ./.Operation no
+0320: 74 20 70 65 72 6d 69 74 74 65 64 0a 4e 6f 20 73  ; t permitted.No s
+0330: 75 63 68 20 66 69 6c 65 20 6f 72 20 64 69 72 65  ; uch file or dire
+0340: 63 74 6f 72 79 0a 50 65 72 6d 69 73 73 69 6f 6e  ; ctory.Permission
+0350: 20 64 65 6e 69 65 64 0a 46 69 6c 65 20 65 78 69  ;  denied.File exi
+0360: 73 74 73 0a 4e 6f 74 20 61 20 64 69 72 65 63 74  ; sts.Not a direct
+0370: 6f 72 79 0a 49 73 20 61 20 64 69 72 65 63 74 6f  ; ory.Is a directo
+0380: 72 79 0a 49 6e 76 61 6c 69 64 20 61 72 67 75 6d  ; ry.Invalid argum
+0390: 65 6e 74 0a 52 65 61 64 2d 6f 6e 6c 79 20 66 69  ; ent.Read-only fi
+03a0: 6c 65 20 73 79 73 74 65 6d 0a 46 69 6c 65 20 6e  ; le system.File n
+03b0: 61 6d 65 20 74 6f 6f 20 6c 6f 6e 67 0a 49 6e 70  ; ame too long.Inp
+03c0: 75 74 2f 6f 75 74 70 75 74 20 65 72 72 6f 72 0a  ; ut/output error.

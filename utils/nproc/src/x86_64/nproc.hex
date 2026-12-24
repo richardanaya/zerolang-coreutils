@@ -1,0 +1,63 @@
+; nproc — ZeroLang standalone Linux x86-64 static PIE ELF64
+; W^X, NX stack, 4 KiB guard gap. Headers and read-only strings.
+;
+; Layout:
+;   0x0000..0x00e7  ELF64 header + 3 program headers
+;   0x00e8..0x0359  read-only strings
+;   then zero gap filled by zero pack
+;   0x1000..        nproc_main at vaddr 0x2000
+
+0000: 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00  ; e_ident: ELF64 LSB v1
+0010: 03 00 3e 00 01 00 00 00 00 20 00 00 00 00 00 00  ; e_type=ET_DYN, e_machine=EM_X86_64, e_version=1
+0020: 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; e_phoff = 64
+0030: 00 00 00 00 40 00 38 00 03 00 00 00 00 00 00 00  ; ehsize=64, phentsize=56, phnum=3
+0040: 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 00  ; PT_LOAD PF_R
+0050: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0060: 5a 03 00 00 00 00 00 00 5a 03 00 00 00 00 00 00
+0070: 00 10 00 00 00 00 00 00 01 00 00 00 05 00 00 00
+0080: 00 10 00 00 00 00 00 00 00 20 00 00 00 00 00 00
+0090: 00 20 00 00 00 00 00 00 4a 0e 00 00 00 00 00 00
+00a0: 4a 0e 00 00 00 00 00 00 00 10 00 00 00 00 00 00
+00b0: 51 e5 74 64 06 00 00 00 00 00 00 00 00 00 00 00  ; PT_GNU_STACK PF_R|PF_W
+00c0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00d0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00e0: 10 00 00 00 00 00 00 00 6e 70 72 6f 63 20 28 7a
+00f0: 65 72 6f 6c 61 6e 67 2d 63 6f 72 65 75 74 69 6c  ; erolang-coreutil
+0100: 73 29 20 30 2e 31 2e 30 0a 55 73 61 67 65 3a 20  ; s) 0.1.0.Usage: 
+0110: 6e 70 72 6f 63 20 5b 4f 50 54 49 4f 4e 5d 2e 2e  ; nproc [OPTION]..
+0120: 2e 0a 50 72 69 6e 74 20 74 68 65 20 6e 75 6d 62  ; ..Print the numb
+0130: 65 72 20 6f 66 20 70 72 6f 63 65 73 73 69 6e 67  ; er of processing
+0140: 20 75 6e 69 74 73 20 61 76 61 69 6c 61 62 6c 65  ;  units available
+0150: 20 74 6f 20 74 68 65 20 63 75 72 72 65 6e 74 20  ;  to the current 
+0160: 70 72 6f 63 65 73 73 2c 0a 77 68 69 63 68 20 6d  ; process,.which m
+0170: 61 79 20 62 65 20 6c 65 73 73 20 74 68 61 6e 20  ; ay be less than 
+0180: 74 68 65 20 6e 75 6d 62 65 72 20 6f 66 20 6f 6e  ; the number of on
+0190: 6c 69 6e 65 20 70 72 6f 63 65 73 73 6f 72 73 0a  ; line processors.
+01a0: 0a 20 20 20 20 20 20 2d 2d 61 6c 6c 20 20 20 20  ; .      --all    
+01b0: 20 20 20 70 72 69 6e 74 20 74 68 65 20 6e 75 6d  ;    print the num
+01c0: 62 65 72 20 6f 66 20 69 6e 73 74 61 6c 6c 65 64  ; ber of installed
+01d0: 20 70 72 6f 63 65 73 73 6f 72 73 0a 20 20 20 20  ;  processors.    
+01e0: 20 20 2d 2d 69 67 6e 6f 72 65 3d 4e 20 20 69 66  ;   --ignore=N  if
+01f0: 20 70 6f 73 73 69 62 6c 65 2c 20 65 78 63 6c 75  ;  possible, exclu
+0200: 64 65 20 4e 20 70 72 6f 63 65 73 73 69 6e 67 20  ; de N processing 
+0210: 75 6e 69 74 73 0a 20 20 20 20 20 20 2d 2d 68 65  ; units.      --he
+0220: 6c 70 20 20 20 20 20 20 20 20 64 69 73 70 6c 61  ; lp        displa
+0230: 79 20 74 68 69 73 20 68 65 6c 70 20 61 6e 64 20  ; y this help and 
+0240: 65 78 69 74 0a 20 20 20 20 20 20 2d 2d 76 65 72  ; exit.      --ver
+0250: 73 69 6f 6e 20 20 20 20 20 6f 75 74 70 75 74 20  ; sion     output 
+0260: 76 65 72 73 69 6f 6e 20 69 6e 66 6f 72 6d 61 74  ; version informat
+0270: 69 6f 6e 20 61 6e 64 20 65 78 69 74 0a 2d 2d 68  ; ion and exit.--h
+0280: 65 6c 70 00 2d 2d 76 65 72 73 69 6f 6e 00 3a 20  ; elp.--version.: 
+0290: 54 72 79 20 27 20 2d 2d 68 65 6c 70 27 20 66 6f  ; Try ' --help' fo
+02a0: 72 20 6d 6f 72 65 20 69 6e 66 6f 72 6d 61 74 69  ; r more informati
+02b0: 6f 6e 2e 0a 0a 20 2d 2d 61 6c 6c 00 2d 2d 69 67  ; on... --all.--ig
+02c0: 6e 6f 72 65 00 2d 2d 69 67 6e 6f 72 65 3d 00 4f  ; nore.--ignore=.O
+02d0: 4d 50 5f 4e 55 4d 5f 54 48 52 45 41 44 53 00 4f  ; MP_NUM_THREADS.O
+02e0: 4d 50 5f 54 48 52 45 41 44 5f 4c 49 4d 49 54 00  ; MP_THREAD_LIMIT.
+02f0: 2f 73 79 73 2f 64 65 76 69 63 65 73 2f 73 79 73  ; /sys/devices/sys
+0300: 74 65 6d 2f 63 70 75 2f 70 72 65 73 65 6e 74 00  ; tem/cpu/present.
+0310: 2f 70 72 6f 63 2f 73 65 6c 66 2f 73 74 61 74 75  ; /proc/self/statu
+0320: 73 00 43 70 75 73 5f 61 6c 6c 6f 77 65 64 5f 6c  ; s.Cpus_allowed_l
+0330: 69 73 74 3a 00 65 78 74 72 61 20 6f 70 65 72 61  ; ist:.extra opera
+0340: 6e 64 20 27 00 69 6e 76 61 6c 69 64 20 6e 75 6d  ; nd '.invalid num
+0350: 62 65 72 3a 20 27 00 27 0a 00  ; ber: '.'..

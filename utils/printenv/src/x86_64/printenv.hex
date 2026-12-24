@@ -1,0 +1,53 @@
+; printenv — ZeroLang standalone Linux x86-64 static PIE ELF64
+; W^X, NX stack, 4 KiB guard gap. Headers and read-only strings.
+;
+; Layout:
+;   0x0000..0x00e7  ELF64 header + 3 program headers
+;   0x00e8..0x02b9  read-only strings
+;   then zero gap filled by zero pack
+;   0x1000..        printenv_main at vaddr 0x2000
+
+0000: 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00  ; e_ident: ELF64 LSB v1
+0010: 03 00 3e 00 01 00 00 00 00 20 00 00 00 00 00 00  ; e_type=ET_DYN, e_machine=EM_X86_64, e_version=1
+0020: 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; e_phoff = 64
+0030: 00 00 00 00 40 00 38 00 03 00 00 00 00 00 00 00  ; ehsize=64, phentsize=56, phnum=3
+0040: 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 00  ; PT_LOAD PF_R
+0050: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0060: ba 02 00 00 00 00 00 00 ba 02 00 00 00 00 00 00
+0070: 00 10 00 00 00 00 00 00 01 00 00 00 05 00 00 00
+0080: 00 10 00 00 00 00 00 00 00 20 00 00 00 00 00 00
+0090: 00 20 00 00 00 00 00 00 ba 09 00 00 00 00 00 00
+00a0: ba 09 00 00 00 00 00 00 00 10 00 00 00 00 00 00
+00b0: 51 e5 74 64 06 00 00 00 00 00 00 00 00 00 00 00  ; PT_GNU_STACK PF_R|PF_W
+00c0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00d0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00e0: 10 00 00 00 00 00 00 00 70 72 69 6e 74 65 6e 76
+00f0: 20 28 7a 65 72 6f 6c 61 6e 67 2d 63 6f 72 65 75  ;  (zerolang-coreu
+0100: 74 69 6c 73 29 20 30 2e 31 2e 30 0a 55 73 61 67  ; tils) 0.1.0.Usag
+0110: 65 3a 20 70 72 69 6e 74 65 6e 76 20 5b 4f 50 54  ; e: printenv [OPT
+0120: 49 4f 4e 5d 2e 2e 2e 20 5b 56 41 52 49 41 42 4c  ; ION]... [VARIABL
+0130: 45 5d 2e 2e 2e 0a 50 72 69 6e 74 20 74 68 65 20  ; E]....Print the 
+0140: 76 61 6c 75 65 73 20 6f 66 20 74 68 65 20 73 70  ; values of the sp
+0150: 65 63 69 66 69 65 64 20 65 6e 76 69 72 6f 6e 6d  ; ecified environm
+0160: 65 6e 74 20 56 41 52 49 41 42 4c 45 28 73 29 2e  ; ent VARIABLE(s).
+0170: 0a 49 66 20 6e 6f 20 56 41 52 49 41 42 4c 45 20  ; .If no VARIABLE 
+0180: 69 73 20 73 70 65 63 69 66 69 65 64 2c 20 70 72  ; is specified, pr
+0190: 69 6e 74 20 6e 61 6d 65 20 61 6e 64 20 76 61 6c  ; int name and val
+01a0: 75 65 20 70 61 69 72 73 20 66 6f 72 20 74 68 65  ; ue pairs for the
+01b0: 6d 20 61 6c 6c 2e 0a 0a 20 20 2d 30 2c 20 2d 2d  ; m all...  -0, --
+01c0: 6e 75 6c 6c 20 20 20 20 20 65 6e 64 20 65 61 63  ; null     end eac
+01d0: 68 20 6f 75 74 70 75 74 20 6c 69 6e 65 20 77 69  ; h output line wi
+01e0: 74 68 20 4e 55 4c 2c 20 6e 6f 74 20 6e 65 77 6c  ; th NUL, not newl
+01f0: 69 6e 65 0a 20 20 20 20 20 20 2d 2d 68 65 6c 70  ; ine.      --help
+0200: 20 20 20 20 20 20 20 20 64 69 73 70 6c 61 79 20  ;         display 
+0210: 74 68 69 73 20 68 65 6c 70 20 61 6e 64 20 65 78  ; this help and ex
+0220: 69 74 0a 20 20 20 20 20 20 2d 2d 76 65 72 73 69  ; it.      --versi
+0230: 6f 6e 20 20 20 20 20 6f 75 74 70 75 74 20 76 65  ; on     output ve
+0240: 72 73 69 6f 6e 20 69 6e 66 6f 72 6d 61 74 69 6f  ; rsion informatio
+0250: 6e 20 61 6e 64 20 65 78 69 74 0a 2d 2d 68 65 6c  ; n and exit.--hel
+0260: 70 00 2d 2d 76 65 72 73 69 6f 6e 00 3a 20 54 72  ; p.--version.: Tr
+0270: 79 20 27 20 2d 2d 68 65 6c 70 27 20 66 6f 72 20  ; y ' --help' for 
+0280: 6d 6f 72 65 20 69 6e 66 6f 72 6d 61 74 69 6f 6e  ; more information
+0290: 2e 0a 0a 20 2d 30 00 2d 2d 6e 75 6c 6c 00 2d 2d  ; ... -0.--null.--
+02a0: 00 75 6e 72 65 63 6f 67 6e 69 7a 65 64 20 6f 70  ; .unrecognized op
+02b0: 74 69 6f 6e 20 27 00 27 0a 00  ; tion '.'..

@@ -1,0 +1,61 @@
+; link — ZeroLang standalone Linux x86-64 static PIE ELF64
+; W^X, NX stack, 4 KiB guard gap. Headers and read-only strings.
+;
+; Layout:
+;   0x0000..0x00e7  ELF64 header + 3 program headers
+;   0x00e8..0x0335  read-only strings
+;   then zero gap filled by zero pack
+;   0x1000..        link_main at vaddr 0x2000
+
+0000: 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00  ; e_ident: ELF64 LSB v1
+0010: 03 00 3e 00 01 00 00 00 00 20 00 00 00 00 00 00  ; e_type=ET_DYN, e_machine=EM_X86_64, e_version=1
+0020: 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; e_phoff = 64
+0030: 00 00 00 00 40 00 38 00 03 00 00 00 00 00 00 00  ; ehsize=64, phentsize=56, phnum=3
+0040: 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 00  ; PT_LOAD PF_R
+0050: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0060: 36 03 00 00 00 00 00 00 36 03 00 00 00 00 00 00
+0070: 00 10 00 00 00 00 00 00 01 00 00 00 05 00 00 00
+0080: 00 10 00 00 00 00 00 00 00 20 00 00 00 00 00 00
+0090: 00 20 00 00 00 00 00 00 f3 11 00 00 00 00 00 00
+00a0: f3 11 00 00 00 00 00 00 00 10 00 00 00 00 00 00
+00b0: 51 e5 74 64 06 00 00 00 00 00 00 00 00 00 00 00  ; PT_GNU_STACK PF_R|PF_W
+00c0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00d0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00e0: 10 00 00 00 00 00 00 00 6c 69 6e 6b 20 28 7a 65
+00f0: 72 6f 6c 61 6e 67 2d 63 6f 72 65 75 74 69 6c 73  ; rolang-coreutils
+0100: 29 20 30 2e 31 2e 30 0a 55 73 61 67 65 3a 20 6c  ; ) 0.1.0.Usage: l
+0110: 69 6e 6b 20 46 49 4c 45 31 20 46 49 4c 45 32 0a  ; ink FILE1 FILE2.
+0120: 20 20 6f 72 3a 20 20 6c 69 6e 6b 20 4f 50 54 49  ;   or:  link OPTI
+0130: 4f 4e 0a 43 61 6c 6c 20 74 68 65 20 6c 69 6e 6b  ; ON.Call the link
+0140: 20 66 75 6e 63 74 69 6f 6e 20 74 6f 20 63 72 65  ;  function to cre
+0150: 61 74 65 20 61 20 6c 69 6e 6b 20 6e 61 6d 65 64  ; ate a link named
+0160: 20 46 49 4c 45 32 20 74 6f 20 61 6e 20 65 78 69  ;  FILE2 to an exi
+0170: 73 74 69 6e 67 20 46 49 4c 45 31 2e 0a 0a 20 20  ; sting FILE1...  
+0180: 20 20 20 20 2d 2d 68 65 6c 70 20 20 20 20 20 20  ;     --help      
+0190: 20 20 64 69 73 70 6c 61 79 20 74 68 69 73 20 68  ;   display this h
+01a0: 65 6c 70 20 61 6e 64 20 65 78 69 74 0a 20 20 20  ; elp and exit.   
+01b0: 20 20 20 2d 2d 76 65 72 73 69 6f 6e 20 20 20 20  ;    --version    
+01c0: 20 6f 75 74 70 75 74 20 76 65 72 73 69 6f 6e 20  ;  output version 
+01d0: 69 6e 66 6f 72 6d 61 74 69 6f 6e 20 61 6e 64 20  ; information and 
+01e0: 65 78 69 74 0a 2d 2d 68 65 6c 70 00 2d 2d 76 65  ; exit.--help.--ve
+01f0: 72 73 69 6f 6e 00 3a 20 54 72 79 20 27 20 2d 2d  ; rsion.: Try ' --
+0200: 68 65 6c 70 27 20 66 6f 72 20 6d 6f 72 65 20 69  ; help' for more i
+0210: 6e 66 6f 72 6d 61 74 69 6f 6e 2e 0a 0a 20 6d 69  ; nformation... mi
+0220: 73 73 69 6e 67 20 6f 70 65 72 61 6e 64 0a 00 6d  ; ssing operand..m
+0230: 69 73 73 69 6e 67 20 6f 70 65 72 61 6e 64 20 61  ; issing operand a
+0240: 66 74 65 72 20 27 00 65 78 74 72 61 20 6f 70 65  ; fter '.extra ope
+0250: 72 61 6e 64 20 27 00 27 0a 00 63 61 6e 6e 6f 74  ; rand '.'..cannot
+0260: 20 63 72 65 61 74 65 20 6c 69 6e 6b 20 27 00 27  ;  create link '.'
+0270: 20 74 6f 20 27 00 27 3a 20 00 4f 70 65 72 61 74  ;  to '.': .Operat
+0280: 69 6f 6e 20 6e 6f 74 20 70 65 72 6d 69 74 74 65  ; ion not permitte
+0290: 64 0a 4e 6f 20 73 75 63 68 20 66 69 6c 65 20 6f  ; d.No such file o
+02a0: 72 20 64 69 72 65 63 74 6f 72 79 0a 50 65 72 6d  ; r directory.Perm
+02b0: 69 73 73 69 6f 6e 20 64 65 6e 69 65 64 0a 46 69  ; ission denied.Fi
+02c0: 6c 65 20 65 78 69 73 74 73 0a 4e 6f 74 20 61 20  ; le exists.Not a 
+02d0: 64 69 72 65 63 74 6f 72 79 0a 49 73 20 61 20 64  ; directory.Is a d
+02e0: 69 72 65 63 74 6f 72 79 0a 49 6e 76 61 6c 69 64  ; irectory.Invalid
+02f0: 20 61 72 67 75 6d 65 6e 74 0a 52 65 61 64 2d 6f  ;  argument.Read-o
+0300: 6e 6c 79 20 66 69 6c 65 20 73 79 73 74 65 6d 0a  ; nly file system.
+0310: 46 69 6c 65 20 6e 61 6d 65 20 74 6f 6f 20 6c 6f  ; File name too lo
+0320: 6e 67 0a 49 6e 70 75 74 2f 6f 75 74 70 75 74 20  ; ng.Input/output 
+0330: 65 72 72 6f 72 0a  ; error.

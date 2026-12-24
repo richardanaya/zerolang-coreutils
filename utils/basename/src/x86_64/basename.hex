@@ -1,0 +1,69 @@
+; basename — ZeroLang standalone Linux x86-64 static PIE ELF64
+; W^X, NX stack, 4 KiB guard gap. Headers and read-only strings.
+;
+; Layout:
+;   0x0000..0x00e7  ELF64 header + 3 program headers
+;   0x00e8..0x03be  read-only strings
+;   then zero gap filled by zero pack
+;   0x1000..        basename_main at vaddr 0x2000
+
+0000: 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00  ; e_ident: ELF64 LSB v1
+0010: 03 00 3e 00 01 00 00 00 00 20 00 00 00 00 00 00  ; e_type=ET_DYN, e_machine=EM_X86_64, e_version=1
+0020: 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ; e_phoff = 64
+0030: 00 00 00 00 40 00 38 00 03 00 00 00 00 00 00 00  ; ehsize=64, phentsize=56, phnum=3
+0040: 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 00  ; PT_LOAD PF_R
+0050: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0060: bf 03 00 00 00 00 00 00 bf 03 00 00 00 00 00 00
+0070: 00 10 00 00 00 00 00 00 01 00 00 00 05 00 00 00
+0080: 00 10 00 00 00 00 00 00 00 20 00 00 00 00 00 00
+0090: 00 20 00 00 00 00 00 00 ed 15 00 00 00 00 00 00
+00a0: ed 15 00 00 00 00 00 00 00 10 00 00 00 00 00 00
+00b0: 51 e5 74 64 06 00 00 00 00 00 00 00 00 00 00 00  ; PT_GNU_STACK PF_R|PF_W
+00c0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00d0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00e0: 10 00 00 00 00 00 00 00 62 61 73 65 6e 61 6d 65
+00f0: 20 28 7a 65 72 6f 6c 61 6e 67 2d 63 6f 72 65 75  ;  (zerolang-coreu
+0100: 74 69 6c 73 29 20 30 2e 31 2e 30 0a 55 73 61 67  ; tils) 0.1.0.Usag
+0110: 65 3a 20 62 61 73 65 6e 61 6d 65 20 4e 41 4d 45  ; e: basename NAME
+0120: 20 5b 53 55 46 46 49 58 5d 0a 20 20 6f 72 3a 20  ;  [SUFFIX].  or: 
+0130: 20 62 61 73 65 6e 61 6d 65 20 4f 50 54 49 4f 4e  ;  basename OPTION
+0140: 2e 2e 2e 20 4e 41 4d 45 2e 2e 2e 0a 50 72 69 6e  ; ... NAME....Prin
+0150: 74 20 4e 41 4d 45 20 77 69 74 68 20 61 6e 79 20  ; t NAME with any 
+0160: 6c 65 61 64 69 6e 67 20 64 69 72 65 63 74 6f 72  ; leading director
+0170: 79 20 63 6f 6d 70 6f 6e 65 6e 74 73 20 72 65 6d  ; y components rem
+0180: 6f 76 65 64 2e 0a 49 66 20 73 70 65 63 69 66 69  ; oved..If specifi
+0190: 65 64 2c 20 61 6c 73 6f 20 72 65 6d 6f 76 65 20  ; ed, also remove 
+01a0: 61 20 74 72 61 69 6c 69 6e 67 20 53 55 46 46 49  ; a trailing SUFFI
+01b0: 58 2e 0a 0a 20 20 2d 61 2c 20 2d 2d 6d 75 6c 74  ; X...  -a, --mult
+01c0: 69 70 6c 65 20 20 20 20 20 20 20 73 75 70 70 6f  ; iple       suppo
+01d0: 72 74 20 6d 75 6c 74 69 70 6c 65 20 61 72 67 75  ; rt multiple argu
+01e0: 6d 65 6e 74 73 20 61 6e 64 20 74 72 65 61 74 20  ; ments and treat 
+01f0: 65 61 63 68 20 61 73 20 61 20 4e 41 4d 45 0a 20  ; each as a NAME. 
+0200: 20 2d 73 2c 20 2d 2d 73 75 66 66 69 78 3d 53 55  ;  -s, --suffix=SU
+0210: 46 46 49 58 20 20 72 65 6d 6f 76 65 20 61 20 74  ; FFIX  remove a t
+0220: 72 61 69 6c 69 6e 67 20 53 55 46 46 49 58 3b 20  ; railing SUFFIX; 
+0230: 69 6d 70 6c 69 65 73 20 2d 61 0a 20 20 2d 7a 2c  ; implies -a.  -z,
+0240: 20 2d 2d 7a 65 72 6f 20 20 20 20 20 20 20 20 20  ;  --zero         
+0250: 20 20 65 6e 64 20 65 61 63 68 20 6f 75 74 70 75  ;   end each outpu
+0260: 74 20 6c 69 6e 65 20 77 69 74 68 20 4e 55 4c 2c  ; t line with NUL,
+0270: 20 6e 6f 74 20 6e 65 77 6c 69 6e 65 0a 20 20 20  ;  not newline.   
+0280: 20 20 20 2d 2d 68 65 6c 70 20 20 20 20 20 20 20  ;    --help       
+0290: 20 64 69 73 70 6c 61 79 20 74 68 69 73 20 68 65  ;  display this he
+02a0: 6c 70 20 61 6e 64 20 65 78 69 74 0a 20 20 20 20  ; lp and exit.    
+02b0: 20 20 2d 2d 76 65 72 73 69 6f 6e 20 20 20 20 20  ;   --version     
+02c0: 6f 75 74 70 75 74 20 76 65 72 73 69 6f 6e 20 69  ; output version i
+02d0: 6e 66 6f 72 6d 61 74 69 6f 6e 20 61 6e 64 20 65  ; nformation and e
+02e0: 78 69 74 0a 2d 2d 68 65 6c 70 00 2d 2d 76 65 72  ; xit.--help.--ver
+02f0: 73 69 6f 6e 00 3a 20 54 72 79 20 27 20 2d 2d 68  ; sion.: Try ' --h
+0300: 65 6c 70 27 20 66 6f 72 20 6d 6f 72 65 20 69 6e  ; elp' for more in
+0310: 66 6f 72 6d 61 74 69 6f 6e 2e 0a 0a 20 6d 69 73  ; formation... mis
+0320: 73 69 6e 67 20 6f 70 65 72 61 6e 64 0a 65 78 74  ; sing operand.ext
+0330: 72 61 20 6f 70 65 72 61 6e 64 20 27 27 0a 2d 61  ; ra operand ''.-a
+0340: 00 2d 7a 00 2d 73 00 2d 2d 6d 75 6c 74 69 70 6c  ; .-z.-s.--multipl
+0350: 65 00 2d 2d 7a 65 72 6f 00 2d 2d 73 75 66 66 69  ; e.--zero.--suffi
+0360: 78 00 2f 00 2f 2f 00 2d 2d 00 2d 2d 73 75 66 66  ; x././/.--.--suff
+0370: 69 78 3d 00 69 6e 76 61 6c 69 64 20 6f 70 74 69  ; ix=.invalid opti
+0380: 6f 6e 20 2d 2d 20 27 75 6e 72 65 63 6f 67 6e 69  ; on -- 'unrecogni
+0390: 7a 65 64 20 6f 70 74 69 6f 6e 20 27 6f 70 74 69  ; zed option 'opti
+03a0: 6f 6e 20 72 65 71 75 69 72 65 73 20 61 6e 20 61  ; on requires an a
+03b0: 72 67 75 6d 65 6e 74 20 2d 2d 20 27 73 27 0a  ; rgument -- 's'.

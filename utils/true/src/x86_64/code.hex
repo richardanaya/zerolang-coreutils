@@ -1,0 +1,118 @@
+; === true_main at file 0x1000 / vaddr 0x2000 ===
+
+1000: 5b                               ; pop argc
+1001: 4c 8b e4                         ; argv
+1004: 48 83 e4 f0                      ; and r4, -16
+1008: 48 81 ec 00 40 02 00             ; sub r4, 147456
+100f: 4c 8b fc                         ; frame
+1012: 49 89 9f 20 31 02 00             ; mov [r15+143648], r3
+1019: 4d 89 a7 28 31 02 00             ; mov [r15+143656], r12
+1020: 48 8b c3                         ; mov r0, r3
+1023: 48 c1 e0 03                      ; shl r0, 3
+1027: 4c 01 e0                         ; add r0, r12
+102a: 48 83 c0 08                      ; add r0, 8
+102e: 49 89 87 30 31 02 00             ; mov [r15+143664], r0
+1035: 31 c0                            ; xor e0, e0
+1037: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
+103e: 49 89 87 48 31 02 00             ; mov [r15+143688], r0
+1045: 49 8b 3c 24                      ; mov r7, [r12+0]
+1049: 48 8b c7                         ; mov r0, r7
+104c: 4c 8b c7                         ; mov r8, r7
+104f: 49 0f b6 08                      ; movzx r1, byte [r8+0]
+1053: 48 85 c9                         ; test r1, r1
+1056: 0f 84 16 00 00 00                ; jz pnd_3
+105c: 48 83 f9 2f                      ; cmp r1, 47
+1060: 0f 85 04 00 00 00                ; jne pns_2
+1066: 49 8d 40 01                      ; lea r0, [r8+1]
+106a: 49 ff c0                         ; inc r8
+106d: e9 dd ff ff ff                   ; jmp pn_1
+1072: 48 0f b6 08                      ; movzx r1, byte [r0+0]
+1076: 48 85 c9                         ; test r1, r1
+1079: 0f 85 03 00 00 00                ; jnz pnk_4
+107f: 48 8b c7                         ; mov r0, r7
+1082: 49 89 87 38 31 02 00             ; mov [r15+143672], r0
+1089: 49 8b 9f 20 31 02 00             ; mov r3, [r15+143648]
+1090: 48 83 fb 02                      ; cmp r3, 2
+1094: 0f 85 5d 01 00 00                ; jne tf_exit
+109a: 49 c7 c5 01 00 00 00             ; mov r13, 1
+10a1: 4d 8b a7 28 31 02 00             ; mov r12, [r15+143656]
+10a8: 49 8b c5                         ; mov r0, r13
+10ab: 48 c1 e0 03                      ; shl r0, 3
+10af: 4c 01 e0                         ; add r0, r12
+10b2: 48 8b 38                         ; mov r7, [r0+0]
+10b5: 48 8b ff                         ; mov r7, r7
+10b8: 48 8d 35 1d e1 ff ff             ; lea r6, [rip+opt_help]
+10bf: 4c 8b c7                         ; mov r8, r7
+10c2: 4c 8b ce                         ; mov r9, r6
+10c5: 49 0f b6 00                      ; movzx r0, byte [r8+0]
+10c9: 49 0f b6 09                      ; movzx r1, byte [r9+0]
+10cd: 48 39 c8                         ; cmp r0, r1
+10d0: 0f 85 14 00 00 00                ; jne tf_ver
+10d6: 48 85 c0                         ; test r0, r0
+10d9: 0f 84 40 00 00 00                ; jz do_help
+10df: 49 ff c0                         ; inc r8
+10e2: 49 ff c1                         ; inc r9
+10e5: e9 db ff ff ff                   ; jmp eq_5
+10ea: 48 8b ff                         ; mov r7, r7
+10ed: 48 8d 35 ef e0 ff ff             ; lea r6, [rip+opt_ver]
+10f4: 4c 8b c7                         ; mov r8, r7
+10f7: 4c 8b ce                         ; mov r9, r6
+10fa: 49 0f b6 00                      ; movzx r0, byte [r8+0]
+10fe: 49 0f b6 09                      ; movzx r1, byte [r9+0]
+1102: 48 39 c8                         ; cmp r0, r1
+1105: 0f 85 ec 00 00 00                ; jne tf_exit
+110b: 48 85 c0                         ; test r0, r0
+110e: 0f 84 71 00 00 00                ; jz do_ver
+1114: 49 ff c0                         ; inc r8
+1117: 49 ff c1                         ; inc r9
+111a: e9 db ff ff ff                   ; jmp eq_6
+111f: 48 8d 35 e2 df ff ff             ; lea r6, [rip+help]
+1126: 48 c7 c2 d4 00 00 00             ; mov r2, 212
+112d: 4c 8b ee                         ; mov r13, r6
+1130: 4c 8b f2                         ; mov r14, r2
+1133: 4d 85 f6                         ; test r14, r14
+1136: 0f 84 34 00 00 00                ; jz wad_8
+113c: b8 01 00 00 00                   ; mov e0, 1
+1141: bf 01 00 00 00                   ; mov e7, 1
+1146: 49 8b f5                         ; mov r6, r13
+1149: 49 8b d6                         ; mov r2, r14
+114c: 0f 05                            ; write
+114e: 48 85 c0                         ; test r0, r0
+1151: 0f 8e 0b 00 00 00                ; jle waf_9
+1157: 49 01 c5                         ; add r13, r0
+115a: 49 29 c6                         ; sub r14, r0
+115d: e9 d1 ff ff ff                   ; jmp wa_7
+1162: 48 c7 c0 01 00 00 00             ; mov r0, 1
+1169: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
+1170: 49 8b 87 40 31 02 00             ; mov r0, [r15+143680]
+1177: 48 85 c0                         ; test r0, r0
+117a: 0f 85 6b 00 00 00                ; jnz tf_fail
+1180: e9 72 00 00 00                   ; jmp tf_exit
+1185: 48 8d 35 5c df ff ff             ; lea r6, [rip+ver]
+118c: 48 c7 c2 20 00 00 00             ; mov r2, 32
+1193: 4c 8b ee                         ; mov r13, r6
+1196: 4c 8b f2                         ; mov r14, r2
+1199: 4d 85 f6                         ; test r14, r14
+119c: 0f 84 34 00 00 00                ; jz wad_11
+11a2: b8 01 00 00 00                   ; mov e0, 1
+11a7: bf 01 00 00 00                   ; mov e7, 1
+11ac: 49 8b f5                         ; mov r6, r13
+11af: 49 8b d6                         ; mov r2, r14
+11b2: 0f 05                            ; write
+11b4: 48 85 c0                         ; test r0, r0
+11b7: 0f 8e 0b 00 00 00                ; jle waf_12
+11bd: 49 01 c5                         ; add r13, r0
+11c0: 49 29 c6                         ; sub r14, r0
+11c3: e9 d1 ff ff ff                   ; jmp wa_10
+11c8: 48 c7 c0 01 00 00 00             ; mov r0, 1
+11cf: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
+11d6: 49 8b 87 40 31 02 00             ; mov r0, [r15+143680]
+11dd: 48 85 c0                         ; test r0, r0
+11e0: 0f 85 05 00 00 00                ; jnz tf_fail
+11e6: e9 0c 00 00 00                   ; jmp tf_exit
+11eb: b8 e7 00 00 00                   ; mov e0, 231
+11f0: bf 01 00 00 00                   ; mov e7, 1
+11f5: 0f 05                            ; exit_group
+11f7: b8 e7 00 00 00                   ; mov e0, 231
+11fc: bf 00 00 00 00                   ; mov e7, 0
+1201: 0f 05                            ; exit_group

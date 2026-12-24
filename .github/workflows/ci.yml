@@ -13,9 +13,10 @@ jobs:
         run: |
           curl -fsSL https://zerolang.ai/install.sh | sh
           echo "$HOME/.zerolang/bin" >> "$GITHUB_PATH"
-      - name: Build
-        run: ./scripts/build.sh wc
-      - name: Verify
-        run: ./scripts/verify.sh wc
-      - name: GNU coreutils wc tests
-        run: ./scripts/test-gnu.sh wc
+      - name: Build, verify, and test
+        run: |
+          for util in wc true false yes echo basename dirname printenv pwd sync whoami nproc unlink link; do
+            ./scripts/build.sh "$util"
+            ./scripts/verify.sh "$util"
+            ./scripts/test-gnu.sh "$util"
+          done
