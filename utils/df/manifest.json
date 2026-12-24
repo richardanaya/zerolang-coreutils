@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/df",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:346587c483441206f7254cd0bc054f1ca9cafce7fecaee0b15b4faf16caf0981",
+    "project.json": "sha256:38b3c479533536502966b1ce62b0fe944795f384a41d24075c8af58e440dd069",
+    "src/x86_64/df.hex": "sha256:df6aebf64472457cbd5357802ec7d5268871e9de9781e9dbf155140684fc1b63",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:2eaa2a0f9f364d819b3530935556e4851cc36ce857ea0d478e3eb88c2b780b93",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}
