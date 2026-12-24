@@ -15,7 +15,7 @@ jobs:
           echo "$HOME/.zerolang/bin" >> "$GITHUB_PATH"
       - name: Build, catalog-validate, verify-elf, and test
         run: |
-          for util in wc true false yes echo basename dirname printenv pwd sync whoami nproc unlink link mkdir rmdir touch sleep uname readlink mktemp; do
+          for util in wc true false yes echo basename dirname printenv pwd sync whoami nproc unlink link mkdir rmdir touch sleep uname readlink mktemp tee tail fold expand unexpand paste comm join fmt shuf; do
             ./scripts/build.sh "$util"
             zero catalog validate --dir "utils/$util"
             ./scripts/verify.sh "$util"

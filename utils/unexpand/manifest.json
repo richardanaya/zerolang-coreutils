@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/unexpand",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:bc79f6673ff341181e92b37d19c5aaf99b131520e0e2bc40633ddc45be58b8c6",
+    "project.json": "sha256:7a08612166d111f2eca81d30cc2bc086db8596267cf76c63490a2928272be5bd",
+    "src/x86_64/unexpand.hex": "sha256:aafc50f29dab72aca437616d856ae7c6958eda9ce848761ef18928e35d370565",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:2757f3c29f13f89f04b2895cd347c62abbb4a1e76abb9a37e9fc397037f68626",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

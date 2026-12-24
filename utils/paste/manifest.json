@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/paste",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:5a3a43e0ccb91931f6a97213ee8f3fea061bee3521775c9aeb2a7cea0c6c2136",
+    "project.json": "sha256:ea4627f9f0b2f81cca8ad27326cfef576a158c1bc0be8812c1aa551709e1d702",
+    "src/x86_64/paste.hex": "sha256:784933491bbb42fbf5d23b3a3857e1ff010f1b429cbc533d20e6a24d5e53ecfe",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:50ad536b66b4909543f5b7ab212e17eff99c1df3fc5cd3592114089d5bf04f4f",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

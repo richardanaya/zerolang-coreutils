@@ -37,6 +37,16 @@ tests_for() {
     sleep) echo "misc/sleep.sh" ;;
     readlink) echo "readlink/can-e.sh readlink/can-f.sh readlink/can-m.sh readlink/multi.sh readlink/readlink-fp-loop.sh readlink/readlink-root.sh readlink/rl-1.sh" ;;
     mktemp) echo "misc/mktemp.pl" ;;
+    fold) echo "misc/fold.pl" ;;
+    expand) echo "misc/expand.pl" ;;
+    unexpand) echo "misc/unexpand.pl" ;;
+    paste) echo "misc/paste.pl" ;;
+    comm) echo "misc/comm.pl" ;;
+    join) echo "misc/join.pl" ;;
+    tee) echo "misc/tee.sh" ;;
+    tail) echo "tail/tail.pl tail/tail-c.sh tail/tail-n0f.sh tail/F-headers.sh tail/F-vs-missing.sh tail/F-vs-rename.sh tail/append-only.sh tail/assert-2.sh tail/assert.sh tail/big-4gb.sh tail/descriptor-vs-rename.sh tail/end-of-device.sh tail/flush-initial.sh tail/follow-name.sh tail/follow-stdin.sh tail/inotify-dir-recreate.sh tail/inotify-hash-abuse.sh tail/inotify-hash-abuse2.sh tail/inotify-only-regular.sh tail/inotify-race.sh tail/inotify-race2.sh tail/inotify-rotate-resources.sh tail/inotify-rotate.sh tail/overlay-headers.sh tail/pid.sh tail/pipe-f.sh tail/pipe-f2.sh tail/proc-ksyms.sh tail/retry.sh tail/start-middle.sh tail/symlink.sh tail/truncate.sh tail/wait.sh" ;;
+    shuf) echo "shuf/shuf.sh shuf/shuf-reservoir.sh" ;;
+    fmt) echo "fmt/base.pl fmt/goal-option.sh fmt/long-line.sh fmt/non-space.sh" ;;
     *) echo "" ;;
   esac
 }
@@ -172,7 +182,7 @@ run_util() {
     if [ -x "$ROOT/build/true" ]; then cp "$ROOT/build/true" "$suite/src/true"; chmod +x "$suite/src/true"; fi
     if [ -x "$ROOT/build/false" ]; then cp "$ROOT/build/false" "$suite/src/false"; chmod +x "$suite/src/false"; fi
   fi
-  ln -sf "$(command -v printf)" "$suite/src/printf"
+  ln -sf /usr/bin/printf "$suite/src/printf"
   built_programs="$util printf getlimits truncate true false"
   case "$util" in
     mkdir)
@@ -189,6 +199,12 @@ run_util() {
       ln -sf /bin/pwd "$suite/src/pwd"
       built_programs="readlink pwd printf getlimits"
       ;;
+    tail)
+      ln -sf /bin/sleep "$suite/src/sleep"
+      ln -sf /usr/bin/head "$suite/src/head"
+      ln -sf /usr/bin/test "$suite/src/test"
+      built_programs="tail sleep head test printf getlimits"
+      ;;
   esac
   cat > "$suite/src/getlimits" << 'EOF'
 #!/bin/sh
@@ -197,6 +213,9 @@ echo 'SIZE_MAX=18446744073709551615'
 echo 'INT_MAX=2147483647'
 echo 'UINT_MAX=4294967295'
 echo 'LDBL_MAX=1.189731495357231765021e+4932'
+echo 'UINTMAX_OFLOW=18446744073709551616'
+echo 'SIZE_OFLOW=18446744073709551616'
+echo 'PID_T_MAX=4194304'
 EOF
   chmod +x "$suite/src/getlimits"
 
@@ -235,7 +254,8 @@ EOF
         # POSIXLY_CORRECT stops mktemp option parsing after the first operand.
         # Tests that need it set it themselves.
         unset POSIXLY_CORRECT
-        export srcdir built_programs VERSION PATH LC_ALL CONFIG_HEADER
+        AWK=awk
+        export srcdir built_programs VERSION PATH LC_ALL CONFIG_HEADER AWK
         export abs_top_builddir abs_srcdir abs_top_srcdir
         if [ "${name%.pl}" != "$name" ]; then
           perl -w -I "$suite/tests" -MCuSkip -MCoreutils "$suite/tests/$dir/$name"

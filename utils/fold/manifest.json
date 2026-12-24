@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/fold",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:b29f6b19aead686ffbcabe09241c1ab32dc676dee35edabd264f7a804aac7bb6",
+    "project.json": "sha256:68208d8a0ce26b8c09b41645fe6f917b8a2d66498c4bec64c63fa43b4c1b4e1d",
+    "src/x86_64/fold.hex": "sha256:8be29ebf1672f23af6b899e98502802cf42fc80b2fc55b6c4985efa677f3e7f3",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:f53da7b2ae8cdc76192b472cb092dbc472f2373f0b55552d84f8553c06acef65",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

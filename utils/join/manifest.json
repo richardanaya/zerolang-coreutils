@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/join",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:a4ff4a2c1da565a0445031fce5a8df51ab74f58c64c300844eef75e2cc975a2e",
+    "project.json": "sha256:64c72335578d4820e6533ad23d82693c261f804233eab32cf81b269f05cf7e6a",
+    "src/x86_64/join.hex": "sha256:da1bc48f287fa7a215af96457bc6840b44ea5ab76fcd2df58cfcf44362dc35a1",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:3ea793036b42810c5755fb81c826ce304629a420a53f594bf5dd6aacce31aede",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/shuf",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:8e8f42c53fb0d6b108750c6758b600d8e8da844b5258cf2bb6eaf225794c19fb",
+    "project.json": "sha256:691b07934d6ec6a75f3ef56b49c41b904af2f38e68ab26705059f06cc148cb7d",
+    "src/x86_64/shuf.hex": "sha256:8cb9bbe824ec87d5a761f0461ed90ccfae425358ed83ffbc6e2da18f6f60d60f",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:d8f1fe66789880f8f04a5a0b1cc9724d127ef27860e3bbd994123045944b581f",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}
