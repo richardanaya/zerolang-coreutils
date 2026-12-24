@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/truncate",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:b9ade91e279161f57db90eb4af50f5eb87ac63ae1dd958a41999c04a2d77c5a4",
+    "project.json": "sha256:06243df9cff33cc1ec5d119d97e7ed0aad1ec4ce75a94dff0d84e090070aef52",
+    "src/x86_64/truncate.hex": "sha256:f90faa8200f4b2c42f4008407ddf20136a534fbaf7100f0b8e9d20e86bd8113b",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:8faf504a799228b1c57ecc66220c4740231351b3fde44e35d2fc6f98ac78c4e2",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

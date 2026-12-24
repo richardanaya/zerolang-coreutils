@@ -1,0 +1,23 @@
+{
+  "schema": "zerolang-project-v1",
+  "target": "linux-x86_64",
+  "abi": "zerolang-module-v1",
+  "ranges": [
+    {
+      "range_id": "truncate_main",
+      "file_offset": 4096,
+      "capacity": 20168,
+      "used_length": 20168,
+      "allowed_edges": []
+    }
+  ],
+  "allowed_syscalls": [
+    "close",
+    "exit_group",
+    "fstat",
+    "ftruncate",
+    "newfstatat",
+    "openat",
+    "write"
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "schema": "zerolang-project-v1",
+  "target": "linux-x86_64",
+  "abi": "zerolang-module-v1",
+  "ranges": [
+    {
+      "range_id": "nohup_main",
+      "file_offset": 4096,
+      "capacity": 2918,
+      "used_length": 2918,
+      "allowed_edges": []
+    }
+  ],
+  "allowed_syscalls": [
+    "dup3",
+    "execve",
+    "exit_group",
+    "ioctl",
+    "openat",
+    "rt_sigprocmask",
+    "write"
+  ]
+}

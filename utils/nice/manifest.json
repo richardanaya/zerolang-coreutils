@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/nice",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:7b3354410b85086b13c03d03a2053a31c93e86b8b7d6a8497126ba254e53df7c",
+    "project.json": "sha256:77b1bf78d909877b7086a15f0a8bdbdfbf6ec4d8489ec951725696137cb95d7f",
+    "src/x86_64/nice.hex": "sha256:1aec8f07918e0f7eecee5fa09542abb07c5ef286348b7c86bd7146988ae5bdb0",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:77d2a63928ce15f6f15fbdeffeb3130a722396a3b2c2eef435e8d7866e5fa397",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

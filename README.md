@@ -2,7 +2,7 @@
 
 GNU/POSIX coreutils implemented in [ZeroLang](https://github.com/vercel-labs/zerolang): hand-authored Linux x86-64 static PIE ELF64 programs, packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf`.
 
-The utilities are `wc`, `true`, `false`, `yes`, `echo`, `basename`, `dirname`, `printenv`, `pwd`, `sync`, `whoami`, `nproc`, `unlink`, `link`, `mkdir`, `rmdir`, `touch`, `sleep`, `uname`, `readlink`, `mktemp`, `cat`, `head`, `tac`, `tr`, `cut`, `uniq`, `nl`, `seq`, `base64`, `base32`, `arch`, `hostid`, `tty`, `logname`, `id`, `groups`, `users`, `uptime`, `realpath`, `pathchk`, `cksum`, `sum`, `md5sum`, `sha1sum`, `sha224sum`, `sha256sum`, `sha384sum`, `sha512sum`, `b2sum`, and `basenc`. Each one lives under `utils/<name>/` and is tested against the GNU coreutils 9.4 suite where that suite has tests, then benchmarked against GNU coreutils and Rust `uutils/coreutils`.
+The utilities are `wc`, `true`, `false`, `yes`, `echo`, `basename`, `dirname`, `printenv`, `pwd`, `sync`, `whoami`, `nproc`, `unlink`, `link`, `mkdir`, `rmdir`, `touch`, `sleep`, `uname`, `readlink`, `mktemp`, `cat`, `head`, `tac`, `tr`, `cut`, `uniq`, `nl`, `seq`, `base64`, `base32`, `arch`, `hostid`, `tty`, `logname`, `id`, `groups`, `users`, `uptime`, `realpath`, `pathchk`, `cksum`, `sum`, `md5sum`, `sha1sum`, `sha224sum`, `sha256sum`, `sha384sum`, `sha512sum`, `b2sum`, `basenc`, `env`, `nice`, `nohup`, `timeout`, `truncate`, `ln`, `mkfifo`, `mknod`, `split`, and `od`. Each one lives under `utils/<name>/` and is tested against the GNU coreutils 9.4 suite where that suite has tests, then benchmarked against GNU coreutils and Rust `uutils/coreutils`.
 
 ## Layout
 
@@ -24,6 +24,7 @@ benchmarks/tiny.md
 benchmarks/text-stream.md
 benchmarks/sys-identity.md
 benchmarks/checksum-encoding.md
+benchmarks/file-proc.md
 ```
 
 More utilities can be added under `utils/<name>/` with the same files. Each utility is one instruction-framed hex file, packed directly:
@@ -288,3 +289,62 @@ Startup is the hyperfine mean of `--version`. Throughput is a 16 MiB binary file
 ZeroLang startup was faster than GNU and uutils for every utility in this batch. On the 16 MiB file, ZeroLang `sum` was close to GNU, and the hash utilities were slower than GNU and uutils. ZeroLang `basenc --base64` reads and writes one byte per syscall, which is why that 16 MiB encode took about 7.1 s.
 
 The uutils size is the 13,681,760-byte multi-call `coreutils` binary.
+
+## File, process, and binary utilities
+
+GNU coreutils 9.4 tests, plus a parity check against `/usr/bin/mkfifo` because GNU 9.4 has no dedicated `mkfifo` test file. `tests/misc/mknod.sh` also exercises `mkfifo`.
+
+| Utility | Pass | Fail | Skip | Notes |
+| --- | ---: | ---: | ---: | --- |
+| env | 4 | 1 | 0 | `env-signal-handler.sh` fails because `--default-signal` must reset SIGPIPE, and the verifier rejects `rt_sigaction` |
+| nice | 1 | 1 | 0 | `nice.sh` requires a niceness change. The verifier syscall table has no `setpriority` or `getpriority` |
+| nohup | 1 | 0 | 0 | |
+| timeout | 4 | 0 | 1 | GNU skipped `timeout-group.sh` (`SIGALRM` not handled). `setpgid` is also absent from the verifier table |
+| truncate | 8 | 0 | 1 | Skipped by GNU: `truncate-owned-by-other.sh` (root) |
+| ln | 8 | 0 | 0 | |
+| mkfifo | 0 | 1 | 0 | Parity failed: verified images cannot call `mknod`/`mknodat`, so FIFO creation returns an error |
+| mknod | 0 | 1 | 0 | `mknod.sh` failed for the same verifier limit |
+| split | 12 | 0 | 2 | Skipped by GNU: `l-chunk-root.sh` (root), `line-bytes.sh` (no `ulimit`) |
+| od | 7 | 0 | 0 | |
+
+Every packed `build/<util>` image passed `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
+
+Measured with `scripts/bench.sh file-proc`. Full tables are in `benchmarks/file-proc.md`. Startup is the hyperfine mean of `--version`.
+
+| Workload | GNU | ZeroLang | uutils |
+| --- | ---: | ---: | ---: |
+| `env --version` | 439.2 ± 146.3 µs | 112.1 ± 38.2 µs | 1115.4 ± 157.7 µs |
+| `env true` | 740.1 ± 105.7 µs | 483.3 ± 95.6 µs | 1512.0 ± 117.8 µs |
+| `nice --version` | 425.9 ± 115.5 µs | 108.3 ± 37.8 µs | 878.8 ± 124.2 µs |
+| `nice true` | 714.1 ± 82.5 µs | 466.6 ± 86.3 µs | 1418.9 ± 272.1 µs |
+| `nohup --version` | 421.1 ± 114.1 µs | 110.0 ± 46.6 µs | 932.8 ± 231.0 µs |
+| `nohup true` | 990.6 ± 348.4 µs | 591.3 ± 152.3 µs | 1494.2 ± 384.2 µs |
+| `timeout --version` | 424.6 ± 62.8 µs | 111.6 ± 63.8 µs | 1066.3 ± 239.9 µs |
+| `timeout 1 true` | 1.0 ± 0.1 ms | 20.5 ± 0.1 ms | 1.7 ± 0.2 ms |
+| `truncate --version` | 478.6 ± 109.1 µs | 113.8 ± 41.2 µs | 988.1 ± 145.8 µs |
+| `truncate -s 0` | 425.1 ± 58.4 µs | 117.6 ± 42.6 µs | 1092.5 ± 222.8 µs |
+| `ln --version` | 428.6 ± 88.0 µs | 112.9 ± 53.0 µs | 1035.9 ± 223.0 µs |
+| `ln -sfn` | 560.8 ± 144.4 µs | 174.7 ± 84.4 µs | 1276.8 ± 201.2 µs |
+| `mkfifo --version` | 557.8 ± 128.7 µs | 112.3 ± 53.6 µs | 895.6 ± 141.4 µs |
+| `mkfifo` create | 610.1 ± 115.4 µs | 167.0 ± 42.3 µs | 1032.1 ± 157.3 µs |
+| `mknod --version` | 546.6 ± 76.4 µs | 110.5 ± 43.9 µs | 1018.0 ± 151.1 µs |
+| `mknod NAME p` | 588.7 ± 85.7 µs | 139.4 ± 123.6 µs | 1127.0 ± 156.0 µs |
+| `split --version` | 435.8 ± 57.4 µs | 110.7 ± 40.3 µs | 1140.6 ± 232.3 µs |
+| `split -b 1MiB` of 8 MiB | 2.8 ± 0.3 ms | 281.1 ± 22.9 ms | 3.7 ± 0.3 ms |
+| `od --version` | 453.6 ± 92.2 µs | 113.4 ± 49.8 µs | 1141.1 ± 146.5 µs |
+| `od -An -tx1` of 1 MiB | 98.2 ± 2.8 ms | 420.8 ± 21.6 ms | 232.2 ± 8.3 ms |
+
+| Utility | GNU bytes | ZeroLang bytes |
+| --- | ---: | ---: |
+| env | 48,072 | 14,071 |
+| nice | 35,336 | 7,889 |
+| nohup | 35,240 | 7,014 |
+| timeout | 39,880 | 11,388 |
+| truncate | 39,432 | 24,264 |
+| ln | 55,816 | 25,644 |
+| mkfifo | 43,528 | 5,522 |
+| mknod | 43,528 | 5,522 |
+| split | 56,256 | 30,209 |
+| od | 72,200 | 14,414 |
+
+The uutils size is the 13,681,760-byte multi-call `coreutils` binary. ZeroLang `mkfifo` and `mknod` create timings are the failing path: the command exits 1 and does not create the node. ZeroLang `timeout 1 true` returns when `true` exits; the extra time is the wait loop. ZeroLang `split` and `od` matched GNU output on the benchmark inputs and were slower on those larger files.
