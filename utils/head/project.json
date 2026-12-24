@@ -1,0 +1,24 @@
+{
+  "schema": "zerolang-project-v1",
+  "target": "linux-x86_64",
+  "abi": "zerolang-module-v1",
+  "ranges": [
+    {
+      "range_id": "head_main",
+      "file_offset": 4096,
+      "capacity": 6800,
+      "used_length": 6800,
+      "allowed_edges": []
+    }
+  ],
+  "allowed_syscalls": [
+    "read",
+    "write",
+    "close",
+    "lseek",
+    "mmap",
+    "munmap",
+    "openat",
+    "exit_group"
+  ]
+}

@@ -37,6 +37,15 @@ tests_for() {
     sleep) echo "misc/sleep.sh" ;;
     readlink) echo "readlink/can-e.sh readlink/can-f.sh readlink/can-m.sh readlink/multi.sh readlink/readlink-fp-loop.sh readlink/readlink-root.sh readlink/rl-1.sh" ;;
     mktemp) echo "misc/mktemp.pl" ;;
+    cat) echo "cat/cat-E.sh cat/cat-proc.sh cat/cat-buf.sh cat/cat-self.sh" ;;
+    head) echo "head/head.pl head/head-elide-tail.pl head/head-c.sh head/head-pos.sh head/head-write-error.sh" ;;
+    tac) echo "tac/tac.pl tac/tac-continue.sh tac/tac-2-nonseekable.sh" ;;
+    tr) echo "tr/tr.pl tr/tr-case-class.sh" ;;
+    cut) echo "cut/cut.pl cut/cut-huge-range.sh" ;;
+    uniq) echo "uniq/uniq.pl uniq/uniq-perf.sh uniq/uniq-collate.sh" ;;
+    nl) echo "misc/nl.sh" ;;
+    seq) echo "seq/seq.pl seq/seq-epipe.sh seq/seq-extra-number.sh seq/seq-io-errors.sh seq/seq-locale.sh seq/seq-long-double.sh seq/seq-precision.sh" ;;
+    base64|base32) echo "misc/base64.pl" ;;
     *) echo "" ;;
   esac
 }
@@ -175,6 +184,24 @@ run_util() {
   ln -sf "$(command -v printf)" "$suite/src/printf"
   built_programs="$util printf getlimits truncate true false"
   case "$util" in
+    cat|head|tac|tr|cut|uniq|nl|seq|base64|base32)
+      for helper in cat head tac tr cut uniq nl seq wc yes timeout dd sleep mkfifo locale; do
+        if [ -x "$ROOT/build/$helper" ]; then
+          cp "$ROOT/build/$helper" "$suite/src/$helper"
+          chmod +x "$suite/src/$helper"
+        else
+          helper_path=$(command -v "$helper" 2>/dev/null || true)
+          case $helper_path in
+            /*) ln -sf "$helper_path" "$suite/src/$helper" ;;
+          esac
+        fi
+      done
+      if [ "$util" = base64 ] || [ "$util" = base32 ]; then
+        if [ -x "$ROOT/build/base64" ]; then cp "$ROOT/build/base64" "$suite/src/base64"; chmod +x "$suite/src/base64"; fi
+        if [ -x "$ROOT/build/base32" ]; then cp "$ROOT/build/base32" "$suite/src/base32"; chmod +x "$suite/src/base32"; fi
+        built_programs="base64 base32 printf getlimits"
+      fi
+      ;;
     mkdir)
       link_helper "$suite" mkfifo
       link_helper "$suite" mknod
