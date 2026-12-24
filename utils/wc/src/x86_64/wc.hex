@@ -1,0 +1,221 @@
+; wc — GNU-compatible line, word, character, byte, and max-line-length counts
+; Standalone Linux x86-64 static PIE ELF64, W^X, NX stack, 4 KiB guard gap
+; Hand-authored instruction bytes. No compiler, assembler, or catalog items.
+;
+; Layout:
+;   0x0000..0x00e7  ELF64 header + 3 program headers
+;   0x00e8..0x0724  read-only strings
+;   0x0725..0x0fff  zero gap filled by zero pack
+;   0x1000..        wc_main at vaddr 0x2000
+;
+; Frame (r15):
+;   0x00000 print buffer 4096
+;   0x01000 read buffer 262144
+;   0x41000 files0 buffer 65536
+;   0x51000 name buffer 4096
+;   0x52000 records 4096 x 64
+;   0x92000 scalars and fstat buffer
+
+; === ELF64 Header (64 bytes) ===
+0000: 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00  ; e_ident: ELF64 LSB v1
+0010: 03 00 3e 00 01 00 00 00                          ; e_type=ET_DYN, e_machine=EM_X86_64, e_version=1
+0018: 00 20 00 00 00 00 00 00                          ; e_entry = 0x2000
+0020: 40 00 00 00 00 00 00 00                          ; e_phoff = 64
+0028: 00 00 00 00 00 00 00 00                          ; e_shoff = 0
+0030: 00 00 00 00 40 00 38 00 03 00 00 00 00 00 00 00  ; ehsize=64, phentsize=56, phnum=3
+
+; === Program Header 0: PT_LOAD PF_R (headers + strings) ===
+0040: 01 00 00 00 04 00 00 00                          ; p_type=PT_LOAD, p_flags=PF_R
+0048: 00 00 00 00 00 00 00 00                          ; p_offset = 0
+0050: 00 00 00 00 00 00 00 00                          ; p_vaddr = 0
+0058: 00 00 00 00 00 00 00 00                          ; p_paddr = 0
+0060: 40 07 00 00 00 00 00 00                          ; p_filesz = 1856 (0x0740)
+0068: 40 07 00 00 00 00 00 00                          ; p_memsz  = 1856
+0070: 00 10 00 00 00 00 00 00                          ; p_align = 4096
+
+; === Program Header 1: PT_LOAD PF_R|PF_X (code after 4 KiB guard gap) ===
+0078: 01 00 00 00 05 00 00 00                          ; p_type=PT_LOAD, p_flags=PF_R|PF_X
+0080: 00 10 00 00 00 00 00 00                          ; p_offset = 0x1000
+0088: 00 20 00 00 00 00 00 00                          ; p_vaddr = 0x2000
+0090: 00 20 00 00 00 00 00 00                          ; p_paddr = 0x2000
+0098: 57 1b 00 00 00 00 00 00                          ; p_filesz = 6999
+00a0: 57 1b 00 00 00 00 00 00                          ; p_memsz = 6999
+00a8: 00 10 00 00 00 00 00 00                          ; p_align = 4096
+
+; === Program Header 2: PT_GNU_STACK PF_R|PF_W ===
+00b0: 51 e5 74 64 06 00 00 00
+00b8: 00 00 00 00 00 00 00 00
+00c0: 00 00 00 00 00 00 00 00
+00c8: 00 00 00 00 00 00 00 00
+00d0: 00 00 00 00 00 00 00 00
+00d8: 00 00 00 00 00 00 00 00
+00e0: 10 00 00 00 00 00 00 00
+
+; === Read-only strings ===
+; version (30 bytes) @ 0x00e8
+00e8: 77 63 20 28 7a 65 72 6f 6c 61 6e 67 2d 63 6f 72  ; wc (zerolang-cor
+00f8: 65 75 74 69 6c 73 29 20 30 2e 31 2e 30 0a        ; eutils) 0.1.0.
+; help (937 bytes) @ 0x0106
+0106: 55 73 61 67 65 3a 20 77 63 20 5b 4f 50 54 49 4f  ; Usage: wc [OPTIO
+0116: 4e 5d 2e 2e 2e 20 5b 46 49 4c 45 5d 2e 2e 2e 0a  ; N]... [FILE]....
+0126: 20 20 6f 72 3a 20 20 77 63 20 5b 4f 50 54 49 4f  ;   or:  wc [OPTIO
+0136: 4e 5d 2e 2e 2e 20 2d 2d 66 69 6c 65 73 30 2d 66  ; N]... --files0-f
+0146: 72 6f 6d 3d 46 0a 50 72 69 6e 74 20 6e 65 77 6c  ; rom=F.Print newl
+0156: 69 6e 65 2c 20 77 6f 72 64 2c 20 61 6e 64 20 62  ; ine, word, and b
+0166: 79 74 65 20 63 6f 75 6e 74 73 20 66 6f 72 20 65  ; yte counts for e
+0176: 61 63 68 20 46 49 4c 45 2c 20 61 6e 64 20 61 20  ; ach FILE, and a 
+0186: 74 6f 74 61 6c 20 6c 69 6e 65 20 69 66 0a 6d 6f  ; total line if.mo
+0196: 72 65 20 74 68 61 6e 20 6f 6e 65 20 46 49 4c 45  ; re than one FILE
+01a6: 20 69 73 20 73 70 65 63 69 66 69 65 64 2e 20 20  ;  is specified.  
+01b6: 41 20 77 6f 72 64 20 69 73 20 61 20 6e 6f 6e 2d  ; A word is a non-
+01c6: 7a 65 72 6f 2d 6c 65 6e 67 74 68 20 73 65 71 75  ; zero-length sequ
+01d6: 65 6e 63 65 20 6f 66 0a 63 68 61 72 61 63 74 65  ; ence of.characte
+01e6: 72 73 20 64 65 6c 69 6d 69 74 65 64 20 62 79 20  ; rs delimited by 
+01f6: 77 68 69 74 65 20 73 70 61 63 65 2e 0a 0a 20 20  ; white space...  
+0206: 2d 63 2c 20 2d 2d 62 79 74 65 73 20 20 20 20 20  ; -c, --bytes     
+0216: 20 20 20 20 20 20 20 70 72 69 6e 74 20 74 68 65  ;        print the
+0226: 20 62 79 74 65 20 63 6f 75 6e 74 73 0a 20 20 2d  ;  byte counts.  -
+0236: 6d 2c 20 2d 2d 63 68 61 72 73 20 20 20 20 20 20  ; m, --chars      
+0246: 20 20 20 20 20 20 70 72 69 6e 74 20 74 68 65 20  ;       print the 
+0256: 63 68 61 72 61 63 74 65 72 20 63 6f 75 6e 74 73  ; character counts
+0266: 0a 20 20 2d 6c 2c 20 2d 2d 6c 69 6e 65 73 20 20  ; .  -l, --lines  
+0276: 20 20 20 20 20 20 20 20 20 20 70 72 69 6e 74 20  ;           print 
+0286: 74 68 65 20 6e 65 77 6c 69 6e 65 20 63 6f 75 6e  ; the newline coun
+0296: 74 73 0a 20 20 2d 4c 2c 20 2d 2d 6d 61 78 2d 6c  ; ts.  -L, --max-l
+02a6: 69 6e 65 2d 6c 65 6e 67 74 68 20 20 70 72 69 6e  ; ine-length  prin
+02b6: 74 20 74 68 65 20 6d 61 78 69 6d 75 6d 20 64 69  ; t the maximum di
+02c6: 73 70 6c 61 79 20 77 69 64 74 68 0a 20 20 2d 77  ; splay width.  -w
+02d6: 2c 20 2d 2d 77 6f 72 64 73 20 20 20 20 20 20 20  ; , --words       
+02e6: 20 20 20 20 20 70 72 69 6e 74 20 74 68 65 20 77  ;      print the w
+02f6: 6f 72 64 20 63 6f 75 6e 74 73 0a 20 20 20 20 20  ; ord counts.     
+0306: 20 2d 2d 66 69 6c 65 73 30 2d 66 72 6f 6d 3d 46  ;  --files0-from=F
+0316: 20 20 20 20 72 65 61 64 20 69 6e 70 75 74 20 66  ;     read input f
+0326: 72 6f 6d 20 74 68 65 20 66 69 6c 65 73 20 73 70  ; rom the files sp
+0336: 65 63 69 66 69 65 64 20 62 79 0a 20 20 20 20 20  ; ecified by.     
+0346: 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20  ;                 
+0356: 20 20 20 20 20 20 4e 55 4c 2d 74 65 72 6d 69 6e  ;       NUL-termin
+0366: 61 74 65 64 20 6e 61 6d 65 73 20 69 6e 20 66 69  ; ated names in fi
+0376: 6c 65 20 46 3b 0a 20 20 20 20 20 20 20 20 20 20  ; le F;.          
+0386: 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20  ;                 
+0396: 20 49 66 20 46 20 69 73 20 2d 20 74 68 65 6e 20  ;  If F is - then 
+03a6: 72 65 61 64 20 6e 61 6d 65 73 20 66 72 6f 6d 20  ; read names from 
+03b6: 73 74 61 6e 64 61 72 64 20 69 6e 70 75 74 0a 20  ; standard input. 
+03c6: 20 20 20 20 20 2d 2d 74 6f 74 61 6c 3d 57 48 45  ;      --total=WHE
+03d6: 4e 20 20 20 20 20 20 20 77 68 65 6e 20 74 6f 20  ; N       when to 
+03e6: 70 72 69 6e 74 20 61 20 6c 69 6e 65 20 77 69 74  ; print a line wit
+03f6: 68 20 74 6f 74 61 6c 20 63 6f 75 6e 74 73 3b 0a  ; h total counts;.
+0406: 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20  ;                 
+0416: 20 20 20 20 20 20 20 20 20 20 20 57 48 45 4e 20  ;            WHEN 
+0426: 63 61 6e 20 62 65 3a 20 61 75 74 6f 2c 20 61 6c  ; can be: auto, al
+0436: 77 61 79 73 2c 20 6f 6e 6c 79 2c 20 6e 65 76 65  ; ways, only, neve
+0446: 72 0a 20 20 20 20 20 20 2d 2d 68 65 6c 70 20 20  ; r.      --help  
+0456: 20 20 20 20 20 20 64 69 73 70 6c 61 79 20 74 68  ;       display th
+0466: 69 73 20 68 65 6c 70 20 61 6e 64 20 65 78 69 74  ; is help and exit
+0476: 0a 20 20 20 20 20 20 2d 2d 76 65 72 73 69 6f 6e  ; .      --version
+0486: 20 20 20 20 20 6f 75 74 70 75 74 20 76 65 72 73  ;      output vers
+0496: 69 6f 6e 20 69 6e 66 6f 72 6d 61 74 69 6f 6e 20  ; ion information 
+04a6: 61 6e 64 20 65 78 69 74 0a                       ; and exit.
+; total (5 bytes) @ 0x04af
+04af: 74 6f 74 61 6c                                   ; total
+; wc_colon (4 bytes) @ 0x04b4
+04b4: 77 63 3a 20                                      ; wc: 
+; try_help (38 bytes) @ 0x04b8
+04b8: 54 72 79 20 27 77 63 20 2d 2d 68 65 6c 70 27 20  ; Try 'wc --help' 
+04c8: 66 6f 72 20 6d 6f 72 65 20 69 6e 66 6f 72 6d 61  ; for more informa
+04d8: 74 69 6f 6e 2e 0a                                ; tion..
+; inval_opt (19 bytes) @ 0x04de
+04de: 69 6e 76 61 6c 69 64 20 6f 70 74 69 6f 6e 20 2d  ; invalid option -
+04ee: 2d 20 27                                         ; - '
+; unrec (21 bytes) @ 0x04f1
+04f1: 75 6e 72 65 63 6f 67 6e 69 7a 65 64 20 6f 70 74  ; unrecognized opt
+0501: 69 6f 6e 20 27                                   ; ion '
+; extra (15 bytes) @ 0x0506
+0506: 65 78 74 72 61 20 6f 70 65 72 61 6e 64 20 27     ; extra operand '
+; files0_combo (54 bytes) @ 0x0515
+0515: 27 0a 66 69 6c 65 20 6f 70 65 72 61 6e 64 73 20  ; '.file operands 
+0525: 63 61 6e 6e 6f 74 20 62 65 20 63 6f 6d 62 69 6e  ; cannot be combin
+0535: 65 64 20 77 69 74 68 20 2d 2d 66 69 6c 65 73 30  ; ed with --files0
+0545: 2d 66 72 6f 6d 0a                                ; -from.
+; cannot_open (13 bytes) @ 0x054b
+054b: 63 61 6e 6e 6f 74 20 6f 70 65 6e 20 27           ; cannot open '
+; for_reading (15 bytes) @ 0x0558
+0558: 27 20 66 6f 72 20 72 65 61 64 69 6e 67 3a 20     ; ' for reading: 
+; no_such (26 bytes) @ 0x0567
+0567: 4e 6f 20 73 75 63 68 20 66 69 6c 65 20 6f 72 20  ; No such file or 
+0577: 64 69 72 65 63 74 6f 72 79 0a                    ; directory.
+; perm (18 bytes) @ 0x0581
+0581: 50 65 72 6d 69 73 73 69 6f 6e 20 64 65 6e 69 65  ; Permission denie
+0591: 64 0a                                            ; d.
+; isdir (15 bytes) @ 0x0593
+0593: 49 73 20 61 20 64 69 72 65 63 74 6f 72 79 0a     ; Is a directory.
+; ioerr (19 bytes) @ 0x05a2
+05a2: 49 6e 70 75 74 2f 6f 75 74 70 75 74 20 65 72 72  ; Input/output err
+05b2: 6f 72 0a                                         ; or.
+; files0_stdin_dash (64 bytes) @ 0x05b5
+05b5: 77 68 65 6e 20 72 65 61 64 69 6e 67 20 66 69 6c  ; when reading fil
+05c5: 65 20 6e 61 6d 65 73 20 66 72 6f 6d 20 73 74 64  ; e names from std
+05d5: 69 6e 2c 20 6e 6f 20 66 69 6c 65 20 6e 61 6d 65  ; in, no file name
+05e5: 20 6f 66 20 27 2d 27 20 61 6c 6c 6f 77 65 64 0a  ;  of '-' allowed.
+; zero_len (32 bytes) @ 0x05f5
+05f5: 3a 20 69 6e 76 61 6c 69 64 20 7a 65 72 6f 2d 6c  ; : invalid zero-l
+0605: 65 6e 67 74 68 20 66 69 6c 65 20 6e 61 6d 65 0a  ; ength file name.
+; req_arg_files0 (44 bytes) @ 0x0615
+0615: 6f 70 74 69 6f 6e 20 27 2d 2d 66 69 6c 65 73 30  ; option '--files0
+0625: 2d 66 72 6f 6d 27 20 72 65 71 75 69 72 65 73 20  ; -from' requires 
+0635: 61 6e 20 61 72 67 75 6d 65 6e 74 0a              ; an argument.
+; req_arg_total (38 bytes) @ 0x0641
+0641: 6f 70 74 69 6f 6e 20 27 2d 2d 74 6f 74 61 6c 27  ; option '--total'
+0651: 20 72 65 71 75 69 72 65 73 20 61 6e 20 61 72 67  ;  requires an arg
+0661: 75 6d 65 6e 74 0a                                ; ument.
+; inval_total_a (18 bytes) @ 0x0667
+0667: 69 6e 76 61 6c 69 64 20 61 72 67 75 6d 65 6e 74  ; invalid argument
+0677: 20 27                                            ;  '
+; inval_total_b (84 bytes) @ 0x0679
+0679: 27 20 66 6f 72 20 27 2d 2d 74 6f 74 61 6c 27 0a  ; ' for '--total'.
+0689: 56 61 6c 69 64 20 61 72 67 75 6d 65 6e 74 73 20  ; Valid arguments 
+0699: 61 72 65 3a 0a 20 20 2d 20 27 61 75 74 6f 27 0a  ; are:.  - 'auto'.
+06a9: 20 20 2d 20 27 61 6c 77 61 79 73 27 0a 20 20 2d  ;   - 'always'.  -
+06b9: 20 27 6f 6e 6c 79 27 0a 20 20 2d 20 27 6e 65 76  ;  'only'.  - 'nev
+06c9: 65 72 27 0a                                      ; er'.
+; opt_bytes (5 bytes) @ 0x06cd
+06cd: 62 79 74 65 73                                   ; bytes
+; opt_chars (5 bytes) @ 0x06d2
+06d2: 63 68 61 72 73                                   ; chars
+; opt_lines (5 bytes) @ 0x06d7
+06d7: 6c 69 6e 65 73                                   ; lines
+; opt_words (5 bytes) @ 0x06dc
+06dc: 77 6f 72 64 73                                   ; words
+; opt_max (15 bytes) @ 0x06e1
+06e1: 6d 61 78 2d 6c 69 6e 65 2d 6c 65 6e 67 74 68     ; max-line-length
+; opt_files0 (11 bytes) @ 0x06f0
+06f0: 66 69 6c 65 73 30 2d 66 72 6f 6d                 ; files0-from
+; opt_total (5 bytes) @ 0x06fb
+06fb: 74 6f 74 61 6c                                   ; total
+; opt_help (4 bytes) @ 0x0700
+0700: 68 65 6c 70                                      ; help
+; opt_version (7 bytes) @ 0x0704
+0704: 76 65 72 73 69 6f 6e                             ; version
+; auto (4 bytes) @ 0x070b
+070b: 61 75 74 6f                                      ; auto
+; always (6 bytes) @ 0x070f
+070f: 61 6c 77 61 79 73                                ; always
+; only (4 bytes) @ 0x0715
+0715: 6f 6e 6c 79                                      ; only
+; never (5 bytes) @ 0x0719
+0719: 6e 65 76 65 72                                   ; never
+; quote_nl (7 bytes) @ 0x071e
+071e: 27 24 27 5c 6e 27 27                             ; '$'\n''
+; colon_sp (2 bytes) @ 0x0725
+0725: 3a 20                                            ; : 
+; nl (1 byte) @ 0x0727
+0727: 0a                                               ; newline
+; sp (1 byte) @ 0x0728
+0728: 20                                               ; space
+; dash (1 byte) @ 0x0729
+0729: 2d                                               ; -
+; squote (1 byte) @ 0x072a
+072a: 27                                               ; '
+; pad to 0x0730
+072b: 00 00 00 00 00
+; nl16 (16 bytes) @ 0x0730 — SSE2 newline mask, 16-byte aligned
+0730: 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a
