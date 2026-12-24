@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/wc",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:e8e172affaa1c24bf2accb1df3d6adb5404102e2384fa44bbc59436cdc0a0bcc",
+    "project.json": "sha256:d5cbd6f2ceb19c34705569aada895316ec6db3475d9cef6d789d3c575f2a8795",
+    "src/x86_64/wc.hex": "sha256:8548930bf3ad4bdd2d2df6ce3d9cf0a1a0871023ead8f12a0b7f9f852118ba7a",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:7fd92847fe53b8b9bb351fe94f174d1af0c691de4a12c14561e41b1a5dd6a8a8",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}
