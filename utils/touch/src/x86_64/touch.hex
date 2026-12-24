@@ -1,0 +1,1956 @@
+; touch — change file timestamps
+; Standalone Linux x86-64 static PIE ELF64, W^X, NX stack, 4 KiB guard gap
+; Hand-authored instruction bytes. No compiler, assembler, or catalog items.
+;
+; === ELF64 Header (64 bytes) ===
+0000: 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00  ; e_ident: ELF64 LSB v1
+0010: 03 00 3e 00 01 00 00 00                          ; e_type=ET_DYN, e_machine=EM_X86_64, e_version=1
+0018: 00 20 00 00 00 00 00 00                          ; e_entry = 0x2000
+0020: 40 00 00 00 00 00 00 00                          ; e_phoff = 64
+0028: 00 00 00 00 00 00 00 00                          ; e_shoff = 0
+0030: 00 00 00 00 40 00 38 00 03 00 00 00 00 00 00 00  ; ehsize=64, phentsize=56, phnum=3
+
+; === Program Header 0: PT_LOAD PF_R (headers + strings) ===
+0040: 01 00 00 00 04 00 00 00                          ; p_type=PT_LOAD, p_flags=PF_R
+0048: 00 00 00 00 00 00 00 00                          ; p_offset = 0
+0050: 00 00 00 00 00 00 00 00                          ; p_vaddr = 0
+0058: 00 00 00 00 00 00 00 00                          ; p_paddr = 0
+0060: db 06 00 00 00 00 00 00                          ; p_filesz
+0068: db 06 00 00 00 00 00 00                          ; p_memsz
+0070: 00 10 00 00 00 00 00 00                          ; p_align = 4096
+
+; === Program Header 1: PT_LOAD PF_R|PF_X (code after 4 KiB guard gap) ===
+0078: 01 00 00 00 05 00 00 00                          ; p_type=PT_LOAD, p_flags=PF_R|PF_X
+0080: 00 10 00 00 00 00 00 00                          ; p_offset = 0x1000
+0088: 00 20 00 00 00 00 00 00                          ; p_vaddr = 0x2000
+0090: 00 20 00 00 00 00 00 00                          ; p_paddr = 0x2000
+0098: a5 1e 00 00 00 00 00 00                          ; p_filesz
+00a0: a5 1e 00 00 00 00 00 00                          ; p_memsz
+00a8: 00 10 00 00 00 00 00 00                          ; p_align = 4096
+
+; === Program Header 2: PT_GNU_STACK PF_R|PF_W ===
+00b0: 51 e5 74 64 06 00 00 00
+00b8: 00 00 00 00 00 00 00 00
+00c0: 00 00 00 00 00 00 00 00
+00c8: 00 00 00 00 00 00 00 00
+00d0: 00 00 00 00 00 00 00 00
+00d8: 00 00 00 00 00 00 00 00
+00e0: 10 00 00 00 00 00 00 00
+
+; === Read-only strings ===
+; version (34 bytes) @ 0x00e8
+00e8: 74 6f 75 63 68 20 28 7a 65 72 6f 6c 61 6e 67 2d  ; touch (zerolang-
+00f8: 63 6f 72 65 75 74 69 6c 73 29 20 30 2e 31 2e 30  ; coreutils) 0.1.0
+0108: 0a 00                                            ; ..
+; help (843 bytes) @ 0x010a
+010a: 55 73 61 67 65 3a 20 74 6f 75 63 68 20 5b 4f 50  ; Usage: touch [OP
+011a: 54 49 4f 4e 5d 2e 2e 2e 20 46 49 4c 45 2e 2e 2e  ; TION]... FILE...
+012a: 0a 55 70 64 61 74 65 20 74 68 65 20 61 63 63 65  ; .Update the acce
+013a: 73 73 20 61 6e 64 20 6d 6f 64 69 66 69 63 61 74  ; ss and modificat
+014a: 69 6f 6e 20 74 69 6d 65 73 20 6f 66 20 65 61 63  ; ion times of eac
+015a: 68 20 46 49 4c 45 20 74 6f 20 74 68 65 20 63 75  ; h FILE to the cu
+016a: 72 72 65 6e 74 20 74 69 6d 65 2e 0a 0a 41 20 46  ; rrent time...A F
+017a: 49 4c 45 20 74 68 61 74 20 64 6f 65 73 20 6e 6f  ; ILE that does no
+018a: 74 20 65 78 69 73 74 20 69 73 20 63 72 65 61 74  ; t exist is creat
+019a: 65 64 20 65 6d 70 74 79 2c 20 75 6e 6c 65 73 73  ; ed empty, unless
+01aa: 20 2d 63 20 6f 72 20 2d 68 20 69 73 20 73 75 70  ;  -c or -h is sup
+01ba: 70 6c 69 65 64 2e 0a 0a 20 20 2d 61 20 20 20 20  ; plied...  -a    
+01ca: 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20  ;                 
+01da: 20 63 68 61 6e 67 65 20 6f 6e 6c 79 20 74 68 65  ;  change only the
+01ea: 20 61 63 63 65 73 73 20 74 69 6d 65 0a 20 20 2d  ;  access time.  -
+01fa: 63 2c 20 2d 2d 6e 6f 2d 63 72 65 61 74 65 20 20  ; c, --no-create  
+020a: 20 20 20 20 20 20 64 6f 20 6e 6f 74 20 63 72 65  ;       do not cre
+021a: 61 74 65 20 61 6e 79 20 66 69 6c 65 73 0a 20 20  ; ate any files.  
+022a: 2d 64 2c 20 2d 2d 64 61 74 65 3d 53 54 52 49 4e  ; -d, --date=STRIN
+023a: 47 20 20 20 20 20 20 70 61 72 73 65 20 53 54 52  ; G      parse STR
+024a: 49 4e 47 20 61 6e 64 20 75 73 65 20 69 74 20 69  ; ING and use it i
+025a: 6e 73 74 65 61 64 20 6f 66 20 63 75 72 72 65 6e  ; nstead of curren
+026a: 74 20 74 69 6d 65 0a 20 20 2d 66 20 20 20 20 20  ; t time.  -f     
+027a: 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20  ;                 
+028a: 69 67 6e 6f 72 65 64 0a 20 20 2d 68 2c 20 2d 2d  ; ignored.  -h, --
+029a: 6e 6f 2d 64 65 72 65 66 65 72 65 6e 63 65 20 20  ; no-dereference  
+02aa: 20 61 66 66 65 63 74 20 73 79 6d 62 6f 6c 69 63  ;  affect symbolic
+02ba: 20 6c 69 6e 6b 73 20 69 6e 73 74 65 61 64 20 6f  ;  links instead o
+02ca: 66 20 72 65 66 65 72 65 6e 63 65 64 20 66 69 6c  ; f referenced fil
+02da: 65 73 0a 20 20 2d 6d 20 20 20 20 20 20 20 20 20  ; es.  -m         
+02ea: 20 20 20 20 20 20 20 20 20 20 20 20 63 68 61 6e  ;             chan
+02fa: 67 65 20 6f 6e 6c 79 20 74 68 65 20 6d 6f 64 69  ; ge only the modi
+030a: 66 69 63 61 74 69 6f 6e 20 74 69 6d 65 0a 20 20  ; fication time.  
+031a: 2d 72 2c 20 2d 2d 72 65 66 65 72 65 6e 63 65 3d  ; -r, --reference=
+032a: 46 49 4c 45 20 20 20 75 73 65 20 46 49 4c 45 27  ; FILE   use FILE'
+033a: 73 20 74 69 6d 65 73 20 69 6e 73 74 65 61 64 20  ; s times instead 
+034a: 6f 66 20 63 75 72 72 65 6e 74 20 74 69 6d 65 0a  ; of current time.
+035a: 20 20 2d 74 20 53 54 41 4d 50 20 20 20 20 20 20  ;   -t STAMP      
+036a: 20 20 20 20 20 20 20 20 20 75 73 65 20 5b 5b 43  ;          use [[C
+037a: 43 5d 59 59 5d 4d 4d 44 44 68 68 6d 6d 5b 2e 73  ; C]YY]MMDDhhmm[.s
+038a: 73 5d 20 69 6e 73 74 65 61 64 20 6f 66 20 63 75  ; s] instead of cu
+039a: 72 72 65 6e 74 20 74 69 6d 65 0a 20 20 20 20 20  ; rrent time.     
+03aa: 20 2d 2d 74 69 6d 65 3d 57 4f 52 44 20 20 20 20  ;  --time=WORD    
+03ba: 20 20 20 20 61 63 63 65 73 73 2c 20 61 74 69 6d  ;     access, atim
+03ca: 65 2c 20 75 73 65 2c 20 6d 6f 64 69 66 79 2c 20  ; e, use, modify, 
+03da: 6f 72 20 6d 74 69 6d 65 0a 20 20 20 20 20 20 2d  ; or mtime.      -
+03ea: 2d 68 65 6c 70 20 20 20 20 20 20 20 20 20 20 20  ; -help           
+03fa: 20 20 64 69 73 70 6c 61 79 20 74 68 69 73 20 68  ;   display this h
+040a: 65 6c 70 20 61 6e 64 20 65 78 69 74 0a 20 20 20  ; elp and exit.   
+041a: 20 20 20 2d 2d 76 65 72 73 69 6f 6e 20 20 20 20  ;    --version    
+042a: 20 20 20 20 20 20 6f 75 74 70 75 74 20 76 65 72  ;       output ver
+043a: 73 69 6f 6e 20 69 6e 66 6f 72 6d 61 74 69 6f 6e  ; sion information
+044a: 20 61 6e 64 20 65 78 69 74 0a 00                 ;  and exit..
+; missing (29 bytes) @ 0x0455
+0455: 74 6f 75 63 68 3a 20 6d 69 73 73 69 6e 67 20 66  ; touch: missing f
+0465: 69 6c 65 20 6f 70 65 72 61 6e 64 0a 00           ; ile operand..
+; try_help (42 bytes) @ 0x0472
+0472: 54 72 79 20 27 74 6f 75 63 68 20 2d 2d 68 65 6c  ; Try 'touch --hel
+0482: 70 27 20 66 6f 72 20 6d 6f 72 65 20 69 6e 66 6f  ; p' for more info
+0492: 72 6d 61 74 69 6f 6e 2e 0a 00                    ; rmation...
+; prefix (8 bytes) @ 0x049c
+049c: 74 6f 75 63 68 3a 20 00                          ; touch: .
+; cannot (14 bytes) @ 0x04a4
+04a4: 63 61 6e 6e 6f 74 20 74 6f 75 63 68 20 00        ; cannot touch .
+; setting (18 bytes) @ 0x04b2
+04b2: 73 65 74 74 69 6e 67 20 74 69 6d 65 73 20 6f 66  ; setting times of
+04c2: 20 00                                            ;  .
+; colon (3 bytes) @ 0x04c4
+04c4: 3a 20 00                                         ; : .
+; quote (2 bytes) @ 0x04c7
+04c7: 27 00                                            ; '.
+; newline (2 bytes) @ 0x04c9
+04c9: 0a 00                                            ; ..
+; inval_date (28 bytes) @ 0x04cb
+04cb: 74 6f 75 63 68 3a 20 69 6e 76 61 6c 69 64 20 64  ; touch: invalid d
+04db: 61 74 65 20 66 6f 72 6d 61 74 20 00              ; ate format .
+; bad_opt (26 bytes) @ 0x04e7
+04e7: 74 6f 75 63 68 3a 20 69 6e 76 61 6c 69 64 20 6f  ; touch: invalid o
+04f7: 70 74 69 6f 6e 20 2d 2d 20 00                    ; ption -- .
+; unrec (28 bytes) @ 0x0501
+0501: 74 6f 75 63 68 3a 20 75 6e 72 65 63 6f 67 6e 69  ; touch: unrecogni
+0511: 7a 65 64 20 6f 70 74 69 6f 6e 20 00              ; zed option .
+; ref_fail (36 bytes) @ 0x051d
+051d: 74 6f 75 63 68 3a 20 66 61 69 6c 65 64 20 74 6f  ; touch: failed to
+052d: 20 67 65 74 20 61 74 74 72 69 62 75 74 65 73 20  ;  get attributes 
+053d: 6f 66 20 00                                      ; of .
+; multi (55 bytes) @ 0x0541
+0541: 74 6f 75 63 68 3a 20 63 61 6e 6e 6f 74 20 73 70  ; touch: cannot sp
+0551: 65 63 69 66 79 20 74 69 6d 65 73 20 66 72 6f 6d  ; ecify times from
+0561: 20 6d 6f 72 65 20 74 68 61 6e 20 6f 6e 65 20 73  ;  more than one s
+0571: 6f 75 72 63 65 0a 00                             ; ource..
+; enoent (26 bytes) @ 0x0578
+0578: 4e 6f 20 73 75 63 68 20 66 69 6c 65 20 6f 72 20  ; No such file or 
+0588: 64 69 72 65 63 74 6f 72 79 00                    ; directory.
+; eperm (24 bytes) @ 0x0592
+0592: 4f 70 65 72 61 74 69 6f 6e 20 6e 6f 74 20 70 65  ; Operation not pe
+05a2: 72 6d 69 74 74 65 64 00                          ; rmitted.
+; enoentdir (16 bytes) @ 0x05aa
+05aa: 4e 6f 74 20 61 20 64 69 72 65 63 74 6f 72 79 00  ; Not a directory.
+; eisdir (15 bytes) @ 0x05ba
+05ba: 49 73 20 61 20 64 69 72 65 63 74 6f 72 79 00     ; Is a directory.
+; eacces (18 bytes) @ 0x05c9
+05c9: 50 65 72 6d 69 73 73 69 6f 6e 20 64 65 6e 69 65  ; Permission denie
+05d9: 64 00                                            ; d.
+; erofs (22 bytes) @ 0x05db
+05db: 52 65 61 64 2d 6f 6e 6c 79 20 66 69 6c 65 20 73  ; Read-only file s
+05eb: 79 73 74 65 6d 00                                ; ystem.
+; eloop (34 bytes) @ 0x05f1
+05f1: 54 6f 6f 20 6d 61 6e 79 20 6c 65 76 65 6c 73 20  ; Too many levels 
+0601: 6f 66 20 73 79 6d 62 6f 6c 69 63 20 6c 69 6e 6b  ; of symbolic link
+0611: 73 00                                            ; s.
+; einval (17 bytes) @ 0x0613
+0613: 49 6e 76 61 6c 69 64 20 61 72 67 75 6d 65 6e 74  ; Invalid argument
+0623: 00                                               ; .
+; ebadf (20 bytes) @ 0x0624
+0624: 42 61 64 20 66 69 6c 65 20 64 65 73 63 72 69 70  ; Bad file descrip
+0634: 74 6f 72 00                                      ; tor.
+; eexist (12 bytes) @ 0x0638
+0638: 46 69 6c 65 20 65 78 69 73 74 73 00              ; File exists.
+; enametoolong (19 bytes) @ 0x0644
+0644: 46 69 6c 65 20 6e 61 6d 65 20 74 6f 6f 20 6c 6f  ; File name too lo
+0654: 6e 67 00                                         ; ng.
+; eunknown (14 bytes) @ 0x0657
+0657: 55 6e 6b 6e 6f 77 6e 20 65 72 72 6f 72 00        ; Unknown error.
+; posix_env (17 bytes) @ 0x0665
+0665: 5f 50 4f 53 49 58 32 5f 56 45 52 53 49 4f 4e 3d  ; _POSIX2_VERSION=
+0675: 00                                               ; .
+; day (4 bytes) @ 0x0676
+0676: 64 61 79 00                                      ; day.
+; days (5 bytes) @ 0x067a
+067a: 64 61 79 73 00                                   ; days.
+; now (4 bytes) @ 0x067f
+067f: 6e 6f 77 00                                      ; now.
+; atime (6 bytes) @ 0x0683
+0683: 61 74 69 6d 65 00                                ; atime.
+; access (7 bytes) @ 0x0689
+0689: 61 63 63 65 73 73 00                             ; access.
+; use (4 bytes) @ 0x0690
+0690: 75 73 65 00                                      ; use.
+; mtime (6 bytes) @ 0x0694
+0694: 6d 74 69 6d 65 00                                ; mtime.
+; modify (7 bytes) @ 0x069a
+069a: 6d 6f 64 69 66 79 00                             ; modify.
+; opt_help (5 bytes) @ 0x06a1
+06a1: 68 65 6c 70 00                                   ; help.
+; opt_version (8 bytes) @ 0x06a6
+06a6: 76 65 72 73 69 6f 6e 00                          ; version.
+; opt_date (5 bytes) @ 0x06ae
+06ae: 64 61 74 65 00                                   ; date.
+; opt_reference (10 bytes) @ 0x06b3
+06b3: 72 65 66 65 72 65 6e 63 65 00                    ; reference.
+; opt_nocreate (10 bytes) @ 0x06bd
+06bd: 6e 6f 2d 63 72 65 61 74 65 00                    ; no-create.
+; opt_noderef (15 bytes) @ 0x06c7
+06c7: 6e 6f 2d 64 65 72 65 66 65 72 65 6e 63 65 00     ; no-dereference.
+; opt_time (5 bytes) @ 0x06d6
+06d6: 74 69 6d 65 00                                   ; time.
+; === touch_main at file 0x1000 / vaddr 0x2000 ===
+; rbx argc left, r12 argv cursor, r13 flags, r14 status, r15 frame, rbp scratch
+; flags: 1 atime, 2 mtime, 4 nocreate, 8 noderef, 16 useref, 32 dateset, 64 amnow
+; frame:
+; +0x00 atime_sec +0x08 atime_nsec +0x10 mtime_sec +0x18 mtime_nsec
+; +0x20 stat +0xc0 open_errno +0xc8 utime_errno +0xd0 name +0xd8 ref +0xe0 date
+; +0xe8 nops +0xf0 endopts +0xf8 envp +0x100 posixold +0x108 retsite
+; +0x110 parse_ok +0x118 parse_sec +0x120 parse_nsec +0x128 base_sec +0x130 base_nsec
+; +0x138 year +0x140 mon +0x148 day +0x150 hour +0x158 min +0x160 sec +0x168 tzoff
+; +0x170 cursor +0x178 tmp +0x180 curyear +0x188 now_sec +0x190 now_nsec +0x198 fd
+; +0x1a0 argptr +0x1a8 stampmode +0x1b0 optname +0x1b8 optval +0x1c0 match
+; +0x1c8 argv0 +0x1d0 opi +0x1d8 slash +0x1e0 follow
+; +0x200 clock +0x400 operands
+1000: 5b                              ; pop rbx
+1001: 49 89 e4                        ; mov r12, rsp
+1004: 48 83 e4 f0                     ; and rsp, -16
+1008: 48 81 ec 00 30 00 00            ; sub rsp, 0x3000
+100f: 49 89 e7                        ; mov r15, rsp
+1012: 4d 89 a7 c8 01 00 00            ; mov [r15+0x1c8], r12
+1019: 45 31 ed                        ; xor r13d, r13d
+101c: 45 31 f6                        ; xor r14d, r14d
+101f: 49 c7 87 e8 00 00 00 00 00 00 00 ; mov qword [r15+0xe8], 0
+102a: 49 c7 87 f0 00 00 00 00 00 00 00 ; mov qword [r15+0xf0], 0
+1035: 49 c7 87 d8 00 00 00 00 00 00 00 ; mov qword [r15+0xd8], 0
+1040: 49 c7 87 e0 00 00 00 00 00 00 00 ; mov qword [r15+0xe0], 0
+104b: 49 c7 87 00 01 00 00 00 00 00 00 ; mov qword [r15+0x100], 0
+1056: 48 89 d8                        ; mov rax, rbx
+1059: 48 c1 e0 03                     ; shl rax, 3
+105d: 49 8d 44 04 08                  ; lea rax, [r12+rax+8]
+1062: 49 89 87 f8 00 00 00            ; mov [r15+0xf8], rax
+1069: e9 a1 0c 00 00                  ; jmp scan_posix
+; posix_done:
+106e: 49 83 c4 08                     ; add r12, 8
+1072: 48 ff cb                        ; dec rbx
+1075: 0f 84 2f 06 00 00               ; jz after_args
+; arg_loop:
+107b: 49 8b 34 24                     ; mov rsi, [r12]
+107f: 49 83 bf f0 00 00 00 00         ; cmp qword [r15+0xf0], 0
+1087: 0f 85 89 05 00 00               ; jne save_operand
+108d: 80 3e 2d                        ; cmp byte [rsi], '-'
+1090: 0f 85 80 05 00 00               ; jne save_operand
+1096: 80 7e 01 00                     ; cmp byte [rsi+1], 0
+109a: 0f 84 76 05 00 00               ; je save_operand
+10a0: 80 7e 01 2d                     ; cmp byte [rsi+1], '-'
+10a4: 0f 84 2c 01 00 00               ; je longopt
+10aa: 48 ff c6                        ; inc rsi
+; short_loop:
+10ad: 8a 06                           ; mov al, [rsi]
+10af: 84 c0                           ; test al, al
+10b1: 0f 84 81 05 00 00               ; jz next_arg
+10b7: 3c 61                           ; cmp al, 'a'
+10b9: 0f 85 0c 00 00 00               ; jne chk_c
+10bf: 41 83 cd 01                     ; or r13d, 1
+10c3: 48 ff c6                        ; inc rsi
+10c6: e9 e2 ff ff ff                  ; jmp short_loop
+; chk_c:
+10cb: 3c 63                           ; cmp al, 'c'
+10cd: 0f 85 0c 00 00 00               ; jne chk_d
+10d3: 41 83 cd 04                     ; or r13d, 4
+10d7: 48 ff c6                        ; inc rsi
+10da: e9 ce ff ff ff                  ; jmp short_loop
+; chk_d:
+10df: 3c 64                           ; cmp al, 'd'
+10e1: 0f 85 1d 00 00 00               ; jne chk_f
+10e7: 48 ff c6                        ; inc rsi
+10ea: 80 3e 00                        ; cmp byte [rsi], 0
+10ed: 0f 85 05 00 00 00               ; jne take_date_here
+10f3: e9 52 05 00 00                  ; jmp take_date_next
+; take_date_here:
+10f8: 49 89 b7 e0 00 00 00            ; mov [r15+0xe0], rsi
+10ff: e9 34 05 00 00                  ; jmp next_arg
+; chk_f:
+1104: 3c 66                           ; cmp al, 'f'
+1106: 0f 85 08 00 00 00               ; jne chk_h
+110c: 48 ff c6                        ; inc rsi
+110f: e9 99 ff ff ff                  ; jmp short_loop
+; chk_h:
+1114: 3c 68                           ; cmp al, 'h'
+1116: 0f 85 0c 00 00 00               ; jne chk_m
+111c: 41 83 cd 08                     ; or r13d, 8
+1120: 48 ff c6                        ; inc rsi
+1123: e9 85 ff ff ff                  ; jmp short_loop
+; chk_m:
+1128: 3c 6d                           ; cmp al, 'm'
+112a: 0f 85 0c 00 00 00               ; jne chk_r
+1130: 41 83 cd 02                     ; or r13d, 2
+1134: 48 ff c6                        ; inc rsi
+1137: e9 71 ff ff ff                  ; jmp short_loop
+; chk_r:
+113c: 3c 72                           ; cmp al, 'r'
+113e: 0f 85 21 00 00 00               ; jne chk_t
+1144: 48 ff c6                        ; inc rsi
+1147: 80 3e 00                        ; cmp byte [rsi], 0
+114a: 0f 85 05 00 00 00               ; jne take_ref_here
+1150: e9 12 05 00 00                  ; jmp take_ref_next
+; take_ref_here:
+1155: 49 89 b7 d8 00 00 00            ; mov [r15+0xd8], rsi
+115c: 41 83 cd 10                     ; or r13d, 16
+1160: e9 d3 04 00 00                  ; jmp next_arg
+; chk_t:
+1165: 3c 74                           ; cmp al, 't'
+1167: 0f 85 1d 00 00 00               ; jne bad_short
+116d: 48 ff c6                        ; inc rsi
+1170: 80 3e 00                        ; cmp byte [rsi], 0
+1173: 0f 85 05 00 00 00               ; jne take_t_here
+1179: e9 0a 05 00 00                  ; jmp take_t_next
+; take_t_here:
+117e: 49 89 b7 a0 01 00 00            ; mov [r15+0x1a0], rsi
+1185: e9 a0 0d 00 00                  ; jmp apply_t
+; bad_short:
+118a: 48 89 f5                        ; mov rbp, rsi
+118d: 48 8d 35 53 e3 ff ff            ; lea rsi, [rip+bad_opt]
+1194: ba 19 00 00 00                  ; mov edx, 25
+1199: bf 02 00 00 00                  ; mov edi, 2
+119e: b8 01 00 00 00                  ; mov eax, 1
+11a3: 0f 05                           ; syscall
+11a5: 48 89 ee                        ; mov rsi, rbp
+11a8: ba 01 00 00 00                  ; mov edx, 1
+11ad: bf 02 00 00 00                  ; mov edi, 2
+11b2: b8 01 00 00 00                  ; mov eax, 1
+11b7: 0f 05                           ; syscall
+11b9: 48 8d 35 09 e3 ff ff            ; lea rsi, [rip+newline]
+11c0: ba 01 00 00 00                  ; mov edx, 1
+11c5: bf 02 00 00 00                  ; mov edi, 2
+11ca: b8 01 00 00 00                  ; mov eax, 1
+11cf: 0f 05                           ; syscall
+11d1: e9 e1 0a 00 00                  ; jmp fail_help
+; longopt:
+11d6: 80 7e 02 00                     ; cmp byte [rsi+2], 0
+11da: 0f 84 26 04 00 00               ; je end_opts
+11e0: 48 8d 46 02                     ; lea rax, [rsi+2]
+11e4: 49 89 87 b0 01 00 00            ; mov [r15+0x1b0], rax
+11eb: 49 c7 87 b8 01 00 00 00 00 00 00 ; mov qword [r15+0x1b8], 0
+11f6: 48 89 c5                        ; mov rbp, rax
+; split_eq:
+11f9: 80 7d 00 00                     ; cmp byte [rbp], 0
+11fd: 0f 84 20 00 00 00               ; je split_done
+1203: 80 7d 00 3d                     ; cmp byte [rbp], '='
+1207: 0f 84 08 00 00 00               ; je found_eq
+120d: 48 ff c5                        ; inc rbp
+1210: e9 e4 ff ff ff                  ; jmp split_eq
+; found_eq:
+1215: c6 45 00 00                     ; mov byte [rbp], 0
+1219: 48 ff c5                        ; inc rbp
+121c: 49 89 af b8 01 00 00            ; mov [r15+0x1b8], rbp
+; split_done:
+1223: 49 c7 87 c0 01 00 00 00 00 00 00 ; mov qword [r15+0x1c0], 0
+122e: 49 c7 87 08 01 00 00 01 00 00 00 ; mov qword [r15+0x108], 1
+1239: 48 8d 3d 61 e4 ff ff            ; lea rdi, [rip+opt_help]
+1240: e9 a0 0b 00 00                  ; jmp prefix_match
+; matched_help:
+1245: 49 83 bf 78 01 00 00 00         ; cmp qword [r15+0x178], 0
+124d: 0f 84 29 00 00 00               ; je matched_version_setup
+1253: 49 83 bf c0 01 00 00 00         ; cmp qword [r15+0x1c0], 0
+125b: 0f 85 10 00 00 00               ; jne help_dup
+1261: 49 c7 87 c0 01 00 00 01 00 00 00 ; mov qword [r15+0x1c0], 1
+126c: e9 0b 00 00 00                  ; jmp matched_version_setup
+; help_dup:
+1271: 49 c7 87 c0 01 00 00 ff ff ff ff ; mov qword [r15+0x1c0], -1
+; matched_version_setup:
+127c: 49 c7 87 08 01 00 00 02 00 00 00 ; mov qword [r15+0x108], 2
+1287: 48 8d 3d 18 e4 ff ff            ; lea rdi, [rip+opt_version]
+128e: e9 52 0b 00 00                  ; jmp prefix_match
+; matched_version:
+1293: 49 83 bf 78 01 00 00 00         ; cmp qword [r15+0x178], 0
+129b: 0f 84 29 00 00 00               ; je matched_date_setup
+12a1: 49 83 bf c0 01 00 00 00         ; cmp qword [r15+0x1c0], 0
+12a9: 0f 85 10 00 00 00               ; jne version_dup
+12af: 49 c7 87 c0 01 00 00 02 00 00 00 ; mov qword [r15+0x1c0], 2
+12ba: e9 0b 00 00 00                  ; jmp matched_date_setup
+; version_dup:
+12bf: 49 c7 87 c0 01 00 00 ff ff ff ff ; mov qword [r15+0x1c0], -1
+; matched_date_setup:
+12ca: 49 c7 87 08 01 00 00 03 00 00 00 ; mov qword [r15+0x108], 3
+12d5: 48 8d 3d d2 e3 ff ff            ; lea rdi, [rip+opt_date]
+12dc: e9 04 0b 00 00                  ; jmp prefix_match
+; matched_date:
+12e1: 49 83 bf 78 01 00 00 00         ; cmp qword [r15+0x178], 0
+12e9: 0f 84 29 00 00 00               ; je matched_ref_setup
+12ef: 49 83 bf c0 01 00 00 00         ; cmp qword [r15+0x1c0], 0
+12f7: 0f 85 10 00 00 00               ; jne date_dup
+12fd: 49 c7 87 c0 01 00 00 03 00 00 00 ; mov qword [r15+0x1c0], 3
+1308: e9 0b 00 00 00                  ; jmp matched_ref_setup
+; date_dup:
+130d: 49 c7 87 c0 01 00 00 ff ff ff ff ; mov qword [r15+0x1c0], -1
+; matched_ref_setup:
+1318: 49 c7 87 08 01 00 00 04 00 00 00 ; mov qword [r15+0x108], 4
+1323: 48 8d 3d 89 e3 ff ff            ; lea rdi, [rip+opt_reference]
+132a: e9 b6 0a 00 00                  ; jmp prefix_match
+; matched_ref:
+132f: 49 83 bf 78 01 00 00 00         ; cmp qword [r15+0x178], 0
+1337: 0f 84 29 00 00 00               ; je matched_noc_setup
+133d: 49 83 bf c0 01 00 00 00         ; cmp qword [r15+0x1c0], 0
+1345: 0f 85 10 00 00 00               ; jne ref_dup
+134b: 49 c7 87 c0 01 00 00 04 00 00 00 ; mov qword [r15+0x1c0], 4
+1356: e9 0b 00 00 00                  ; jmp matched_noc_setup
+; ref_dup:
+135b: 49 c7 87 c0 01 00 00 ff ff ff ff ; mov qword [r15+0x1c0], -1
+; matched_noc_setup:
+1366: 49 c7 87 08 01 00 00 05 00 00 00 ; mov qword [r15+0x108], 5
+1371: 48 8d 3d 45 e3 ff ff            ; lea rdi, [rip+opt_nocreate]
+1378: e9 68 0a 00 00                  ; jmp prefix_match
+; matched_noc:
+137d: 49 83 bf 78 01 00 00 00         ; cmp qword [r15+0x178], 0
+1385: 0f 84 29 00 00 00               ; je matched_nod_setup
+138b: 49 83 bf c0 01 00 00 00         ; cmp qword [r15+0x1c0], 0
+1393: 0f 85 10 00 00 00               ; jne noc_dup
+1399: 49 c7 87 c0 01 00 00 05 00 00 00 ; mov qword [r15+0x1c0], 5
+13a4: e9 0b 00 00 00                  ; jmp matched_nod_setup
+; noc_dup:
+13a9: 49 c7 87 c0 01 00 00 ff ff ff ff ; mov qword [r15+0x1c0], -1
+; matched_nod_setup:
+13b4: 49 c7 87 08 01 00 00 06 00 00 00 ; mov qword [r15+0x108], 6
+13bf: 48 8d 3d 01 e3 ff ff            ; lea rdi, [rip+opt_noderef]
+13c6: e9 1a 0a 00 00                  ; jmp prefix_match
+; matched_nod:
+13cb: 49 83 bf 78 01 00 00 00         ; cmp qword [r15+0x178], 0
+13d3: 0f 84 29 00 00 00               ; je matched_time_setup
+13d9: 49 83 bf c0 01 00 00 00         ; cmp qword [r15+0x1c0], 0
+13e1: 0f 85 10 00 00 00               ; jne nod_dup
+13e7: 49 c7 87 c0 01 00 00 06 00 00 00 ; mov qword [r15+0x1c0], 6
+13f2: e9 0b 00 00 00                  ; jmp matched_time_setup
+; nod_dup:
+13f7: 49 c7 87 c0 01 00 00 ff ff ff ff ; mov qword [r15+0x1c0], -1
+; matched_time_setup:
+1402: 49 c7 87 08 01 00 00 07 00 00 00 ; mov qword [r15+0x108], 7
+140d: 48 8d 3d c2 e2 ff ff            ; lea rdi, [rip+opt_time]
+1414: e9 cc 09 00 00                  ; jmp prefix_match
+; matched_time:
+1419: 49 83 bf 78 01 00 00 00         ; cmp qword [r15+0x178], 0
+1421: 0f 84 29 00 00 00               ; je dispatch_long
+1427: 49 83 bf c0 01 00 00 00         ; cmp qword [r15+0x1c0], 0
+142f: 0f 85 10 00 00 00               ; jne time_dup
+1435: 49 c7 87 c0 01 00 00 07 00 00 00 ; mov qword [r15+0x1c0], 7
+1440: e9 0b 00 00 00                  ; jmp dispatch_long
+; time_dup:
+1445: 49 c7 87 c0 01 00 00 ff ff ff ff ; mov qword [r15+0x1c0], -1
+; dispatch_long:
+1450: 49 8b 87 c0 01 00 00            ; mov rax, [r15+0x1c0]
+1457: 48 83 f8 01                     ; cmp rax, 1
+145b: 0f 84 41 00 00 00               ; je long_help
+1461: 48 83 f8 02                     ; cmp rax, 2
+1465: 0f 84 54 00 00 00               ; je long_version
+146b: 48 83 f8 03                     ; cmp rax, 3
+146f: 0f 84 79 00 00 00               ; je long_date
+1475: 48 83 f8 04                     ; cmp rax, 4
+1479: 0f 84 90 00 00 00               ; je long_ref
+147f: 48 83 f8 05                     ; cmp rax, 5
+1483: 0f 84 53 00 00 00               ; je long_nocreate
+1489: 48 83 f8 06                     ; cmp rax, 6
+148d: 0f 84 52 00 00 00               ; je long_noderef
+1493: 48 83 f8 07                     ; cmp rax, 7
+1497: 0f 84 97 00 00 00               ; je long_time
+149d: e9 08 01 00 00                  ; jmp bad_long
+; long_help:
+14a2: 48 8d 35 61 dc ff ff            ; lea rsi, [rip+help]
+14a9: ba 4a 03 00 00                  ; mov edx, 842
+14ae: bf 01 00 00 00                  ; mov edi, 1
+14b3: b8 01 00 00 00                  ; mov eax, 1
+14b8: 0f 05                           ; syscall
+14ba: e9 1c 08 00 00                  ; jmp exit_ok
+; long_version:
+14bf: 48 8d 35 22 dc ff ff            ; lea rsi, [rip+version]
+14c6: ba 21 00 00 00                  ; mov edx, 33
+14cb: bf 01 00 00 00                  ; mov edi, 1
+14d0: b8 01 00 00 00                  ; mov eax, 1
+14d5: 0f 05                           ; syscall
+14d7: e9 ff 07 00 00                  ; jmp exit_ok
+; long_nocreate:
+14dc: 41 83 cd 04                     ; or r13d, 4
+14e0: e9 53 01 00 00                  ; jmp next_arg
+; long_noderef:
+14e5: 41 83 cd 08                     ; or r13d, 8
+14e9: e9 4a 01 00 00                  ; jmp next_arg
+; long_date:
+14ee: 49 8b 87 b8 01 00 00            ; mov rax, [r15+0x1b8]
+14f5: 48 85 c0                        ; test rax, rax
+14f8: 0f 85 05 00 00 00               ; jne date_attached
+14fe: e9 47 01 00 00                  ; jmp take_date_next
+; date_attached:
+1503: 49 89 87 e0 00 00 00            ; mov [r15+0xe0], rax
+150a: e9 29 01 00 00                  ; jmp next_arg
+; long_ref:
+150f: 49 8b 87 b8 01 00 00            ; mov rax, [r15+0x1b8]
+1516: 48 85 c0                        ; test rax, rax
+1519: 0f 85 05 00 00 00               ; jne ref_attached
+151f: e9 43 01 00 00                  ; jmp take_ref_next
+; ref_attached:
+1524: 49 89 87 d8 00 00 00            ; mov [r15+0xd8], rax
+152b: 41 83 cd 10                     ; or r13d, 16
+152f: e9 04 01 00 00                  ; jmp next_arg
+; long_time:
+1534: 49 8b b7 b8 01 00 00            ; mov rsi, [r15+0x1b8]
+153b: 48 85 f6                        ; test rsi, rsi
+153e: 0f 85 11 00 00 00               ; jne time_have
+1544: 49 83 c4 08                     ; add r12, 8
+1548: 48 ff cb                        ; dec rbx
+154b: 0f 84 54 01 00 00               ; jz missing_arg
+1551: 49 8b 34 24                     ; mov rsi, [r12]
+; time_have:
+1555: 49 89 b7 a0 01 00 00            ; mov [r15+0x1a0], rsi
+155c: 48 8d 3d 20 e1 ff ff            ; lea rdi, [rip+atime]
+1563: e9 09 09 00 00                  ; jmp streq_time
+; time_try_access:
+1568: 48 8d 3d 1a e1 ff ff            ; lea rdi, [rip+access]
+156f: e9 22 09 00 00                  ; jmp streq_time_access
+; time_try_use:
+1574: 48 8d 3d 15 e1 ff ff            ; lea rdi, [rip+use]
+157b: e9 3b 09 00 00                  ; jmp streq_time_use
+; time_try_mtime:
+1580: 48 8d 3d 0d e1 ff ff            ; lea rdi, [rip+mtime]
+1587: e9 54 09 00 00                  ; jmp streq_time_mtime
+; time_try_modify:
+158c: 48 8d 3d 07 e1 ff ff            ; lea rdi, [rip+modify]
+1593: e9 6d 09 00 00                  ; jmp streq_time_modify
+; time_atime:
+1598: 41 83 cd 01                     ; or r13d, 1
+159c: e9 97 00 00 00                  ; jmp next_arg
+; time_mtime:
+15a1: 41 83 cd 02                     ; or r13d, 2
+15a5: e9 8e 00 00 00                  ; jmp next_arg
+; bad_long:
+15aa: 48 8d 35 50 df ff ff            ; lea rsi, [rip+unrec]
+15b1: ba 1b 00 00 00                  ; mov edx, 27
+15b6: bf 02 00 00 00                  ; mov edi, 2
+15bb: b8 01 00 00 00                  ; mov eax, 1
+15c0: 0f 05                           ; syscall
+15c2: 49 8b b7 b0 01 00 00            ; mov rsi, [r15+0x1b0]
+15c9: 31 d2                           ; xor edx, edx
+; bad_long_len:
+15cb: 80 3c 16 00                     ; cmp byte [rsi+rdx], 0
+15cf: 0f 84 08 00 00 00               ; je bad_long_write
+15d5: 48 ff c2                        ; inc rdx
+15d8: e9 ee ff ff ff                  ; jmp bad_long_len
+; bad_long_write:
+15dd: bf 02 00 00 00                  ; mov edi, 2
+15e2: b8 01 00 00 00                  ; mov eax, 1
+15e7: 0f 05                           ; syscall
+15e9: 48 8d 35 d9 de ff ff            ; lea rsi, [rip+newline]
+15f0: ba 01 00 00 00                  ; mov edx, 1
+15f5: bf 02 00 00 00                  ; mov edi, 2
+15fa: b8 01 00 00 00                  ; mov eax, 1
+15ff: 0f 05                           ; syscall
+1601: e9 b1 06 00 00                  ; jmp fail_help
+; end_opts:
+1606: 49 c7 87 f0 00 00 00 01 00 00 00 ; mov qword [r15+0xf0], 1
+1611: e9 22 00 00 00                  ; jmp next_arg
+; save_operand:
+1616: 49 8b 87 e8 00 00 00            ; mov rax, [r15+0xe8]
+161d: 49 8b 34 24                     ; mov rsi, [r12]
+1621: 49 89 b4 c7 00 04 00 00         ; mov [r15+rax*8+0x400], rsi
+1629: 48 ff c0                        ; inc rax
+162c: 49 89 87 e8 00 00 00            ; mov [r15+0xe8], rax
+1633: e9 00 00 00 00                  ; jmp next_arg
+; next_arg:
+1638: 49 83 c4 08                     ; add r12, 8
+163c: 48 ff cb                        ; dec rbx
+163f: 0f 85 36 fa ff ff               ; jnz arg_loop
+1645: e9 60 00 00 00                  ; jmp after_args
+; take_date_next:
+164a: 49 83 c4 08                     ; add r12, 8
+164e: 48 ff cb                        ; dec rbx
+1651: 0f 84 4e 00 00 00               ; jz missing_arg
+1657: 49 8b 04 24                     ; mov rax, [r12]
+165b: 49 89 87 e0 00 00 00            ; mov [r15+0xe0], rax
+1662: e9 d1 ff ff ff                  ; jmp next_arg
+; take_ref_next:
+1667: 49 83 c4 08                     ; add r12, 8
+166b: 48 ff cb                        ; dec rbx
+166e: 0f 84 31 00 00 00               ; jz missing_arg
+1674: 49 8b 04 24                     ; mov rax, [r12]
+1678: 49 89 87 d8 00 00 00            ; mov [r15+0xd8], rax
+167f: 41 83 cd 10                     ; or r13d, 16
+1683: e9 b0 ff ff ff                  ; jmp next_arg
+; take_t_next:
+1688: 49 83 c4 08                     ; add r12, 8
+168c: 48 ff cb                        ; dec rbx
+168f: 0f 84 10 00 00 00               ; jz missing_arg
+1695: 49 8b 04 24                     ; mov rax, [r12]
+1699: 49 89 87 a0 01 00 00            ; mov [r15+0x1a0], rax
+16a0: e9 85 08 00 00                  ; jmp apply_t
+; missing_arg:
+16a5: e9 0d 06 00 00                  ; jmp fail_help
+; after_args:
+16aa: 45 31 f6                        ; xor r14d, r14d
+16ad: 41 f7 c5 03 00 00 00            ; test r13d, 3
+16b4: 0f 85 04 00 00 00               ; jne times_chosen
+16ba: 41 83 cd 03                     ; or r13d, 3
+; times_chosen:
+16be: 41 f7 c5 20 00 00 00            ; test r13d, 32
+16c5: 0f 84 3d 00 00 00               ; jz maybe_ref
+16cb: 49 83 bf e0 00 00 00 00         ; cmp qword [r15+0xe0], 0
+16d3: 0f 85 12 00 00 00               ; jne multi_source
+16d9: 41 f7 c5 10 00 00 00            ; test r13d, 16
+16e0: 0f 85 05 00 00 00               ; jne multi_source
+16e6: e9 1d 00 00 00                  ; jmp maybe_ref
+; multi_source:
+16eb: 48 8d 35 4f de ff ff            ; lea rsi, [rip+multi]
+16f2: ba 36 00 00 00                  ; mov edx, 54
+16f7: bf 02 00 00 00                  ; mov edi, 2
+16fc: b8 01 00 00 00                  ; mov eax, 1
+1701: 0f 05                           ; syscall
+1703: e9 af 05 00 00                  ; jmp fail_help
+; maybe_ref:
+1708: 41 f7 c5 10 00 00 00            ; test r13d, 16
+170f: 0f 84 05 00 00 00               ; jz maybe_date
+1715: e9 80 08 00 00                  ; jmp load_ref
+; maybe_date:
+171a: 49 83 bf e0 00 00 00 00         ; cmp qword [r15+0xe0], 0
+1722: 0f 84 05 00 00 00               ; jz maybe_obsolete
+1728: e9 c3 09 00 00                  ; jmp apply_date_now
+; maybe_obsolete:
+172d: 41 f7 c5 20 00 00 00            ; test r13d, 32
+1734: 0f 85 21 00 00 00               ; jne times_ready
+173a: 49 83 bf 00 01 00 00 00         ; cmp qword [r15+0x100], 0
+1742: 0f 84 13 00 00 00               ; jz times_ready
+1748: 49 83 bf e8 00 00 00 02         ; cmp qword [r15+0xe8], 2
+1750: 0f 82 05 00 00 00               ; jb times_ready
+1756: e9 a7 0a 00 00                  ; jmp try_obsolete
+; times_ready:
+175b: 41 f7 c5 20 00 00 00            ; test r13d, 32
+1762: 0f 85 33 00 00 00               ; jne start_files
+1768: 41 8b c5                        ; mov eax, r13d
+176b: 83 e0 03                        ; and eax, 3
+176e: 83 f8 03                        ; cmp eax, 3
+1771: 0f 85 09 00 00 00               ; jne set_now_bits
+1777: 41 83 cd 40                     ; or r13d, 64
+177b: e9 1b 00 00 00                  ; jmp start_files
+; set_now_bits:
+1780: 49 c7 87 08 00 00 00 ff ff ff 3f ; mov qword [r15+8], 0x3fffffff
+178b: 49 c7 87 18 00 00 00 ff ff ff 3f ; mov qword [r15+0x18], 0x3fffffff
+1796: e9 00 00 00 00                  ; jmp start_files
+; start_files:
+179b: 49 83 bf e8 00 00 00 00         ; cmp qword [r15+0xe8], 0
+17a3: 0f 84 f1 04 00 00               ; jz missing_file
+17a9: 49 c7 87 d0 01 00 00 00 00 00 00 ; mov qword [r15+0x1d0], 0
+17b4: e9 35 05 00 00                  ; jmp save_nsecs
+; file_loop:
+17b9: 49 8b 87 d0 01 00 00            ; mov rax, [r15+0x1d0]
+17c0: 49 3b 87 e8 00 00 00            ; cmp rax, [r15+0xe8]
+17c7: 0f 83 17 05 00 00               ; jae exit_status
+17cd: 49 8b b4 c7 00 04 00 00         ; mov rsi, [r15+rax*8+0x400]
+17d5: 49 89 b7 d0 00 00 00            ; mov [r15+0xd0], rsi
+17dc: e9 0c 00 00 00                  ; jmp touch_one
+; file_next:
+17e1: 49 ff 87 d0 01 00 00            ; inc qword [r15+0x1d0]
+17e8: e9 cc ff ff ff                  ; jmp file_loop
+; touch_one:
+17ed: 49 c7 87 c0 00 00 00 00 00 00 00 ; mov qword [r15+0xc0], 0
+17f8: 49 c7 87 d8 01 00 00 00 00 00 00 ; mov qword [r15+0x1d8], 0
+1803: 49 8b b7 d0 00 00 00            ; mov rsi, [r15+0xd0]
+180a: 31 c9                           ; xor ecx, ecx
+; slash_scan:
+180c: 80 3c 0e 00                     ; cmp byte [rsi+rcx], 0
+1810: 0f 84 08 00 00 00               ; je slash_done
+1816: 48 ff c1                        ; inc rcx
+1819: e9 ee ff ff ff                  ; jmp slash_scan
+; slash_done:
+181e: 48 85 c9                        ; test rcx, rcx
+1821: 0f 84 16 00 00 00               ; jz slash_checked
+1827: 80 7c 0e ff 2f                  ; cmp byte [rsi+rcx-1], '/'
+182c: 0f 85 0b 00 00 00               ; jne slash_checked
+1832: 49 c7 87 d8 01 00 00 01 00 00 00 ; mov qword [r15+0x1d8], 1
+; slash_checked:
+183d: 80 3e 2d                        ; cmp byte [rsi], '-'
+1840: 0f 85 1a 00 00 00               ; jne maybe_create
+1846: 80 7e 01 00                     ; cmp byte [rsi+1], 0
+184a: 0f 85 10 00 00 00               ; jne maybe_create
+1850: 49 c7 87 98 01 00 00 01 00 00 00 ; mov qword [r15+0x198], 1
+185b: e9 6c 00 00 00                  ; jmp set_times
+; maybe_create:
+1860: 49 c7 87 98 01 00 00 ff ff ff ff ; mov qword [r15+0x198], -1
+186b: 41 f7 c5 04 00 00 00            ; test r13d, 4
+1872: 0f 85 54 00 00 00               ; jne set_times
+1878: 41 f7 c5 08 00 00 00            ; test r13d, 8
+187f: 0f 85 47 00 00 00               ; jne set_times
+1885: b8 01 01 00 00                  ; mov eax, 257
+188a: 48 c7 c7 9c ff ff ff            ; mov rdi, -100
+1891: 49 8b b7 d0 00 00 00            ; mov rsi, [r15+0xd0]
+1898: ba 41 09 00 00                  ; mov edx, 0x941
+189d: 41 ba b6 01 00 00               ; mov r10d, 0x1b6
+18a3: 0f 05                           ; syscall
+18a5: 48 85 c0                        ; test rax, rax
+18a8: 0f 88 0f 00 00 00               ; js open_failed
+18ae: 48 89 c7                        ; mov rdi, rax
+18b1: b8 03 00 00 00                  ; mov eax, 3
+18b6: 0f 05                           ; syscall
+18b8: e9 0f 00 00 00                  ; jmp set_times
+; open_failed:
+18bd: 48 f7 d8                        ; neg rax
+18c0: 49 89 87 c0 00 00 00            ; mov [r15+0xc0], rax
+18c7: e9 00 00 00 00                  ; jmp set_times
+; set_times:
+18cc: 49 8b 87 e8 01 00 00            ; mov rax, [r15+0x1e8]
+18d3: 49 89 87 08 00 00 00            ; mov [r15+8], rax
+18da: 49 8b 87 f0 01 00 00            ; mov rax, [r15+0x1f0]
+18e1: 49 89 87 18 00 00 00            ; mov [r15+0x18], rax
+18e8: 41 8b c5                        ; mov eax, r13d
+18eb: 83 e0 03                        ; and eax, 3
+18ee: 83 f8 02                        ; cmp eax, 2
+18f1: 0f 85 10 00 00 00               ; jne chk_omit_mtime
+18f7: 49 c7 87 08 00 00 00 fe ff ff 3f ; mov qword [r15+8], 0x3ffffffe
+1902: e9 14 00 00 00                  ; jmp times_prepared
+; chk_omit_mtime:
+1907: 83 f8 01                        ; cmp eax, 1
+190a: 0f 85 0b 00 00 00               ; jne times_prepared
+1910: 49 c7 87 18 00 00 00 fe ff ff 3f ; mov qword [r15+0x18], 0x3ffffffe
+; times_prepared:
+191b: 45 31 d2                        ; xor r10d, r10d
+191e: 41 f7 c5 08 00 00 00            ; test r13d, 8
+1925: 0f 84 14 00 00 00               ; jz follow_ready
+192b: 49 83 bf d8 01 00 00 00         ; cmp qword [r15+0x1d8], 0
+1933: 0f 85 06 00 00 00               ; jne follow_ready
+1939: 41 ba 00 01 00 00               ; mov r10d, 0x100
+; follow_ready:
+193f: 4c 89 d5                        ; mov rbp, r10
+1942: 49 8d 17                        ; lea rdx, [r15]
+1945: 41 f7 c5 40 00 00 00            ; test r13d, 64
+194c: 0f 84 02 00 00 00               ; jz times_ptr_ready
+1952: 31 d2                           ; xor edx, edx
+; times_ptr_ready:
+1954: 49 8b 87 98 01 00 00            ; mov rax, [r15+0x198]
+195b: 48 83 f8 01                     ; cmp rax, 1
+195f: 0f 84 1d 00 00 00               ; je utime_stdout
+1965: b8 18 01 00 00                  ; mov eax, 280
+196a: 48 c7 c7 9c ff ff ff            ; mov rdi, -100
+1971: 49 8b b7 d0 00 00 00            ; mov rsi, [r15+0xd0]
+1978: 49 89 ea                        ; mov r10, rbp
+197b: 0f 05                           ; syscall
+197d: e9 11 00 00 00                  ; jmp utime_result
+; utime_stdout:
+1982: b8 18 01 00 00                  ; mov eax, 280
+1987: bf 01 00 00 00                  ; mov edi, 1
+198c: 31 f6                           ; xor esi, esi
+198e: 45 31 d2                        ; xor r10d, r10d
+1991: 0f 05                           ; syscall
+; utime_result:
+1993: 48 85 c0                        ; test rax, rax
+1996: 0f 89 45 fe ff ff               ; jns file_next
+199c: 48 f7 d8                        ; neg rax
+199f: 49 89 87 c8 00 00 00            ; mov [r15+0xc8], rax
+19a6: 49 83 bf 98 01 00 00 01         ; cmp qword [r15+0x198], 1
+19ae: 0f 85 1c 00 00 00               ; jne chk_open_errno
+19b4: 48 83 f8 09                     ; cmp rax, 9
+19b8: 0f 85 8f 00 00 00               ; jne report_setting
+19be: 41 f7 c5 04 00 00 00            ; test r13d, 4
+19c5: 0f 85 16 fe ff ff               ; jne file_next
+19cb: e9 7d 00 00 00                  ; jmp report_setting
+; chk_open_errno:
+19d0: 49 8b 87 c0 00 00 00            ; mov rax, [r15+0xc0]
+19d7: 48 85 c0                        ; test rax, rax
+19da: 0f 84 52 00 00 00               ; jz report_setting_maybe_c
+19e0: 48 83 f8 15                     ; cmp rax, 21
+19e4: 0f 84 48 00 00 00               ; je report_setting_maybe_c
+19ea: 48 83 f8 16                     ; cmp rax, 22
+19ee: 0f 85 78 00 00 00               ; jne report_cannot
+19f4: b8 06 01 00 00                  ; mov eax, 262
+19f9: 48 c7 c7 9c ff ff ff            ; mov rdi, -100
+1a00: 49 8b b7 d0 00 00 00            ; mov rsi, [r15+0xd0]
+1a07: 49 8d 57 20                     ; lea rdx, [r15+0x20]
+1a0b: 45 31 d2                        ; xor r10d, r10d
+1a0e: 0f 05                           ; syscall
+1a10: 48 85 c0                        ; test rax, rax
+1a13: 0f 88 53 00 00 00               ; js report_cannot
+1a19: 41 8b 47 38                     ; mov eax, [r15+0x38]
+1a1d: 25 00 f0 00 00                  ; and eax, 0xf000
+1a22: 3d 00 40 00 00                  ; cmp eax, 0x4000
+1a27: 0f 84 05 00 00 00               ; je report_setting_maybe_c
+1a2d: e9 3a 00 00 00                  ; jmp report_cannot
+; report_setting_maybe_c:
+1a32: 41 f7 c5 04 00 00 00            ; test r13d, 4
+1a39: 0f 84 0e 00 00 00               ; jz report_setting
+1a3f: 49 83 bf c8 00 00 00 02         ; cmp qword [r15+0xc8], 2
+1a47: 0f 84 94 fd ff ff               ; je file_next
+; report_setting:
+1a4d: 49 8b 87 c8 00 00 00            ; mov rax, [r15+0xc8]
+1a54: 49 89 87 78 01 00 00            ; mov [r15+0x178], rax
+1a5b: 48 8d 35 50 da ff ff            ; lea rsi, [rip+setting]
+1a62: ba 11 00 00 00                  ; mov edx, 17
+1a67: e9 1a 00 00 00                  ; jmp report_common
+; report_cannot:
+1a6c: 49 8b 87 c0 00 00 00            ; mov rax, [r15+0xc0]
+1a73: 49 89 87 78 01 00 00            ; mov [r15+0x178], rax
+1a7a: 48 8d 35 23 da ff ff            ; lea rsi, [rip+cannot]
+1a81: ba 0d 00 00 00                  ; mov edx, 13
+; report_common:
+1a86: 41 be 01 00 00 00               ; mov r14d, 1
+1a8c: 48 89 f5                        ; mov rbp, rsi
+1a8f: 48 89 d3                        ; mov rbx, rdx
+1a92: 48 8d 35 03 da ff ff            ; lea rsi, [rip+prefix]
+1a99: ba 07 00 00 00                  ; mov edx, 7
+1a9e: bf 02 00 00 00                  ; mov edi, 2
+1aa3: b8 01 00 00 00                  ; mov eax, 1
+1aa8: 0f 05                           ; syscall
+1aaa: 48 89 ee                        ; mov rsi, rbp
+1aad: 48 89 da                        ; mov rdx, rbx
+1ab0: bf 02 00 00 00                  ; mov edi, 2
+1ab5: b8 01 00 00 00                  ; mov eax, 1
+1aba: 0f 05                           ; syscall
+1abc: 48 8d 35 04 da ff ff            ; lea rsi, [rip+quote]
+1ac3: ba 01 00 00 00                  ; mov edx, 1
+1ac8: bf 02 00 00 00                  ; mov edi, 2
+1acd: b8 01 00 00 00                  ; mov eax, 1
+1ad2: 0f 05                           ; syscall
+1ad4: 49 8b b7 d0 00 00 00            ; mov rsi, [r15+0xd0]
+1adb: 31 d2                           ; xor edx, edx
+; name_len:
+1add: 80 3c 16 00                     ; cmp byte [rsi+rdx], 0
+1ae1: 0f 84 08 00 00 00               ; je name_write
+1ae7: 48 ff c2                        ; inc rdx
+1aea: e9 ee ff ff ff                  ; jmp name_len
+; name_write:
+1aef: bf 02 00 00 00                  ; mov edi, 2
+1af4: b8 01 00 00 00                  ; mov eax, 1
+1af9: 0f 05                           ; syscall
+1afb: 48 8d 35 c5 d9 ff ff            ; lea rsi, [rip+quote]
+1b02: ba 01 00 00 00                  ; mov edx, 1
+1b07: bf 02 00 00 00                  ; mov edi, 2
+1b0c: b8 01 00 00 00                  ; mov eax, 1
+1b11: 0f 05                           ; syscall
+1b13: 48 8d 35 aa d9 ff ff            ; lea rsi, [rip+colon]
+1b1a: ba 02 00 00 00                  ; mov edx, 2
+1b1f: bf 02 00 00 00                  ; mov edi, 2
+1b24: b8 01 00 00 00                  ; mov eax, 1
+1b29: 0f 05                           ; syscall
+1b2b: 49 8b 87 78 01 00 00            ; mov rax, [r15+0x178]
+1b32: e9 1d 00 00 00                  ; jmp errno_text
+; errno_written:
+1b37: 48 8d 35 8b d9 ff ff            ; lea rsi, [rip+newline]
+1b3e: ba 01 00 00 00                  ; mov edx, 1
+1b43: bf 02 00 00 00                  ; mov edi, 2
+1b48: b8 01 00 00 00                  ; mov eax, 1
+1b4d: 0f 05                           ; syscall
+1b4f: e9 8d fc ff ff                  ; jmp file_next
+; errno_text:
+1b54: 48 83 f8 02                     ; cmp rax, 2
+1b58: 0f 85 11 00 00 00               ; jne err_perm
+1b5e: 48 8d 35 13 da ff ff            ; lea rsi, [rip+enoent]
+1b65: ba 19 00 00 00                  ; mov edx, 25
+1b6a: e9 1a 01 00 00                  ; jmp err_write
+; err_perm:
+1b6f: 48 83 f8 01                     ; cmp rax, 1
+1b73: 0f 85 11 00 00 00               ; jne err_acces
+1b79: 48 8d 35 12 da ff ff            ; lea rsi, [rip+eperm]
+1b80: ba 17 00 00 00                  ; mov edx, 23
+1b85: e9 ff 00 00 00                  ; jmp err_write
+; err_acces:
+1b8a: 48 83 f8 0d                     ; cmp rax, 13
+1b8e: 0f 85 11 00 00 00               ; jne err_notdir
+1b94: 48 8d 35 2e da ff ff            ; lea rsi, [rip+eacces]
+1b9b: ba 11 00 00 00                  ; mov edx, 17
+1ba0: e9 e4 00 00 00                  ; jmp err_write
+; err_notdir:
+1ba5: 48 83 f8 14                     ; cmp rax, 20
+1ba9: 0f 85 11 00 00 00               ; jne err_isdir
+1baf: 48 8d 35 f4 d9 ff ff            ; lea rsi, [rip+enoentdir]
+1bb6: ba 0f 00 00 00                  ; mov edx, 15
+1bbb: e9 c9 00 00 00                  ; jmp err_write
+; err_isdir:
+1bc0: 48 83 f8 15                     ; cmp rax, 21
+1bc4: 0f 85 11 00 00 00               ; jne err_rofs
+1bca: 48 8d 35 e9 d9 ff ff            ; lea rsi, [rip+eisdir]
+1bd1: ba 0e 00 00 00                  ; mov edx, 14
+1bd6: e9 ae 00 00 00                  ; jmp err_write
+; err_rofs:
+1bdb: 48 83 f8 1e                     ; cmp rax, 30
+1bdf: 0f 85 11 00 00 00               ; jne err_loop
+1be5: 48 8d 35 ef d9 ff ff            ; lea rsi, [rip+erofs]
+1bec: ba 15 00 00 00                  ; mov edx, 21
+1bf1: e9 93 00 00 00                  ; jmp err_write
+; err_loop:
+1bf6: 48 83 f8 28                     ; cmp rax, 40
+1bfa: 0f 85 11 00 00 00               ; jne err_inval
+1c00: 48 8d 35 ea d9 ff ff            ; lea rsi, [rip+eloop]
+1c07: ba 21 00 00 00                  ; mov edx, 33
+1c0c: e9 78 00 00 00                  ; jmp err_write
+; err_inval:
+1c11: 48 83 f8 16                     ; cmp rax, 22
+1c15: 0f 85 11 00 00 00               ; jne err_badf
+1c1b: 48 8d 35 f1 d9 ff ff            ; lea rsi, [rip+einval]
+1c22: ba 10 00 00 00                  ; mov edx, 16
+1c27: e9 5d 00 00 00                  ; jmp err_write
+; err_badf:
+1c2c: 48 83 f8 09                     ; cmp rax, 9
+1c30: 0f 85 11 00 00 00               ; jne err_exist
+1c36: 48 8d 35 e7 d9 ff ff            ; lea rsi, [rip+ebadf]
+1c3d: ba 13 00 00 00                  ; mov edx, 19
+1c42: e9 42 00 00 00                  ; jmp err_write
+; err_exist:
+1c47: 48 83 f8 11                     ; cmp rax, 17
+1c4b: 0f 85 11 00 00 00               ; jne err_nametoolong
+1c51: 48 8d 35 e0 d9 ff ff            ; lea rsi, [rip+eexist]
+1c58: ba 0b 00 00 00                  ; mov edx, 11
+1c5d: e9 27 00 00 00                  ; jmp err_write
+; err_nametoolong:
+1c62: 48 83 f8 24                     ; cmp rax, 36
+1c66: 0f 85 11 00 00 00               ; jne err_unknown
+1c6c: 48 8d 35 d1 d9 ff ff            ; lea rsi, [rip+enametoolong]
+1c73: ba 12 00 00 00                  ; mov edx, 18
+1c78: e9 0c 00 00 00                  ; jmp err_write
+; err_unknown:
+1c7d: 48 8d 35 d3 d9 ff ff            ; lea rsi, [rip+eunknown]
+1c84: ba 0d 00 00 00                  ; mov edx, 13
+; err_write:
+1c89: bf 02 00 00 00                  ; mov edi, 2
+1c8e: b8 01 00 00 00                  ; mov eax, 1
+1c93: 0f 05                           ; syscall
+1c95: e9 9d fe ff ff                  ; jmp errno_written
+; missing_file:
+1c9a: 48 8d 35 b4 d7 ff ff            ; lea rsi, [rip+missing]
+1ca1: ba 1c 00 00 00                  ; mov edx, 28
+1ca6: bf 02 00 00 00                  ; mov edi, 2
+1cab: b8 01 00 00 00                  ; mov eax, 1
+1cb0: 0f 05                           ; syscall
+1cb2: e9 00 00 00 00                  ; jmp fail_help
+; fail_help:
+1cb7: 48 8d 35 b4 d7 ff ff            ; lea rsi, [rip+try_help]
+1cbe: ba 29 00 00 00                  ; mov edx, 41
+1cc3: bf 02 00 00 00                  ; mov edi, 2
+1cc8: b8 01 00 00 00                  ; mov eax, 1
+1ccd: 0f 05                           ; syscall
+1ccf: bf 01 00 00 00                  ; mov edi, 1
+1cd4: b8 e7 00 00 00                  ; mov eax, 231
+1cd9: 0f 05                           ; syscall
+; exit_ok:
+1cdb: 31 ff                           ; xor edi, edi
+1cdd: b8 e7 00 00 00                  ; mov eax, 231
+1ce2: 0f 05                           ; syscall
+; exit_status:
+1ce4: 44 89 f7                        ; mov edi, r14d
+1ce7: b8 e7 00 00 00                  ; mov eax, 231
+1cec: 0f 05                           ; syscall
+; save_nsecs:
+1cee: 49 8b 87 08 00 00 00            ; mov rax, [r15+8]
+1cf5: 49 89 87 e8 01 00 00            ; mov [r15+0x1e8], rax
+1cfc: 49 8b 87 18 00 00 00            ; mov rax, [r15+0x18]
+1d03: 49 89 87 f0 01 00 00            ; mov [r15+0x1f0], rax
+1d0a: e9 aa fa ff ff                  ; jmp file_loop
+; scan_posix:
+1d0f: 49 8b af f8 00 00 00            ; mov rbp, [r15+0xf8]
+; env_loop:
+1d16: 48 8b 75 00                     ; mov rsi, [rbp]
+1d1a: 48 85 f6                        ; test rsi, rsi
+1d1d: 0f 84 7a 00 00 00               ; jz posix_year
+1d23: 48 8d 3d 3b d9 ff ff            ; lea rdi, [rip+posix_env]
+1d2a: 31 c9                           ; xor ecx, ecx
+; env_prefix:
+1d2c: 8a 04 0f                        ; mov al, [rdi+rcx]
+1d2f: 84 c0                           ; test al, al
+1d31: 0f 84 11 00 00 00               ; je env_value
+1d37: 3a 04 0e                        ; cmp al, [rsi+rcx]
+1d3a: 0f 85 54 00 00 00               ; jne env_next
+1d40: 48 ff c1                        ; inc rcx
+1d43: e9 e4 ff ff ff                  ; jmp env_prefix
+; env_value:
+1d48: 48 01 ce                        ; add rsi, rcx
+1d4b: 31 c0                           ; xor eax, eax
+; env_digit:
+1d4d: 0f b6 16                        ; movzx edx, byte [rsi]
+1d50: 80 fa 30                        ; cmp dl, '0'
+1d53: 0f 82 1b 00 00 00               ; jb env_num_done
+1d59: 80 fa 39                        ; cmp dl, '9'
+1d5c: 0f 87 12 00 00 00               ; ja env_num_done
+1d62: 48 6b c0 0a                     ; imul rax, rax, 10
+1d66: 83 ea 30                        ; sub edx, '0'
+1d69: 48 01 d0                        ; add rax, rdx
+1d6c: 48 ff c6                        ; inc rsi
+1d6f: e9 d9 ff ff ff                  ; jmp env_digit
+; env_num_done:
+1d74: 80 3e 00                        ; cmp byte [rsi], 0
+1d77: 0f 85 17 00 00 00               ; jne env_next
+1d7d: 48 3d b0 db 03 00               ; cmp rax, 200112
+1d83: 0f 83 0b 00 00 00               ; jae env_next
+1d89: 49 c7 87 00 01 00 00 01 00 00 00 ; mov qword [r15+0x100], 1
+; env_next:
+1d94: 48 83 c5 08                     ; add rbp, 8
+1d98: e9 79 ff ff ff                  ; jmp env_loop
+; posix_year:
+1d9d: b8 e4 00 00 00                  ; mov eax, 228
+1da2: 31 ff                           ; xor edi, edi
+1da4: 49 8d b7 00 02 00 00            ; lea rsi, [r15+0x200]
+1dab: 0f 05                           ; syscall
+1dad: 49 8b 87 00 02 00 00            ; mov rax, [r15+0x200]
+1db4: 49 89 87 88 01 00 00            ; mov [r15+0x188], rax
+1dbb: 49 8b 87 08 02 00 00            ; mov rax, [r15+0x208]
+1dc2: 49 89 87 90 01 00 00            ; mov [r15+0x190], rax
+1dc9: 49 c7 87 08 01 00 00 28 00 00 00 ; mov qword [r15+0x108], 40
+1dd4: 49 8b 87 88 01 00 00            ; mov rax, [r15+0x188]
+1ddb: e9 ab 0f 00 00                  ; jmp epoch_to_year
+; year_ready:
+1de0: e9 89 f2 ff ff                  ; jmp posix_done
+; prefix_match:
+1de5: 49 8b b7 b0 01 00 00            ; mov rsi, [r15+0x1b0]
+1dec: 49 c7 87 78 01 00 00 00 00 00 00 ; mov qword [r15+0x178], 0
+1df7: 80 3e 00                        ; cmp byte [rsi], 0
+1dfa: 0f 84 29 00 00 00               ; je prefix_return
+1e00: 31 c9                           ; xor ecx, ecx
+; prefix_loop:
+1e02: 8a 04 0e                        ; mov al, [rsi+rcx]
+1e05: 84 c0                           ; test al, al
+1e07: 0f 84 11 00 00 00               ; je prefix_yes
+1e0d: 3a 04 0f                        ; cmp al, [rdi+rcx]
+1e10: 0f 85 13 00 00 00               ; jne prefix_return
+1e16: 48 ff c1                        ; inc rcx
+1e19: e9 e4 ff ff ff                  ; jmp prefix_loop
+; prefix_yes:
+1e1e: 49 c7 87 78 01 00 00 01 00 00 00 ; mov qword [r15+0x178], 1
+; prefix_return:
+1e29: 49 8b 87 08 01 00 00            ; mov rax, [r15+0x108]
+1e30: 48 83 f8 01                     ; cmp rax, 1
+1e34: 0f 84 0b f4 ff ff               ; je matched_help
+1e3a: 48 83 f8 02                     ; cmp rax, 2
+1e3e: 0f 84 4f f4 ff ff               ; je matched_version
+1e44: 48 83 f8 03                     ; cmp rax, 3
+1e48: 0f 84 93 f4 ff ff               ; je matched_date
+1e4e: 48 83 f8 04                     ; cmp rax, 4
+1e52: 0f 84 d7 f4 ff ff               ; je matched_ref
+1e58: 48 83 f8 05                     ; cmp rax, 5
+1e5c: 0f 84 1b f5 ff ff               ; je matched_noc
+1e62: 48 83 f8 06                     ; cmp rax, 6
+1e66: 0f 84 5f f5 ff ff               ; je matched_nod
+1e6c: e9 a8 f5 ff ff                  ; jmp matched_time
+; streq_time:
+1e71: 49 8b b7 a0 01 00 00            ; mov rsi, [r15+0x1a0]
+1e78: 31 c9                           ; xor ecx, ecx
+; streq_loop:
+1e7a: 8a 04 0e                        ; mov al, [rsi+rcx]
+1e7d: 3a 04 0f                        ; cmp al, [rdi+rcx]
+1e80: 0f 85 e2 f6 ff ff               ; jne time_try_access
+1e86: 84 c0                           ; test al, al
+1e88: 0f 84 0a f7 ff ff               ; je time_atime
+1e8e: 48 ff c1                        ; inc rcx
+1e91: e9 e4 ff ff ff                  ; jmp streq_loop
+; streq_time_access:
+1e96: 49 8b b7 a0 01 00 00            ; mov rsi, [r15+0x1a0]
+1e9d: 31 c9                           ; xor ecx, ecx
+; streq_access_loop:
+1e9f: 8a 04 0e                        ; mov al, [rsi+rcx]
+1ea2: 3a 04 0f                        ; cmp al, [rdi+rcx]
+1ea5: 0f 85 c9 f6 ff ff               ; jne time_try_use
+1eab: 84 c0                           ; test al, al
+1ead: 0f 84 e5 f6 ff ff               ; je time_atime
+1eb3: 48 ff c1                        ; inc rcx
+1eb6: e9 e4 ff ff ff                  ; jmp streq_access_loop
+; streq_time_use:
+1ebb: 49 8b b7 a0 01 00 00            ; mov rsi, [r15+0x1a0]
+1ec2: 31 c9                           ; xor ecx, ecx
+; streq_use_loop:
+1ec4: 8a 04 0e                        ; mov al, [rsi+rcx]
+1ec7: 3a 04 0f                        ; cmp al, [rdi+rcx]
+1eca: 0f 85 b0 f6 ff ff               ; jne time_try_mtime
+1ed0: 84 c0                           ; test al, al
+1ed2: 0f 84 c0 f6 ff ff               ; je time_atime
+1ed8: 48 ff c1                        ; inc rcx
+1edb: e9 e4 ff ff ff                  ; jmp streq_use_loop
+; streq_time_mtime:
+1ee0: 49 8b b7 a0 01 00 00            ; mov rsi, [r15+0x1a0]
+1ee7: 31 c9                           ; xor ecx, ecx
+; streq_mtime_loop:
+1ee9: 8a 04 0e                        ; mov al, [rsi+rcx]
+1eec: 3a 04 0f                        ; cmp al, [rdi+rcx]
+1eef: 0f 85 97 f6 ff ff               ; jne time_try_modify
+1ef5: 84 c0                           ; test al, al
+1ef7: 0f 84 a4 f6 ff ff               ; je time_mtime
+1efd: 48 ff c1                        ; inc rcx
+1f00: e9 e4 ff ff ff                  ; jmp streq_mtime_loop
+; streq_time_modify:
+1f05: 49 8b b7 a0 01 00 00            ; mov rsi, [r15+0x1a0]
+1f0c: 31 c9                           ; xor ecx, ecx
+; streq_modify_loop:
+1f0e: 8a 04 0e                        ; mov al, [rsi+rcx]
+1f11: 3a 04 0f                        ; cmp al, [rdi+rcx]
+1f14: 0f 85 90 f6 ff ff               ; jne bad_long
+1f1a: 84 c0                           ; test al, al
+1f1c: 0f 84 7f f6 ff ff               ; je time_mtime
+1f22: 48 ff c1                        ; inc rcx
+1f25: e9 e4 ff ff ff                  ; jmp streq_modify_loop
+; apply_t:
+1f2a: 49 c7 87 a8 01 00 00 00 00 00 00 ; mov qword [r15+0x1a8], 0
+1f35: 49 c7 87 08 01 00 00 14 00 00 00 ; mov qword [r15+0x108], 20
+1f40: e9 ad 08 00 00                  ; jmp parse_stamp
+; stamp_t_done:
+1f45: 49 83 bf 10 01 00 00 00         ; cmp qword [r15+0x110], 0
+1f4d: 0f 84 34 00 00 00               ; jz invalid_t
+1f53: 49 8b 87 18 01 00 00            ; mov rax, [r15+0x118]
+1f5a: 49 89 87 00 00 00 00            ; mov [r15], rax
+1f61: 49 89 87 10 00 00 00            ; mov [r15+0x10], rax
+1f68: 49 c7 87 08 00 00 00 00 00 00 00 ; mov qword [r15+8], 0
+1f73: 49 c7 87 18 00 00 00 00 00 00 00 ; mov qword [r15+0x18], 0
+1f7e: 41 83 cd 20                     ; or r13d, 32
+1f82: e9 b1 f6 ff ff                  ; jmp next_arg
+; invalid_t:
+1f87: 49 8b 87 a0 01 00 00            ; mov rax, [r15+0x1a0]
+1f8e: 49 89 87 e0 00 00 00            ; mov [r15+0xe0], rax
+1f95: e9 00 03 00 00                  ; jmp invalid_date
+; load_ref:
+1f9a: 45 31 d2                        ; xor r10d, r10d
+1f9d: 41 f7 c5 08 00 00 00            ; test r13d, 8
+1fa4: 0f 84 35 00 00 00               ; jz ref_stat
+1faa: 49 8b b7 d8 00 00 00            ; mov rsi, [r15+0xd8]
+1fb1: 31 c9                           ; xor ecx, ecx
+; ref_slash:
+1fb3: 80 3c 0e 00                     ; cmp byte [rsi+rcx], 0
+1fb7: 0f 84 08 00 00 00               ; je ref_slash_done
+1fbd: 48 ff c1                        ; inc rcx
+1fc0: e9 ee ff ff ff                  ; jmp ref_slash
+; ref_slash_done:
+1fc5: 48 85 c9                        ; test rcx, rcx
+1fc8: 0f 84 0b 00 00 00               ; jz ref_nofollow
+1fce: 80 7c 0e ff 2f                  ; cmp byte [rsi+rcx-1], '/'
+1fd3: 0f 84 06 00 00 00               ; je ref_stat
+; ref_nofollow:
+1fd9: 41 ba 00 01 00 00               ; mov r10d, 0x100
+; ref_stat:
+1fdf: b8 06 01 00 00                  ; mov eax, 262
+1fe4: 48 c7 c7 9c ff ff ff            ; mov rdi, -100
+1feb: 49 8b b7 d8 00 00 00            ; mov rsi, [r15+0xd8]
+1ff2: 49 8d 57 20                     ; lea rdx, [r15+0x20]
+1ff6: 0f 05                           ; syscall
+1ff8: 48 85 c0                        ; test rax, rax
+1ffb: 0f 88 cb 00 00 00               ; js ref_failed
+2001: 49 8b 47 68                     ; mov rax, [r15+0x68]
+2005: 49 89 07                        ; mov [r15], rax
+2008: 49 8b 47 70                     ; mov rax, [r15+0x70]
+200c: 49 89 47 08                     ; mov [r15+8], rax
+2010: 49 8b 47 78                     ; mov rax, [r15+0x78]
+2014: 49 89 47 10                     ; mov [r15+0x10], rax
+2018: 49 8b 87 80 00 00 00            ; mov rax, [r15+0x80]
+201f: 49 89 47 18                     ; mov [r15+0x18], rax
+2023: 41 83 cd 20                     ; or r13d, 32
+2027: 49 83 bf e0 00 00 00 00         ; cmp qword [r15+0xe0], 0
+202f: 0f 84 26 f7 ff ff               ; jz times_ready
+2035: 49 8b 07                        ; mov rax, [r15]
+2038: 49 89 87 28 01 00 00            ; mov [r15+0x128], rax
+203f: 49 8b 47 08                     ; mov rax, [r15+8]
+2043: 49 89 87 30 01 00 00            ; mov [r15+0x130], rax
+204a: 49 c7 87 08 01 00 00 0b 00 00 00 ; mov qword [r15+0x108], 11
+2055: e9 a3 02 00 00                  ; jmp parse_date
+; parsed_ref_atime:
+205a: 49 83 bf 10 01 00 00 00         ; cmp qword [r15+0x110], 0
+2062: 0f 84 32 02 00 00               ; jz invalid_date
+2068: 49 8b 87 18 01 00 00            ; mov rax, [r15+0x118]
+206f: 49 89 07                        ; mov [r15], rax
+2072: 49 8b 87 20 01 00 00            ; mov rax, [r15+0x120]
+2079: 49 89 47 08                     ; mov [r15+8], rax
+207d: 49 8b 47 10                     ; mov rax, [r15+0x10]
+2081: 49 89 87 28 01 00 00            ; mov [r15+0x128], rax
+2088: 49 8b 47 18                     ; mov rax, [r15+0x18]
+208c: 49 89 87 30 01 00 00            ; mov [r15+0x130], rax
+2093: 49 c7 87 08 01 00 00 0c 00 00 00 ; mov qword [r15+0x108], 12
+209e: e9 5a 02 00 00                  ; jmp parse_date
+; parsed_ref_mtime:
+20a3: 49 83 bf 10 01 00 00 00         ; cmp qword [r15+0x110], 0
+20ab: 0f 84 e9 01 00 00               ; jz invalid_date
+20b1: 49 8b 87 18 01 00 00            ; mov rax, [r15+0x118]
+20b8: 49 89 47 10                     ; mov [r15+0x10], rax
+20bc: 49 8b 87 20 01 00 00            ; mov rax, [r15+0x120]
+20c3: 49 89 47 18                     ; mov [r15+0x18], rax
+20c7: e9 8f f6 ff ff                  ; jmp times_ready
+; ref_failed:
+20cc: 48 8d 35 4a d4 ff ff            ; lea rsi, [rip+ref_fail]
+20d3: ba 23 00 00 00                  ; mov edx, 35
+20d8: bf 02 00 00 00                  ; mov edi, 2
+20dd: b8 01 00 00 00                  ; mov eax, 1
+20e2: 0f 05                           ; syscall
+20e4: bf 01 00 00 00                  ; mov edi, 1
+20e9: b8 e7 00 00 00                  ; mov eax, 231
+20ee: 0f 05                           ; syscall
+; apply_date_now:
+20f0: b8 e4 00 00 00                  ; mov eax, 228
+20f5: 31 ff                           ; xor edi, edi
+20f7: 49 8d b7 00 02 00 00            ; lea rsi, [r15+0x200]
+20fe: 0f 05                           ; syscall
+2100: 49 8b 87 00 02 00 00            ; mov rax, [r15+0x200]
+2107: 49 89 87 88 01 00 00            ; mov [r15+0x188], rax
+210e: 49 89 87 28 01 00 00            ; mov [r15+0x128], rax
+2115: 49 8b 87 08 02 00 00            ; mov rax, [r15+0x208]
+211c: 49 89 87 90 01 00 00            ; mov [r15+0x190], rax
+2123: 49 89 87 30 01 00 00            ; mov [r15+0x130], rax
+212a: 49 c7 87 08 01 00 00 0a 00 00 00 ; mov qword [r15+0x108], 10
+2135: e9 c3 01 00 00                  ; jmp parse_date
+; parsed_date_now:
+213a: 49 83 bf 10 01 00 00 00         ; cmp qword [r15+0x110], 0
+2142: 0f 84 52 01 00 00               ; jz invalid_date
+2148: 41 8b c5                        ; mov eax, r13d
+214b: 83 e0 03                        ; and eax, 3
+214e: 83 f8 03                        ; cmp eax, 3
+2151: 0f 85 85 00 00 00               ; jne store_date_now
+2157: 49 8b 87 18 01 00 00            ; mov rax, [r15+0x118]
+215e: 49 3b 87 88 01 00 00            ; cmp rax, [r15+0x188]
+2165: 0f 85 71 00 00 00               ; jne store_date_now
+216b: 49 8b 87 20 01 00 00            ; mov rax, [r15+0x120]
+2172: 49 3b 87 90 01 00 00            ; cmp rax, [r15+0x190]
+2179: 0f 85 5d 00 00 00               ; jne store_date_now
+217f: 49 8b 87 88 01 00 00            ; mov rax, [r15+0x188]
+2186: 48 83 f0 01                     ; xor rax, 1
+218a: 49 89 87 28 01 00 00            ; mov [r15+0x128], rax
+2191: 49 8b 87 90 01 00 00            ; mov rax, [r15+0x190]
+2198: 49 89 87 30 01 00 00            ; mov [r15+0x130], rax
+219f: 49 c7 87 08 01 00 00 0d 00 00 00 ; mov qword [r15+0x108], 13
+21aa: e9 4e 01 00 00                  ; jmp parse_date
+; parsed_now_check:
+21af: 49 8b 87 18 01 00 00            ; mov rax, [r15+0x118]
+21b6: 49 3b 87 28 01 00 00            ; cmp rax, [r15+0x128]
+21bd: 0f 85 19 00 00 00               ; jne store_date_now
+21c3: 49 8b 87 20 01 00 00            ; mov rax, [r15+0x120]
+21ca: 49 3b 87 30 01 00 00            ; cmp rax, [r15+0x130]
+21d1: 0f 85 05 00 00 00               ; jne store_date_now
+21d7: e9 7f f5 ff ff                  ; jmp times_ready
+; store_date_now:
+21dc: 49 8b 87 18 01 00 00            ; mov rax, [r15+0x118]
+21e3: 49 89 07                        ; mov [r15], rax
+21e6: 49 89 47 10                     ; mov [r15+0x10], rax
+21ea: 49 8b 87 20 01 00 00            ; mov rax, [r15+0x120]
+21f1: 49 89 47 08                     ; mov [r15+8], rax
+21f5: 49 89 47 18                     ; mov [r15+0x18], rax
+21f9: 41 83 cd 20                     ; or r13d, 32
+21fd: e9 59 f5 ff ff                  ; jmp times_ready
+; try_obsolete:
+2202: 49 8b 87 00 04 00 00            ; mov rax, [r15+0x400]
+2209: 49 89 87 a0 01 00 00            ; mov [r15+0x1a0], rax
+2210: 49 c7 87 a8 01 00 00 01 00 00 00 ; mov qword [r15+0x1a8], 1
+221b: 49 c7 87 08 01 00 00 15 00 00 00 ; mov qword [r15+0x108], 21
+2226: e9 c7 05 00 00                  ; jmp parse_stamp
+; stamp_obs_done:
+222b: 49 83 bf 10 01 00 00 00         ; cmp qword [r15+0x110], 0
+2233: 0f 84 22 f5 ff ff               ; jz times_ready
+2239: 49 8b 87 18 01 00 00            ; mov rax, [r15+0x118]
+2240: 49 89 07                        ; mov [r15], rax
+2243: 49 89 47 10                     ; mov [r15+0x10], rax
+2247: 49 c7 87 08 00 00 00 00 00 00 00 ; mov qword [r15+8], 0
+2252: 49 c7 87 18 00 00 00 00 00 00 00 ; mov qword [r15+0x18], 0
+225d: 41 83 cd 20                     ; or r13d, 32
+2261: 31 c9                           ; xor ecx, ecx
+; shift_ops:
+2263: 48 89 c8                        ; mov rax, rcx
+2266: 48 ff c0                        ; inc rax
+2269: 49 3b 87 e8 00 00 00            ; cmp rax, [r15+0xe8]
+2270: 0f 83 18 00 00 00               ; jae shift_done
+2276: 49 8b 94 c7 00 04 00 00         ; mov rdx, [r15+rax*8+0x400]
+227e: 49 89 94 cf 00 04 00 00         ; mov [r15+rcx*8+0x400], rdx
+2286: 48 ff c1                        ; inc rcx
+2289: e9 d5 ff ff ff                  ; jmp shift_ops
+; shift_done:
+228e: 49 ff 8f e8 00 00 00            ; dec qword [r15+0xe8]
+2295: e9 c1 f4 ff ff                  ; jmp times_ready
+; invalid_date:
+229a: 48 8d 35 2a d2 ff ff            ; lea rsi, [rip+inval_date]
+22a1: ba 1b 00 00 00                  ; mov edx, 27
+22a6: bf 02 00 00 00                  ; mov edi, 2
+22ab: b8 01 00 00 00                  ; mov eax, 1
+22b0: 0f 05                           ; syscall
+22b2: 49 8b b7 e0 00 00 00            ; mov rsi, [r15+0xe0]
+22b9: 31 d2                           ; xor edx, edx
+; inval_len:
+22bb: 80 3c 16 00                     ; cmp byte [rsi+rdx], 0
+22bf: 0f 84 08 00 00 00               ; je inval_write
+22c5: 48 ff c2                        ; inc rdx
+22c8: e9 ee ff ff ff                  ; jmp inval_len
+; inval_write:
+22cd: bf 02 00 00 00                  ; mov edi, 2
+22d2: b8 01 00 00 00                  ; mov eax, 1
+22d7: 0f 05                           ; syscall
+22d9: 48 8d 35 e9 d1 ff ff            ; lea rsi, [rip+newline]
+22e0: ba 01 00 00 00                  ; mov edx, 1
+22e5: bf 02 00 00 00                  ; mov edi, 2
+22ea: b8 01 00 00 00                  ; mov eax, 1
+22ef: 0f 05                           ; syscall
+22f1: bf 01 00 00 00                  ; mov edi, 1
+22f6: b8 e7 00 00 00                  ; mov eax, 231
+22fb: 0f 05                           ; syscall
+; parse_date:
+22fd: 49 c7 87 10 01 00 00 00 00 00 00 ; mov qword [r15+0x110], 0
+2308: 49 c7 87 68 01 00 00 00 00 00 00 ; mov qword [r15+0x168], 0
+2313: 49 8b b7 e0 00 00 00            ; mov rsi, [r15+0xe0]
+231a: 49 89 b7 70 01 00 00            ; mov [r15+0x170], rsi
+2321: 48 8d 3d 57 d3 ff ff            ; lea rdi, [rip+now]
+2328: 31 c9                           ; xor ecx, ecx
+; now_cmp:
+232a: 8a 04 0e                        ; mov al, [rsi+rcx]
+232d: 3a 04 0f                        ; cmp al, [rdi+rcx]
+2330: 0f 85 3c 00 00 00               ; jne try_relative
+2336: 84 c0                           ; test al, al
+2338: 0f 84 08 00 00 00               ; je date_is_now
+233e: 48 ff c1                        ; inc rcx
+2341: e9 e4 ff ff ff                  ; jmp now_cmp
+; date_is_now:
+2346: 49 8b 87 28 01 00 00            ; mov rax, [r15+0x128]
+234d: 49 89 87 18 01 00 00            ; mov [r15+0x118], rax
+2354: 49 8b 87 30 01 00 00            ; mov rax, [r15+0x130]
+235b: 49 89 87 20 01 00 00            ; mov [r15+0x120], rax
+2362: 49 c7 87 10 01 00 00 01 00 00 00 ; mov qword [r15+0x110], 1
+236d: e9 56 04 00 00                  ; jmp parse_return
+; try_relative:
+2372: 49 8b b7 70 01 00 00            ; mov rsi, [r15+0x170]
+2379: 49 c7 87 78 01 00 00 01 00 00 00 ; mov qword [r15+0x178], 1
+2384: 80 3e 2d                        ; cmp byte [rsi], '-'
+2387: 0f 85 13 00 00 00               ; jne rel_plus
+238d: 49 c7 87 78 01 00 00 ff ff ff ff ; mov qword [r15+0x178], -1
+2398: 48 ff c6                        ; inc rsi
+239b: e9 0c 00 00 00                  ; jmp rel_digits
+; rel_plus:
+23a0: 80 3e 2b                        ; cmp byte [rsi], '+'
+23a3: 0f 85 03 00 00 00               ; jne rel_digits
+23a9: 48 ff c6                        ; inc rsi
+; rel_digits:
+23ac: 31 c0                           ; xor eax, eax
+23ae: 31 c9                           ; xor ecx, ecx
+; rel_digit:
+23b0: 0f b6 16                        ; movzx edx, byte [rsi]
+23b3: 80 fa 30                        ; cmp dl, '0'
+23b6: 0f 82 1e 00 00 00               ; jb rel_digits_done
+23bc: 80 fa 39                        ; cmp dl, '9'
+23bf: 0f 87 15 00 00 00               ; ja rel_digits_done
+23c5: 48 6b c0 0a                     ; imul rax, rax, 10
+23c9: 83 ea 30                        ; sub edx, '0'
+23cc: 48 01 d0                        ; add rax, rdx
+23cf: 48 ff c6                        ; inc rsi
+23d2: 48 ff c1                        ; inc rcx
+23d5: e9 d6 ff ff ff                  ; jmp rel_digit
+; rel_digits_done:
+23da: 48 85 c9                        ; test rcx, rcx
+23dd: 0f 84 a8 00 00 00               ; jz parse_absolute
+23e3: 80 3e 20                        ; cmp byte [rsi], ' '
+23e6: 0f 85 9f 00 00 00               ; jne parse_absolute
+23ec: 48 ff c6                        ; inc rsi
+23ef: 49 89 87 38 01 00 00            ; mov [r15+0x138], rax
+23f6: 48 8d 3d 7d d2 ff ff            ; lea rdi, [rip+days]
+23fd: 31 c9                           ; xor ecx, ecx
+; days_cmp:
+23ff: 8a 04 0e                        ; mov al, [rsi+rcx]
+2402: 3a 04 0f                        ; cmp al, [rdi+rcx]
+2405: 0f 85 10 00 00 00               ; jne try_day
+240b: 84 c0                           ; test al, al
+240d: 0f 84 2d 00 00 00               ; je rel_ok
+2413: 48 ff c1                        ; inc rcx
+2416: e9 e4 ff ff ff                  ; jmp days_cmp
+; try_day:
+241b: 48 8d 3d 54 d2 ff ff            ; lea rdi, [rip+day]
+2422: 31 c9                           ; xor ecx, ecx
+; day_cmp:
+2424: 8a 04 0e                        ; mov al, [rsi+rcx]
+2427: 3a 04 0f                        ; cmp al, [rdi+rcx]
+242a: 0f 85 5b 00 00 00               ; jne parse_absolute
+2430: 84 c0                           ; test al, al
+2432: 0f 84 08 00 00 00               ; je rel_ok
+2438: 48 ff c1                        ; inc rcx
+243b: e9 e4 ff ff ff                  ; jmp day_cmp
+; rel_ok:
+2440: 49 8b 87 38 01 00 00            ; mov rax, [r15+0x138]
+2447: 48 69 c0 80 51 01 00            ; imul rax, rax, 86400
+244e: 49 83 bf 78 01 00 00 00         ; cmp qword [r15+0x178], 0
+2456: 0f 8d 03 00 00 00               ; jge rel_add
+245c: 48 f7 d8                        ; neg rax
+; rel_add:
+245f: 49 03 87 28 01 00 00            ; add rax, [r15+0x128]
+2466: 49 89 87 18 01 00 00            ; mov [r15+0x118], rax
+246d: 49 8b 87 30 01 00 00            ; mov rax, [r15+0x130]
+2474: 49 89 87 20 01 00 00            ; mov [r15+0x120], rax
+247b: 49 c7 87 10 01 00 00 01 00 00 00 ; mov qword [r15+0x110], 1
+2486: e9 3d 03 00 00                  ; jmp parse_return
+; parse_absolute:
+248b: 49 8b b7 70 01 00 00            ; mov rsi, [r15+0x170]
+2492: e9 00 00 00 00                  ; jmp read_year
+; read_year:
+2497: 31 c0                           ; xor eax, eax
+2499: b9 04 00 00 00                  ; mov ecx, 4
+; year_digit:
+249e: 0f b6 16                        ; movzx edx, byte [rsi]
+24a1: 80 fa 30                        ; cmp dl, '0'
+24a4: 0f 82 1e 03 00 00               ; jb parse_return
+24aa: 80 fa 39                        ; cmp dl, '9'
+24ad: 0f 87 15 03 00 00               ; ja parse_return
+24b3: 48 6b c0 0a                     ; imul rax, rax, 10
+24b7: 83 ea 30                        ; sub edx, '0'
+24ba: 48 01 d0                        ; add rax, rdx
+24bd: 48 ff c6                        ; inc rsi
+24c0: ff c9                           ; dec ecx
+24c2: 0f 85 d6 ff ff ff               ; jnz year_digit
+24c8: 49 89 87 38 01 00 00            ; mov [r15+0x138], rax
+24cf: 80 3e 2d                        ; cmp byte [rsi], '-'
+24d2: 0f 85 f0 02 00 00               ; jne parse_return
+24d8: 48 ff c6                        ; inc rsi
+24db: 31 c0                           ; xor eax, eax
+24dd: b9 02 00 00 00                  ; mov ecx, 2
+; mon_digit:
+24e2: 0f b6 16                        ; movzx edx, byte [rsi]
+24e5: 80 fa 30                        ; cmp dl, '0'
+24e8: 0f 82 da 02 00 00               ; jb parse_return
+24ee: 80 fa 39                        ; cmp dl, '9'
+24f1: 0f 87 d1 02 00 00               ; ja parse_return
+24f7: 48 6b c0 0a                     ; imul rax, rax, 10
+24fb: 83 ea 30                        ; sub edx, '0'
+24fe: 48 01 d0                        ; add rax, rdx
+2501: 48 ff c6                        ; inc rsi
+2504: ff c9                           ; dec ecx
+2506: 0f 85 d6 ff ff ff               ; jnz mon_digit
+250c: 49 89 87 40 01 00 00            ; mov [r15+0x140], rax
+2513: 80 3e 2d                        ; cmp byte [rsi], '-'
+2516: 0f 85 ac 02 00 00               ; jne parse_return
+251c: 48 ff c6                        ; inc rsi
+251f: 31 c0                           ; xor eax, eax
+2521: b9 02 00 00 00                  ; mov ecx, 2
+; day_digit:
+2526: 0f b6 16                        ; movzx edx, byte [rsi]
+2529: 80 fa 30                        ; cmp dl, '0'
+252c: 0f 82 96 02 00 00               ; jb parse_return
+2532: 80 fa 39                        ; cmp dl, '9'
+2535: 0f 87 8d 02 00 00               ; ja parse_return
+253b: 48 6b c0 0a                     ; imul rax, rax, 10
+253f: 83 ea 30                        ; sub edx, '0'
+2542: 48 01 d0                        ; add rax, rdx
+2545: 48 ff c6                        ; inc rsi
+2548: ff c9                           ; dec ecx
+254a: 0f 85 d6 ff ff ff               ; jnz day_digit
+2550: 49 89 87 48 01 00 00            ; mov [r15+0x148], rax
+2557: 49 c7 87 50 01 00 00 00 00 00 00 ; mov qword [r15+0x150], 0
+2562: 49 c7 87 58 01 00 00 00 00 00 00 ; mov qword [r15+0x158], 0
+256d: 49 c7 87 60 01 00 00 00 00 00 00 ; mov qword [r15+0x160], 0
+2578: 80 3e 00                        ; cmp byte [rsi], 0
+257b: 0f 84 e9 01 00 00               ; je abs_convert
+2581: 80 3e 20                        ; cmp byte [rsi], ' '
+2584: 0f 85 3e 02 00 00               ; jne parse_return
+258a: 48 ff c6                        ; inc rsi
+258d: 80 3e 2b                        ; cmp byte [rsi], '+'
+2590: 0f 84 e7 00 00 00               ; je parse_tz
+2596: 80 3e 2d                        ; cmp byte [rsi], '-'
+2599: 0f 84 de 00 00 00               ; je parse_tz
+259f: 80 3e 5a                        ; cmp byte [rsi], 'Z'
+25a2: 0f 84 d5 00 00 00               ; je parse_tz
+25a8: 31 c0                           ; xor eax, eax
+25aa: b9 02 00 00 00                  ; mov ecx, 2
+; hour_digit:
+25af: 0f b6 16                        ; movzx edx, byte [rsi]
+25b2: 80 fa 30                        ; cmp dl, '0'
+25b5: 0f 82 0d 02 00 00               ; jb parse_return
+25bb: 80 fa 39                        ; cmp dl, '9'
+25be: 0f 87 04 02 00 00               ; ja parse_return
+25c4: 48 6b c0 0a                     ; imul rax, rax, 10
+25c8: 83 ea 30                        ; sub edx, '0'
+25cb: 48 01 d0                        ; add rax, rdx
+25ce: 48 ff c6                        ; inc rsi
+25d1: ff c9                           ; dec ecx
+25d3: 0f 85 d6 ff ff ff               ; jnz hour_digit
+25d9: 49 89 87 50 01 00 00            ; mov [r15+0x150], rax
+25e0: 80 3e 3a                        ; cmp byte [rsi], ':'
+25e3: 0f 85 df 01 00 00               ; jne parse_return
+25e9: 48 ff c6                        ; inc rsi
+25ec: 31 c0                           ; xor eax, eax
+25ee: b9 02 00 00 00                  ; mov ecx, 2
+; min_digit:
+25f3: 0f b6 16                        ; movzx edx, byte [rsi]
+25f6: 80 fa 30                        ; cmp dl, '0'
+25f9: 0f 82 c9 01 00 00               ; jb parse_return
+25ff: 80 fa 39                        ; cmp dl, '9'
+2602: 0f 87 c0 01 00 00               ; ja parse_return
+2608: 48 6b c0 0a                     ; imul rax, rax, 10
+260c: 83 ea 30                        ; sub edx, '0'
+260f: 48 01 d0                        ; add rax, rdx
+2612: 48 ff c6                        ; inc rsi
+2615: ff c9                           ; dec ecx
+2617: 0f 85 d6 ff ff ff               ; jnz min_digit
+261d: 49 89 87 58 01 00 00            ; mov [r15+0x158], rax
+2624: 80 3e 3a                        ; cmp byte [rsi], ':'
+2627: 0f 85 3b 00 00 00               ; jne maybe_tz
+262d: 48 ff c6                        ; inc rsi
+2630: 31 c0                           ; xor eax, eax
+2632: b9 02 00 00 00                  ; mov ecx, 2
+; sec_digit:
+2637: 0f b6 16                        ; movzx edx, byte [rsi]
+263a: 80 fa 30                        ; cmp dl, '0'
+263d: 0f 82 85 01 00 00               ; jb parse_return
+2643: 80 fa 39                        ; cmp dl, '9'
+2646: 0f 87 7c 01 00 00               ; ja parse_return
+264c: 48 6b c0 0a                     ; imul rax, rax, 10
+2650: 83 ea 30                        ; sub edx, '0'
+2653: 48 01 d0                        ; add rax, rdx
+2656: 48 ff c6                        ; inc rsi
+2659: ff c9                           ; dec ecx
+265b: 0f 85 d6 ff ff ff               ; jnz sec_digit
+2661: 49 89 87 60 01 00 00            ; mov [r15+0x160], rax
+; maybe_tz:
+2668: 80 3e 00                        ; cmp byte [rsi], 0
+266b: 0f 84 f9 00 00 00               ; je abs_convert
+2671: 80 3e 20                        ; cmp byte [rsi], ' '
+2674: 0f 85 4e 01 00 00               ; jne parse_return
+267a: 48 ff c6                        ; inc rsi
+; parse_tz:
+267d: 80 3e 5a                        ; cmp byte [rsi], 'Z'
+2680: 0f 85 11 00 00 00               ; jne tz_sign
+2686: 48 ff c6                        ; inc rsi
+2689: 80 3e 00                        ; cmp byte [rsi], 0
+268c: 0f 85 36 01 00 00               ; jne parse_return
+2692: e9 d3 00 00 00                  ; jmp abs_convert
+; tz_sign:
+2697: 49 c7 87 78 01 00 00 01 00 00 00 ; mov qword [r15+0x178], 1
+26a2: 80 3e 2b                        ; cmp byte [rsi], '+'
+26a5: 0f 84 14 00 00 00               ; je tz_have_sign
+26ab: 80 3e 2d                        ; cmp byte [rsi], '-'
+26ae: 0f 85 14 01 00 00               ; jne parse_return
+26b4: 49 c7 87 78 01 00 00 ff ff ff ff ; mov qword [r15+0x178], -1
+; tz_have_sign:
+26bf: 48 ff c6                        ; inc rsi
+26c2: 31 c0                           ; xor eax, eax
+26c4: b9 02 00 00 00                  ; mov ecx, 2
+; tz_hour:
+26c9: 0f b6 16                        ; movzx edx, byte [rsi]
+26cc: 80 fa 30                        ; cmp dl, '0'
+26cf: 0f 82 f3 00 00 00               ; jb parse_return
+26d5: 80 fa 39                        ; cmp dl, '9'
+26d8: 0f 87 ea 00 00 00               ; ja parse_return
+26de: 48 6b c0 0a                     ; imul rax, rax, 10
+26e2: 83 ea 30                        ; sub edx, '0'
+26e5: 48 01 d0                        ; add rax, rdx
+26e8: 48 ff c6                        ; inc rsi
+26eb: ff c9                           ; dec ecx
+26ed: 0f 85 d6 ff ff ff               ; jnz tz_hour
+26f3: 48 69 c0 10 0e 00 00            ; imul rax, rax, 3600
+26fa: 49 89 87 68 01 00 00            ; mov [r15+0x168], rax
+2701: 80 3e 3a                        ; cmp byte [rsi], ':'
+2704: 0f 85 03 00 00 00               ; jne tz_min_digits
+270a: 48 ff c6                        ; inc rsi
+; tz_min_digits:
+270d: 31 c0                           ; xor eax, eax
+270f: b9 02 00 00 00                  ; mov ecx, 2
+; tz_min:
+2714: 0f b6 16                        ; movzx edx, byte [rsi]
+2717: 80 fa 30                        ; cmp dl, '0'
+271a: 0f 82 a8 00 00 00               ; jb parse_return
+2720: 80 fa 39                        ; cmp dl, '9'
+2723: 0f 87 9f 00 00 00               ; ja parse_return
+2729: 48 6b c0 0a                     ; imul rax, rax, 10
+272d: 83 ea 30                        ; sub edx, '0'
+2730: 48 01 d0                        ; add rax, rdx
+2733: 48 ff c6                        ; inc rsi
+2736: ff c9                           ; dec ecx
+2738: 0f 85 d6 ff ff ff               ; jnz tz_min
+273e: 48 6b c0 3c                     ; imul rax, rax, 60
+2742: 49 03 87 68 01 00 00            ; add rax, [r15+0x168]
+2749: 49 83 bf 78 01 00 00 00         ; cmp qword [r15+0x178], 0
+2751: 0f 8d 03 00 00 00               ; jge tz_store
+2757: 48 f7 d8                        ; neg rax
+; tz_store:
+275a: 49 89 87 68 01 00 00            ; mov [r15+0x168], rax
+2761: 80 3e 00                        ; cmp byte [rsi], 0
+2764: 0f 85 5e 00 00 00               ; jne parse_return
+; abs_convert:
+276a: 49 c7 87 08 01 00 00 1e 00 00 00 ; mov qword [r15+0x108], 30
+2775: e9 5a 03 00 00                  ; jmp validate_tm
+; abs_validated:
+277a: 49 83 bf 10 01 00 00 00         ; cmp qword [r15+0x110], 0
+2782: 0f 84 40 00 00 00               ; jz parse_return
+2788: 49 c7 87 08 01 00 00 1f 00 00 00 ; mov qword [r15+0x108], 31
+2793: e9 aa 04 00 00                  ; jmp tm_to_epoch
+; abs_epoch:
+2798: 49 8b 87 18 01 00 00            ; mov rax, [r15+0x118]
+279f: 49 2b 87 68 01 00 00            ; sub rax, [r15+0x168]
+27a6: 49 89 87 18 01 00 00            ; mov [r15+0x118], rax
+27ad: 49 c7 87 20 01 00 00 00 00 00 00 ; mov qword [r15+0x120], 0
+27b8: 49 c7 87 10 01 00 00 01 00 00 00 ; mov qword [r15+0x110], 1
+27c3: e9 00 00 00 00                  ; jmp parse_return
+; parse_return:
+27c8: 49 8b 87 08 01 00 00            ; mov rax, [r15+0x108]
+27cf: 48 83 f8 0a                     ; cmp rax, 10
+27d3: 0f 84 61 f9 ff ff               ; je parsed_date_now
+27d9: 48 83 f8 0b                     ; cmp rax, 11
+27dd: 0f 84 77 f8 ff ff               ; je parsed_ref_atime
+27e3: 48 83 f8 0c                     ; cmp rax, 12
+27e7: 0f 84 b6 f8 ff ff               ; je parsed_ref_mtime
+27ed: e9 bd f9 ff ff                  ; jmp parsed_now_check
+; parse_stamp:
+27f2: 49 c7 87 10 01 00 00 00 00 00 00 ; mov qword [r15+0x110], 0
+27fd: 49 8b b7 a0 01 00 00            ; mov rsi, [r15+0x1a0]
+2804: 31 c9                           ; xor ecx, ecx
+2806: 31 ff                           ; xor edi, edi
+; stamp_len:
+2808: 8a 04 0e                        ; mov al, [rsi+rcx]
+280b: 84 c0                           ; test al, al
+280d: 0f 84 8b 00 00 00               ; je stamp_len_done
+2813: 3c 2e                           ; cmp al, '.'
+2815: 0f 84 18 00 00 00               ; je stamp_dot
+281b: 3c 30                           ; cmp al, '0'
+281d: 0f 82 9b 02 00 00               ; jb stamp_return
+2823: 3c 39                           ; cmp al, '9'
+2825: 0f 87 93 02 00 00               ; ja stamp_return
+282b: 48 ff c1                        ; inc rcx
+282e: e9 d5 ff ff ff                  ; jmp stamp_len
+; stamp_dot:
+2833: 49 83 bf a8 01 00 00 00         ; cmp qword [r15+0x1a8], 0
+283b: 0f 85 7d 02 00 00               ; jne stamp_return
+2841: 80 7c 0e 01 30                  ; cmp byte [rsi+rcx+1], '0'
+2846: 0f 82 72 02 00 00               ; jb stamp_return
+284c: 80 7c 0e 01 39                  ; cmp byte [rsi+rcx+1], '9'
+2851: 0f 87 67 02 00 00               ; ja stamp_return
+2857: 80 7c 0e 02 30                  ; cmp byte [rsi+rcx+2], '0'
+285c: 0f 82 5c 02 00 00               ; jb stamp_return
+2862: 80 7c 0e 02 39                  ; cmp byte [rsi+rcx+2], '9'
+2867: 0f 87 51 02 00 00               ; ja stamp_return
+286d: 80 7c 0e 03 00                  ; cmp byte [rsi+rcx+3], 0
+2872: 0f 85 46 02 00 00               ; jne stamp_return
+2878: 0f b6 44 0e 01                  ; movzx eax, byte [rsi+rcx+1]
+287d: 83 e8 30                        ; sub eax, '0'
+2880: 6b c0 0a                        ; imul eax, eax, 10
+2883: 0f b6 54 0e 02                  ; movzx edx, byte [rsi+rcx+2]
+2888: 83 ea 30                        ; sub edx, '0'
+288b: 01 d0                           ; add eax, edx
+288d: 49 89 87 60 01 00 00            ; mov [r15+0x160], rax
+2894: bf 01 00 00 00                  ; mov edi, 1
+2899: e9 00 00 00 00                  ; jmp stamp_len_done
+; stamp_len_done:
+289e: 49 89 8f 78 01 00 00            ; mov [r15+0x178], rcx
+28a5: 85 ff                           ; test edi, edi
+28a7: 0f 85 0b 00 00 00               ; jne stamp_have_sec
+28ad: 49 c7 87 60 01 00 00 00 00 00 00 ; mov qword [r15+0x160], 0
+; stamp_have_sec:
+28b8: 49 83 bf a8 01 00 00 00         ; cmp qword [r15+0x1a8], 0
+28c0: 0f 85 c0 00 00 00               ; jne stamp_trailing
+28c6: 48 83 f9 08                     ; cmp rcx, 8
+28ca: 0f 84 14 00 00 00               ; je stamp_lead_year
+28d0: 48 83 f9 0a                     ; cmp rcx, 10
+28d4: 0f 84 0a 00 00 00               ; je stamp_lead_year
+28da: 48 83 f9 0c                     ; cmp rcx, 12
+28de: 0f 85 da 01 00 00               ; jne stamp_return
+; stamp_lead_year:
+28e4: 48 83 f9 08                     ; cmp rcx, 8
+28e8: 0f 85 15 00 00 00               ; jne stamp_lead_digits
+28ee: 49 8b 87 80 01 00 00            ; mov rax, [r15+0x180]
+28f5: 49 89 87 38 01 00 00            ; mov [r15+0x138], rax
+28fc: 31 c9                           ; xor ecx, ecx
+28fe: e9 de 00 00 00                  ; jmp stamp_mdhm
+; stamp_lead_digits:
+2903: 48 83 f9 0a                     ; cmp rcx, 10
+2907: 0f 85 3b 00 00 00               ; jne stamp_century
+290d: 0f b6 06                        ; movzx eax, byte [rsi]
+2910: 83 e8 30                        ; sub eax, '0'
+2913: 6b c0 0a                        ; imul eax, eax, 10
+2916: 0f b6 56 01                     ; movzx edx, byte [rsi+1]
+291a: 83 ea 30                        ; sub edx, '0'
+291d: 01 d0                           ; add eax, edx
+291f: 83 f8 45                        ; cmp eax, 69
+2922: 0f 8c 0a 00 00 00               ; jl stamp_yy_2000
+2928: 05 6c 07 00 00                  ; add eax, 1900
+292d: e9 05 00 00 00                  ; jmp stamp_yy_store
+; stamp_yy_2000:
+2932: 05 d0 07 00 00                  ; add eax, 2000
+; stamp_yy_store:
+2937: 49 89 87 38 01 00 00            ; mov [r15+0x138], rax
+293e: b9 02 00 00 00                  ; mov ecx, 2
+2943: e9 99 00 00 00                  ; jmp stamp_mdhm
+; stamp_century:
+2948: 0f b6 06                        ; movzx eax, byte [rsi]
+294b: 83 e8 30                        ; sub eax, '0'
+294e: 69 c0 e8 03 00 00               ; imul eax, eax, 1000
+2954: 0f b6 56 01                     ; movzx edx, byte [rsi+1]
+2958: 83 ea 30                        ; sub edx, '0'
+295b: 6b d2 64                        ; imul edx, edx, 100
+295e: 01 d0                           ; add eax, edx
+2960: 0f b6 56 02                     ; movzx edx, byte [rsi+2]
+2964: 83 ea 30                        ; sub edx, '0'
+2967: 6b d2 0a                        ; imul edx, edx, 10
+296a: 01 d0                           ; add eax, edx
+296c: 0f b6 56 03                     ; movzx edx, byte [rsi+3]
+2970: 83 ea 30                        ; sub edx, '0'
+2973: 01 d0                           ; add eax, edx
+2975: 49 89 87 38 01 00 00            ; mov [r15+0x138], rax
+297c: b9 04 00 00 00                  ; mov ecx, 4
+2981: e9 5b 00 00 00                  ; jmp stamp_mdhm
+; stamp_trailing:
+2986: 48 83 f9 08                     ; cmp rcx, 8
+298a: 0f 84 0a 00 00 00               ; je stamp_trail_year
+2990: 48 83 f9 0a                     ; cmp rcx, 10
+2994: 0f 85 24 01 00 00               ; jne stamp_return
+; stamp_trail_year:
+299a: 48 83 f9 08                     ; cmp rcx, 8
+299e: 0f 85 13 00 00 00               ; jne stamp_trail_yy
+29a4: 49 8b 87 80 01 00 00            ; mov rax, [r15+0x180]
+29ab: 49 89 87 38 01 00 00            ; mov [r15+0x138], rax
+29b2: e9 28 00 00 00                  ; jmp stamp_trail_md
+; stamp_trail_yy:
+29b7: 0f b6 46 08                     ; movzx eax, byte [rsi+8]
+29bb: 83 e8 30                        ; sub eax, '0'
+29be: 6b c0 0a                        ; imul eax, eax, 10
+29c1: 0f b6 56 09                     ; movzx edx, byte [rsi+9]
+29c5: 83 ea 30                        ; sub edx, '0'
+29c8: 01 d0                           ; add eax, edx
+29ca: 83 f8 45                        ; cmp eax, 69
+29cd: 0f 8c eb 00 00 00               ; jl stamp_return
+29d3: 05 6c 07 00 00                  ; add eax, 1900
+29d8: 49 89 87 38 01 00 00            ; mov [r15+0x138], rax
+; stamp_trail_md:
+29df: 31 c9                           ; xor ecx, ecx
+; stamp_mdhm:
+29e1: 0f b6 04 0e                     ; movzx eax, byte [rsi+rcx]
+29e5: 83 e8 30                        ; sub eax, '0'
+29e8: 6b c0 0a                        ; imul eax, eax, 10
+29eb: 0f b6 54 0e 01                  ; movzx edx, byte [rsi+rcx+1]
+29f0: 83 ea 30                        ; sub edx, '0'
+29f3: 01 d0                           ; add eax, edx
+29f5: 49 89 87 40 01 00 00            ; mov [r15+0x140], rax
+29fc: 0f b6 44 0e 02                  ; movzx eax, byte [rsi+rcx+2]
+2a01: 83 e8 30                        ; sub eax, '0'
+2a04: 6b c0 0a                        ; imul eax, eax, 10
+2a07: 0f b6 54 0e 03                  ; movzx edx, byte [rsi+rcx+3]
+2a0c: 83 ea 30                        ; sub edx, '0'
+2a0f: 01 d0                           ; add eax, edx
+2a11: 49 89 87 48 01 00 00            ; mov [r15+0x148], rax
+2a18: 0f b6 44 0e 04                  ; movzx eax, byte [rsi+rcx+4]
+2a1d: 83 e8 30                        ; sub eax, '0'
+2a20: 6b c0 0a                        ; imul eax, eax, 10
+2a23: 0f b6 54 0e 05                  ; movzx edx, byte [rsi+rcx+5]
+2a28: 83 ea 30                        ; sub edx, '0'
+2a2b: 01 d0                           ; add eax, edx
+2a2d: 49 89 87 50 01 00 00            ; mov [r15+0x150], rax
+2a34: 0f b6 44 0e 06                  ; movzx eax, byte [rsi+rcx+6]
+2a39: 83 e8 30                        ; sub eax, '0'
+2a3c: 6b c0 0a                        ; imul eax, eax, 10
+2a3f: 0f b6 54 0e 07                  ; movzx edx, byte [rsi+rcx+7]
+2a44: 83 ea 30                        ; sub edx, '0'
+2a47: 01 d0                           ; add eax, edx
+2a49: 49 89 87 58 01 00 00            ; mov [r15+0x158], rax
+2a50: 49 c7 87 08 01 00 00 20 00 00 00 ; mov qword [r15+0x108], 32
+2a5b: e9 74 00 00 00                  ; jmp validate_tm
+; stamp_validated:
+2a60: 49 83 bf 10 01 00 00 00         ; cmp qword [r15+0x110], 0
+2a68: 0f 84 50 00 00 00               ; jz stamp_return
+2a6e: 49 83 bf 60 01 00 00 3c         ; cmp qword [r15+0x160], 60
+2a76: 0f 85 27 00 00 00               ; jne stamp_epoch
+2a7c: 49 c7 87 60 01 00 00 3b 00 00 00 ; mov qword [r15+0x160], 59
+2a87: 49 c7 87 08 01 00 00 21 00 00 00 ; mov qword [r15+0x108], 33
+2a92: e9 ab 01 00 00                  ; jmp tm_to_epoch
+; stamp_leap:
+2a97: 49 ff 87 18 01 00 00            ; inc qword [r15+0x118]
+2a9e: e9 10 00 00 00                  ; jmp stamp_success
+; stamp_epoch:
+2aa3: 49 c7 87 08 01 00 00 22 00 00 00 ; mov qword [r15+0x108], 34
+2aae: e9 8f 01 00 00                  ; jmp tm_to_epoch
+; stamp_success:
+2ab3: 49 c7 87 10 01 00 00 01 00 00 00 ; mov qword [r15+0x110], 1
+; stamp_return:
+2abe: 49 8b 87 a8 01 00 00            ; mov rax, [r15+0x1a8]
+2ac5: 48 83 f8 00                     ; cmp rax, 0
+2ac9: 0f 84 76 f4 ff ff               ; je stamp_t_done
+2acf: e9 57 f7 ff ff                  ; jmp stamp_obs_done
+; validate_tm:
+2ad4: 49 c7 87 10 01 00 00 00 00 00 00 ; mov qword [r15+0x110], 0
+2adf: 49 8b 87 40 01 00 00            ; mov rax, [r15+0x140]
+2ae6: 48 83 f8 01                     ; cmp rax, 1
+2aea: 0f 8c 3f 01 00 00               ; jl validate_return
+2af0: 48 83 f8 0c                     ; cmp rax, 12
+2af4: 0f 8f 35 01 00 00               ; jg validate_return
+2afa: 49 8b 87 48 01 00 00            ; mov rax, [r15+0x148]
+2b01: 48 83 f8 01                     ; cmp rax, 1
+2b05: 0f 8c 24 01 00 00               ; jl validate_return
+2b0b: 49 8b 87 50 01 00 00            ; mov rax, [r15+0x150]
+2b12: 48 83 f8 17                     ; cmp rax, 23
+2b16: 0f 8f 13 01 00 00               ; jg validate_return
+2b1c: 49 8b 87 58 01 00 00            ; mov rax, [r15+0x158]
+2b23: 48 83 f8 3b                     ; cmp rax, 59
+2b27: 0f 8f 02 01 00 00               ; jg validate_return
+2b2d: 49 8b 87 60 01 00 00            ; mov rax, [r15+0x160]
+2b34: 48 83 f8 3c                     ; cmp rax, 60
+2b38: 0f 8f f1 00 00 00               ; jg validate_return
+2b3e: 49 83 bf 08 01 00 00 1e         ; cmp qword [r15+0x108], 30
+2b46: 0f 85 0a 00 00 00               ; jne sec_ok
+2b4c: 48 83 f8 3b                     ; cmp rax, 59
+2b50: 0f 8f d9 00 00 00               ; jg validate_return
+; sec_ok:
+2b56: 49 8b 87 40 01 00 00            ; mov rax, [r15+0x140]
+2b5d: 48 83 f8 02                     ; cmp rax, 2
+2b61: 0f 84 4e 00 00 00               ; je validate_feb
+2b67: 48 83 f8 04                     ; cmp rax, 4
+2b6b: 0f 84 31 00 00 00               ; je validate_30
+2b71: 48 83 f8 06                     ; cmp rax, 6
+2b75: 0f 84 27 00 00 00               ; je validate_30
+2b7b: 48 83 f8 09                     ; cmp rax, 9
+2b7f: 0f 84 1d 00 00 00               ; je validate_30
+2b85: 48 83 f8 0b                     ; cmp rax, 11
+2b89: 0f 84 13 00 00 00               ; je validate_30
+2b8f: 49 83 bf 48 01 00 00 1f         ; cmp qword [r15+0x148], 31
+2b97: 0f 8f 92 00 00 00               ; jg validate_return
+2b9d: e9 82 00 00 00                  ; jmp validate_ok
+; validate_30:
+2ba2: 49 83 bf 48 01 00 00 1e         ; cmp qword [r15+0x148], 30
+2baa: 0f 8f 7f 00 00 00               ; jg validate_return
+2bb0: e9 6f 00 00 00                  ; jmp validate_ok
+; validate_feb:
+2bb5: 49 8b 87 38 01 00 00            ; mov rax, [r15+0x138]
+2bbc: 31 d2                           ; xor edx, edx
+2bbe: b9 04 00 00 00                  ; mov ecx, 4
+2bc3: 48 f7 f1                        ; div rcx
+2bc6: 48 85 d2                        ; test rdx, rdx
+2bc9: 0f 85 47 00 00 00               ; jne feb_28
+2bcf: 49 8b 87 38 01 00 00            ; mov rax, [r15+0x138]
+2bd6: 31 d2                           ; xor edx, edx
+2bd8: b9 64 00 00 00                  ; mov ecx, 100
+2bdd: 48 f7 f1                        ; div rcx
+2be0: 48 85 d2                        ; test rdx, rdx
+2be3: 0f 85 1a 00 00 00               ; jne feb_29
+2be9: 49 8b 87 38 01 00 00            ; mov rax, [r15+0x138]
+2bf0: 31 d2                           ; xor edx, edx
+2bf2: b9 90 01 00 00                  ; mov ecx, 400
+2bf7: 48 f7 f1                        ; div rcx
+2bfa: 48 85 d2                        ; test rdx, rdx
+2bfd: 0f 85 13 00 00 00               ; jne feb_28
+; feb_29:
+2c03: 49 83 bf 48 01 00 00 1d         ; cmp qword [r15+0x148], 29
+2c0b: 0f 8f 1e 00 00 00               ; jg validate_return
+2c11: e9 0e 00 00 00                  ; jmp validate_ok
+; feb_28:
+2c16: 49 83 bf 48 01 00 00 1c         ; cmp qword [r15+0x148], 28
+2c1e: 0f 8f 0b 00 00 00               ; jg validate_return
+; validate_ok:
+2c24: 49 c7 87 10 01 00 00 01 00 00 00 ; mov qword [r15+0x110], 1
+; validate_return:
+2c2f: 49 83 bf 08 01 00 00 1e         ; cmp qword [r15+0x108], 30
+2c37: 0f 84 3d fb ff ff               ; je abs_validated
+2c3d: e9 1e fe ff ff                  ; jmp stamp_validated
+; tm_to_epoch:
+2c42: 49 8b 87 38 01 00 00            ; mov rax, [r15+0x138]
+2c49: 49 8b 8f 40 01 00 00            ; mov rcx, [r15+0x140]
+2c50: 48 83 f9 02                     ; cmp rcx, 2
+2c54: 0f 8f 03 00 00 00               ; jg civil_year_ok
+2c5a: 48 ff c8                        ; dec rax
+; civil_year_ok:
+2c5d: 48 89 c6                        ; mov rsi, rax
+2c60: 31 d2                           ; xor edx, edx
+2c62: b9 90 01 00 00                  ; mov ecx, 400
+2c67: 48 f7 f1                        ; div rcx
+2c6a: 48 89 c7                        ; mov rdi, rax
+2c6d: 48 69 c0 90 01 00 00            ; imul rax, rax, 400
+2c74: 48 89 f1                        ; mov rcx, rsi
+2c77: 48 29 c1                        ; sub rcx, rax
+2c7a: 49 89 8f 78 01 00 00            ; mov [r15+0x178], rcx
+2c81: 49 8b 87 40 01 00 00            ; mov rax, [r15+0x140]
+2c88: 48 83 f8 02                     ; cmp rax, 2
+2c8c: 0f 8f 09 00 00 00               ; jg month_shift_back
+2c92: 48 83 c0 09                     ; add rax, 9
+2c96: e9 04 00 00 00                  ; jmp month_shifted
+; month_shift_back:
+2c9b: 48 83 e8 03                     ; sub rax, 3
+; month_shifted:
+2c9f: 48 69 c0 99 00 00 00            ; imul rax, rax, 153
+2ca6: 48 83 c0 02                     ; add rax, 2
+2caa: 31 d2                           ; xor edx, edx
+2cac: b9 05 00 00 00                  ; mov ecx, 5
+2cb1: 48 f7 f1                        ; div rcx
+2cb4: 49 03 87 48 01 00 00            ; add rax, [r15+0x148]
+2cbb: 48 ff c8                        ; dec rax
+2cbe: 49 89 87 38 01 00 00            ; mov [r15+0x138], rax
+2cc5: 49 8b 87 78 01 00 00            ; mov rax, [r15+0x178]
+2ccc: 48 69 c0 6d 01 00 00            ; imul rax, rax, 365
+2cd3: 49 8b 8f 78 01 00 00            ; mov rcx, [r15+0x178]
+2cda: 48 c1 e9 02                     ; shr rcx, 2
+2cde: 48 01 c8                        ; add rax, rcx
+2ce1: 49 8b 8f 78 01 00 00            ; mov rcx, [r15+0x178]
+2ce8: 48 89 c8                        ; mov rax, rcx
+2ceb: 31 d2                           ; xor edx, edx
+2ced: b9 64 00 00 00                  ; mov ecx, 100
+2cf2: 48 f7 f1                        ; div rcx
+2cf5: 49 89 87 40 01 00 00            ; mov [r15+0x140], rax
+2cfc: 49 8b 87 78 01 00 00            ; mov rax, [r15+0x178]
+2d03: 48 69 c0 6d 01 00 00            ; imul rax, rax, 365
+2d0a: 49 8b 8f 78 01 00 00            ; mov rcx, [r15+0x178]
+2d11: 48 c1 e9 02                     ; shr rcx, 2
+2d15: 48 01 c8                        ; add rax, rcx
+2d18: 49 2b 87 40 01 00 00            ; sub rax, [r15+0x140]
+2d1f: 49 03 87 38 01 00 00            ; add rax, [r15+0x138]
+2d26: 48 69 ff b1 3a 02 00            ; imul rdi, rdi, 146097
+2d2d: 48 01 f8                        ; add rax, rdi
+2d30: 48 2d 6c fa 0a 00               ; sub rax, 719468
+2d36: 48 69 c0 80 51 01 00            ; imul rax, rax, 86400
+2d3d: 49 8b 8f 50 01 00 00            ; mov rcx, [r15+0x150]
+2d44: 48 69 c9 10 0e 00 00            ; imul rcx, rcx, 3600
+2d4b: 48 01 c8                        ; add rax, rcx
+2d4e: 49 8b 8f 58 01 00 00            ; mov rcx, [r15+0x158]
+2d55: 48 6b c9 3c                     ; imul rcx, rcx, 60
+2d59: 48 01 c8                        ; add rax, rcx
+2d5c: 49 03 87 60 01 00 00            ; add rax, [r15+0x160]
+2d63: 49 89 87 18 01 00 00            ; mov [r15+0x118], rax
+2d6a: 49 83 bf 08 01 00 00 1f         ; cmp qword [r15+0x108], 31
+2d72: 0f 84 20 fa ff ff               ; je abs_epoch
+2d78: 49 83 bf 08 01 00 00 21         ; cmp qword [r15+0x108], 33
+2d80: 0f 84 11 fd ff ff               ; je stamp_leap
+2d86: e9 28 fd ff ff                  ; jmp stamp_success
+; epoch_to_year:
+2d8b: 31 d2                           ; xor edx, edx
+2d8d: b9 80 51 01 00                  ; mov ecx, 86400
+2d92: 48 f7 f1                        ; div rcx
+2d95: 48 05 6c fa 0a 00               ; add rax, 719468
+2d9b: 48 89 c6                        ; mov rsi, rax
+2d9e: 31 d2                           ; xor edx, edx
+2da0: b9 b1 3a 02 00                  ; mov ecx, 146097
+2da5: 48 f7 f1                        ; div rcx
+2da8: 48 89 c7                        ; mov rdi, rax
+2dab: 48 89 f0                        ; mov rax, rsi
+2dae: 48 69 cf b1 3a 02 00            ; imul rcx, rdi, 146097
+2db5: 48 29 c8                        ; sub rax, rcx
+2db8: 48 89 c6                        ; mov rsi, rax
+2dbb: 31 d2                           ; xor edx, edx
+2dbd: b9 b4 05 00 00                  ; mov ecx, 1460
+2dc2: 48 f7 f1                        ; div rcx
+2dc5: 48 89 f1                        ; mov rcx, rsi
+2dc8: 48 29 c1                        ; sub rcx, rax
+2dcb: 49 89 8f e0 01 00 00            ; mov [r15+0x1e0], rcx
+2dd2: 48 89 f0                        ; mov rax, rsi
+2dd5: 31 d2                           ; xor edx, edx
+2dd7: b9 ac 8e 00 00                  ; mov ecx, 36524
+2ddc: 48 f7 f1                        ; div rcx
+2ddf: 49 01 87 e0 01 00 00            ; add [r15+0x1e0], rax
+2de6: 48 89 f0                        ; mov rax, rsi
+2de9: 31 d2                           ; xor edx, edx
+2deb: b9 b0 3a 02 00                  ; mov ecx, 146096
+2df0: 48 f7 f1                        ; div rcx
+2df3: 49 29 87 e0 01 00 00            ; sub [r15+0x1e0], rax
+2dfa: 49 8b 87 e0 01 00 00            ; mov rax, [r15+0x1e0]
+2e01: 31 d2                           ; xor edx, edx
+2e03: b9 6d 01 00 00                  ; mov ecx, 365
+2e08: 48 f7 f1                        ; div rcx
+2e0b: 49 89 87 e0 01 00 00            ; mov [r15+0x1e0], rax
+2e12: 48 69 c0 6d 01 00 00            ; imul rax, rax, 365
+2e19: 49 8b 8f e0 01 00 00            ; mov rcx, [r15+0x1e0]
+2e20: 48 c1 e9 02                     ; shr rcx, 2
+2e24: 48 01 c8                        ; add rax, rcx
+2e27: 49 89 87 d8 01 00 00            ; mov [r15+0x1d8], rax
+2e2e: 49 8b 87 e0 01 00 00            ; mov rax, [r15+0x1e0]
+2e35: 31 d2                           ; xor edx, edx
+2e37: b9 64 00 00 00                  ; mov ecx, 100
+2e3c: 48 f7 f1                        ; div rcx
+2e3f: 49 8b 8f d8 01 00 00            ; mov rcx, [r15+0x1d8]
+2e46: 48 29 c1                        ; sub rcx, rax
+2e49: 48 89 c8                        ; mov rax, rcx
+2e4c: 48 89 f1                        ; mov rcx, rsi
+2e4f: 48 29 c1                        ; sub rcx, rax
+2e52: 48 6b c1 05                     ; imul rax, rcx, 5
+2e56: 48 83 c0 02                     ; add rax, 2
+2e5a: 31 d2                           ; xor edx, edx
+2e5c: b9 99 00 00 00                  ; mov ecx, 153
+2e61: 48 f7 f1                        ; div rcx
+2e64: 48 83 f8 0a                     ; cmp rax, 10
+2e68: 0f 8c 09 00 00 00               ; jl month_plus
+2e6e: 48 83 e8 09                     ; sub rax, 9
+2e72: e9 04 00 00 00                  ; jmp month_done
+; month_plus:
+2e77: 48 83 c0 03                     ; add rax, 3
+; month_done:
+2e7b: 49 8b 8f e0 01 00 00            ; mov rcx, [r15+0x1e0]
+2e82: 48 69 ff 90 01 00 00            ; imul rdi, rdi, 400
+2e89: 48 01 f9                        ; add rcx, rdi
+2e8c: 48 83 f8 02                     ; cmp rax, 2
+2e90: 0f 8f 03 00 00 00               ; jg year_store
+2e96: 48 ff c1                        ; inc rcx
+; year_store:
+2e99: 49 89 8f 80 01 00 00            ; mov [r15+0x180], rcx
+2ea0: e9 3b ef ff ff                  ; jmp year_ready

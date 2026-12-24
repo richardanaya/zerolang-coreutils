@@ -1,0 +1,23 @@
+{
+  "schema": "zerolang-project-v1",
+  "target": "linux-x86_64",
+  "abi": "zerolang-module-v1",
+  "ranges": [
+    {
+      "range_id": "touch_main",
+      "file_offset": 4096,
+      "capacity": 7845,
+      "used_length": 7845,
+      "allowed_edges": []
+    }
+  ],
+  "allowed_syscalls": [
+    "write",
+    "openat",
+    "close",
+    "newfstatat",
+    "utimensat",
+    "clock_gettime",
+    "exit_group"
+  ]
+}
