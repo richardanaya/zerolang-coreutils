@@ -332,6 +332,14 @@ class Asm:
             self._emit(bytes([rex, 0xC1]) + _modrm(3, 5, dst) + bytes([imm]),
                        comment or f"shr r{dst}, {imm}")
 
+    def shl_cl(self, dst, comment=""):
+        rex = 0x48 | (dst >> 3)
+        self._emit(bytes([rex, 0xD3]) + _modrm(3, 4, dst), comment or f"shl r{dst}, cl")
+
+    def shr_cl(self, dst, comment=""):
+        rex = 0x48 | (dst >> 3)
+        self._emit(bytes([rex, 0xD3]) + _modrm(3, 5, dst), comment or f"shr r{dst}, cl")
+
     def inc(self, dst, comment=""):
         rex = 0x48 | (dst >> 3)
         self._emit(bytes([rex, 0xFF]) + _modrm(3, 0, dst), comment or f"inc r{dst}")
@@ -363,6 +371,21 @@ class Asm:
 
     def syscall(self, comment="syscall"):
         self._emit(b"\x0f\x05", comment)
+
+    def lea_rip_label(self, dst, label, comment=""):
+        rex = 0x48 | ((dst >> 3) << 2)
+        off = len(self.code)
+        self._emit(bytes([rex, 0x8D]) + _modrm(0, dst, 5) + b"\x00\x00\x00\x00",
+                   comment or f"lea r{dst}, [rip+{label}]")
+        self.fixups.append(("rip_code", off + 3, off + 7, label))
+
+    def movsxd(self, dst, src, comment=""):
+        rex = 0x48 | ((dst >> 3) << 2) | (src >> 3)
+        self._emit(bytes([rex, 0x63]) + _modrm(3, dst, src), comment or f"movsxd r{dst}, e{src}")
+
+    def jmp_r(self, reg, comment=""):
+        rex = 0x48 | (reg >> 3)
+        self._emit(bytes([rex, 0xFF]) + _modrm(3, 4, reg), comment or f"jmp r{reg}")
 
     def jmp(self, label, comment=""):
         off = len(self.code)
@@ -446,12 +469,208 @@ class Asm:
     def nop(self):
         self._emit(b"\x90", "nop")
 
+    # --- 32-bit and indexed helpers used by the checksum batch ---
+    def _rex_rb(self, reg, rm, w=0):
+        r = 1 if reg >= 8 else 0
+        b = 1 if rm >= 8 else 0
+        if w or r or b:
+            return bytes([0x40 | (w << 3) | (r << 2) | b])
+        return b""
+
+    def mov32_rr(self, dst, src, comment=""):
+        self._emit(self._rex_rb(dst, src) + bytes([0x8B]) + _modrm(3, dst, src),
+                   comment or f"mov e{dst}, e{src}")
+
+    def mov32_ri(self, dst, imm, comment=""):
+        prefix = b"\x41" if dst >= 8 else b""
+        self._emit(prefix + bytes([0xB8 + (dst & 7)]) + struct.pack("<I", imm & 0xFFFFFFFF),
+                   comment or f"mov e{dst}, {imm}")
+
+    def _alu32_rr(self, opcode, dst, src, comment):
+        # ALU r/m32, r32 : rm=dst, reg=src
+        self._emit(self._rex_rb(src, dst) + bytes([opcode]) + _modrm(3, src, dst), comment)
+
+    def add32_rr(self, dst, src, comment=""):
+        self._alu32_rr(0x01, dst, src, comment or f"add e{dst}, e{src}")
+
+    def sub32_rr(self, dst, src, comment=""):
+        self._alu32_rr(0x29, dst, src, comment or f"sub e{dst}, e{src}")
+
+    def xor32_rr(self, dst, src, comment=""):
+        self._alu32_rr(0x31, dst, src, comment or f"xor e{dst}, e{src}")
+
+    def and32_rr(self, dst, src, comment=""):
+        self._alu32_rr(0x21, dst, src, comment or f"and e{dst}, e{src}")
+
+    def or32_rr(self, dst, src, comment=""):
+        self._alu32_rr(0x09, dst, src, comment or f"or e{dst}, e{src}")
+
+    def cmp32_rr(self, a, b, comment=""):
+        self._alu32_rr(0x39, a, b, comment or f"cmp e{a}, e{b}")
+
+    def _alu32_ri(self, ext, dst, imm, comment):
+        prefix = self._rex_rb(0, dst)
+        if -128 <= imm <= 127:
+            self._emit(prefix + bytes([0x83]) + _modrm(3, ext, dst) + struct.pack("<b", imm), comment)
+        else:
+            self._emit(prefix + bytes([0x81]) + _modrm(3, ext, dst) + struct.pack("<I", imm & 0xFFFFFFFF), comment)
+
+    def add32_ri(self, dst, imm, comment=""):
+        self._alu32_ri(0, dst, imm, comment or f"add e{dst}, {imm}")
+
+    def sub32_ri(self, dst, imm, comment=""):
+        self._alu32_ri(5, dst, imm, comment or f"sub e{dst}, {imm}")
+
+    def and32_ri(self, dst, imm, comment=""):
+        self._alu32_ri(4, dst, imm, comment or f"and e{dst}, {imm}")
+
+    def xor32_ri(self, dst, imm, comment=""):
+        self._alu32_ri(6, dst, imm, comment or f"xor e{dst}, {imm}")
+
+    def or32_ri(self, dst, imm, comment=""):
+        self._alu32_ri(1, dst, imm, comment or f"or e{dst}, {imm}")
+
+    def cmp32_ri(self, dst, imm, comment=""):
+        self._alu32_ri(7, dst, imm, comment or f"cmp e{dst}, {imm}")
+
+    def not32(self, dst, comment=""):
+        self._emit(self._rex_rb(0, dst) + bytes([0xF7]) + _modrm(3, 2, dst), comment or f"not e{dst}")
+
+    def not64(self, dst, comment=""):
+        rex = 0x48 | (dst >> 3)
+        self._emit(bytes([rex, 0xF7]) + _modrm(3, 2, dst), comment or f"not r{dst}")
+
+    def and_rr(self, dst, src, comment=""):
+        rex = 0x48 | ((src >> 3) << 2) | (dst >> 3)
+        self._emit(bytes([rex, 0x21]) + _modrm(3, src, dst), comment or f"and r{dst}, r{src}")
+
+    def rol32_ri(self, dst, imm, comment=""):
+        self._emit(self._rex_rb(0, dst) + bytes([0xC1]) + _modrm(3, 0, dst) + bytes([imm & 31]),
+                   comment or f"rol e{dst}, {imm}")
+
+    def ror32_ri(self, dst, imm, comment=""):
+        self._emit(self._rex_rb(0, dst) + bytes([0xC1]) + _modrm(3, 1, dst) + bytes([imm & 31]),
+                   comment or f"ror e{dst}, {imm}")
+
+    def shl32_ri(self, dst, imm, comment=""):
+        if imm == 1:
+            self._emit(self._rex_rb(0, dst) + bytes([0xD1]) + _modrm(3, 4, dst), comment or f"shl e{dst}, 1")
+        else:
+            self._emit(self._rex_rb(0, dst) + bytes([0xC1]) + _modrm(3, 4, dst) + bytes([imm & 31]),
+                       comment or f"shl e{dst}, {imm}")
+
+    def shr32_ri(self, dst, imm, comment=""):
+        if imm == 1:
+            self._emit(self._rex_rb(0, dst) + bytes([0xD1]) + _modrm(3, 5, dst), comment or f"shr e{dst}, 1")
+        else:
+            self._emit(self._rex_rb(0, dst) + bytes([0xC1]) + _modrm(3, 5, dst) + bytes([imm & 31]),
+                       comment or f"shr e{dst}, {imm}")
+
+    def rol64_ri(self, dst, imm, comment=""):
+        rex = 0x48 | (dst >> 3)
+        self._emit(bytes([rex, 0xC1]) + _modrm(3, 0, dst) + bytes([imm & 63]),
+                   comment or f"rol r{dst}, {imm}")
+
+    def ror64_ri(self, dst, imm, comment=""):
+        rex = 0x48 | (dst >> 3)
+        self._emit(bytes([rex, 0xC1]) + _modrm(3, 1, dst) + bytes([imm & 63]),
+                   comment or f"ror r{dst}, {imm}")
+
+    def bswap32(self, dst, comment=""):
+        prefix = b"\x41" if dst >= 8 else b""
+        self._emit(prefix + bytes([0x0F, 0xC8 + (dst & 7)]), comment or f"bswap e{dst}")
+
+    def bswap64(self, dst, comment=""):
+        rex = 0x48 | (dst >> 3)
+        self._emit(bytes([rex, 0x0F, 0xC8 + (dst & 7)]), comment or f"bswap r{dst}")
+
+    def _emit_mem(self, opcode_prefix: bytes, reg, base, disp=0, index=None, scale=1, w=1, comment=""):
+        # opcode_prefix includes mandatory prefixes and opcode bytes, not REX.
+        r = 1 if reg >= 8 else 0
+        x = 1 if index is not None and index >= 8 else 0
+        b = 1 if base >= 8 else 0
+        rex = b""
+        if w or r or x or b:
+            rex = bytes([0x40 | (w << 3) | (r << 2) | (x << 1) | b])
+        rm = base & 7
+        use_sib = index is not None or rm == 4
+        if use_sib:
+            idx = 4 if index is None else (index & 7)
+            sc = {1: 0, 2: 1, 4: 2, 8: 3}[scale]
+            sib = bytes([(sc << 6) | (idx << 3) | rm])
+        else:
+            sib = b""
+        if disp == 0 and (base & 7) != 5:
+            mod = 0
+            extra = b""
+        elif -128 <= disp <= 127:
+            mod = 1
+            extra = struct.pack("<b", disp)
+        else:
+            mod = 2
+            extra = struct.pack("<i", disp)
+        modrm_rm = 4 if use_sib else rm
+        self._emit(rex + opcode_prefix + _modrm(mod, reg, modrm_rm) + sib + extra, comment)
+
+    def load32(self, dst, base, disp=0, comment=""):
+        # 32-bit load zero-extends into the 64-bit register.
+        self._emit_mem(b"\x8B", dst, base, disp, w=0, comment=comment or f"mov e{dst}, [r{base}+{disp}]")
+
+    def store32(self, base, src, disp=0, comment=""):
+        self._emit_mem(b"\x89", src, base, disp, w=0, comment=comment or f"mov [r{base}+{disp}], e{src}")
+
+    def load32_idx(self, dst, base, index, scale=1, disp=0, comment=""):
+        self._emit_mem(b"\x8B", dst, base, disp, index, scale, w=0,
+                       comment=comment or f"mov e{dst}, [r{base}+r{index}*{scale}+{disp}]")
+
+    def store32_idx(self, base, index, src, scale=1, disp=0, comment=""):
+        self._emit_mem(b"\x89", src, base, disp, index, scale, w=0,
+                       comment=comment or f"mov [r{base}+r{index}*{scale}+{disp}], e{src}")
+
+    def load8_idx(self, dst, base, index, scale=1, disp=0, comment=""):
+        self._emit_mem(b"\x0F\xB6", dst, base, disp, index, scale, w=1,
+                       comment=comment or f"movzx r{dst}, byte [r{base}+r{index}*{scale}+{disp}]")
+
+    def store8_idx(self, base, index, src, scale=1, disp=0, comment=""):
+        # src is a low-8 register number. Force REX when src is spl/bpl/sil/dil or r8+.
+        self._emit_mem(b"\x88", src, base, disp, index, scale, w=0,
+                       comment=comment or f"mov [r{base}+r{index}*{scale}+{disp}], r{src}b")
+
+    def load64_idx(self, dst, base, index, scale=1, disp=0, comment=""):
+        self._emit_mem(b"\x8B", dst, base, disp, index, scale, w=1,
+                       comment=comment or f"mov r{dst}, [r{base}+r{index}*{scale}+{disp}]")
+
+    def store64_idx(self, base, index, src, scale=1, disp=0, comment=""):
+        self._emit_mem(b"\x89", src, base, disp, index, scale, w=1,
+                       comment=comment or f"mov [r{base}+r{index}*{scale}+{disp}], r{src}")
+
+    def lea_idx(self, dst, base, index, scale=1, disp=0, comment=""):
+        self._emit_mem(b"\x8D", dst, base, disp, index, scale, w=1,
+                       comment=comment or f"lea r{dst}, [r{base}+r{index}*{scale}+{disp}]")
+
+    def add64_mem(self, base, src, disp=0, comment=""):
+        self._emit_mem(b"\x01", src, base, disp, w=1, comment=comment or f"add [r{base}+{disp}], r{src}")
+
+    def xor32_mem(self, base, src, disp=0, comment=""):
+        self._emit_mem(b"\x31", src, base, disp, w=0, comment=comment or f"xor [r{base}+{disp}], e{src}")
+
     def resolve(self):
         for kind, at, end, target in self.fixups:
             if kind == "rel32":
                 if target not in self.labels:
                     raise ValueError(f"missing label {target}")
                 rel = self.labels[target] - end
+                self.code[at:at + 4] = struct.pack("<i", rel)
+            elif kind == "rip_code":
+                if target not in self.labels:
+                    raise ValueError(f"missing label {target}")
+                rel = self.labels[target] - end
+                self.code[at:at + 4] = struct.pack("<i", rel)
+            elif kind == "vtable":
+                base, dest = target
+                if dest not in self.labels or base not in self.labels:
+                    raise ValueError(f"missing vtable label {dest}")
+                rel = self.labels[dest] - self.labels[base]
                 self.code[at:at + 4] = struct.pack("<i", rel)
             elif kind == "rip":
                 if target not in self.str_labels:

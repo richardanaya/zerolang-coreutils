@@ -37,6 +37,16 @@ tests_for() {
     sleep) echo "misc/sleep.sh" ;;
     readlink) echo "readlink/can-e.sh readlink/can-f.sh readlink/can-m.sh readlink/multi.sh readlink/readlink-fp-loop.sh readlink/readlink-root.sh readlink/rl-1.sh" ;;
     mktemp) echo "misc/mktemp.pl" ;;
+    md5sum) echo "cksum/md5sum.pl cksum/md5sum-bsd.sh cksum/md5sum-newline.pl cksum/md5sum-parallel.sh" ;;
+    sha1sum) echo "cksum/sha1sum.pl cksum/sha1sum-vec.pl" ;;
+    sha224sum) echo "cksum/sha224sum.pl" ;;
+    sha256sum) echo "cksum/sha256sum.pl" ;;
+    sha384sum) echo "cksum/sha384sum.pl" ;;
+    sha512sum) echo "cksum/sha512sum.pl" ;;
+    b2sum) echo "cksum/b2sum.sh" ;;
+    cksum) echo "cksum/cksum.sh cksum/cksum-a.sh cksum/cksum-c.sh cksum/cksum-base64.pl cksum/cksum-raw.sh cksum/sm3sum.pl" ;;
+    sum) echo "cksum/sum.pl cksum/sum-sysv.sh" ;;
+    basenc) echo "misc/basenc.pl" ;;
     *) echo "" ;;
   esac
 }
@@ -172,7 +182,7 @@ run_util() {
     if [ -x "$ROOT/build/true" ]; then cp "$ROOT/build/true" "$suite/src/true"; chmod +x "$suite/src/true"; fi
     if [ -x "$ROOT/build/false" ]; then cp "$ROOT/build/false" "$suite/src/false"; chmod +x "$suite/src/false"; fi
   fi
-  ln -sf "$(command -v printf)" "$suite/src/printf"
+  ln -sf /usr/bin/printf "$suite/src/printf"
   built_programs="$util printf getlimits truncate true false"
   case "$util" in
     mkdir)
@@ -188,6 +198,20 @@ run_util() {
       # A real pwd binary. A symlink to a shell builtin wrapper can loop.
       ln -sf /bin/pwd "$suite/src/pwd"
       built_programs="readlink pwd printf getlimits"
+      ;;
+    cksum)
+      link_helper "$suite" shuf
+      link_helper "$suite" date
+      link_helper "$suite" od
+      built_programs="cksum shuf date od printf getlimits"
+      ;;
+    b2sum)
+      # b2sum.sh also runs `cksum -a blake2b` and starts with print_ver_ cksum.
+      if [ -x "$ROOT/build/cksum" ]; then
+        cp "$ROOT/build/cksum" "$suite/src/cksum"
+        chmod +x "$suite/src/cksum"
+        built_programs="b2sum cksum printf getlimits"
+      fi
       ;;
   esac
   cat > "$suite/src/getlimits" << 'EOF'

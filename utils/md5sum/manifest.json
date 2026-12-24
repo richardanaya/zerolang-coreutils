@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/md5sum",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:ea4fc559c85b0d521bd81686881b228461cc872775fc161b235877f8ef7d5e8f",
+    "project.json": "sha256:fee2405b9c2e0c4f83007ef9ae4209831c882e2046691c2fa8ec05202cd7cb85",
+    "src/x86_64/md5sum.hex": "sha256:51e1e7272268011721144481139140ae5535f084efd3f5bcc30c26d09e798949",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:18c67bace7f85d92540e92b21fc7a7aed72fc240f1bcdafa49ada4587f95cc0d",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}
