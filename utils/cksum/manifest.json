@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/cksum",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:b2816257888f84f5e35f12dc4a0dc01934cfb9fd9ea8c945f400a5217408debb",
+    "project.json": "sha256:4e924d6ed7407e8df75d4e9f081179b5c683cd89cd3ab88821853ee88c56b651",
+    "src/x86_64/cksum.hex": "sha256:f0d7de50eb2f0a8d6d3f751cdb8edb617d7ab451c9d67550cff1d345cec561fa",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:1ad2e7e724e5b9e2159af0a094c142a1f9d0fd3c947ad1901d3f996c8bac5012",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/basenc",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:32ab587d4d41ea76439ea3c18b75b9f43efd832202315beb3103c98a80a0f52e",
+    "project.json": "sha256:868a0d658c8be69dcc03e09696f4d76f4fce09f5c4917d8b2aae6b7f97e7c9a6",
+    "src/x86_64/basenc.hex": "sha256:698cb167f792ead8f651785967bb4461509e80b88417a57433ff196656f2b22f",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:a8efafc3b5d68506c8791b628e83403b8e2c89703e5b3483abc744f2a3c6c615",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

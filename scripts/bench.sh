@@ -349,6 +349,149 @@ if [ "$is_sys" -eq 1 ]; then
   exit 0
 fi
 
+checksum_utils="cksum sum md5sum sha1sum sha224sum sha256sum sha384sum sha512sum b2sum basenc"
+is_checksum=0
+if [ "$UTIL" = checksum ] || [ "$UTIL" = checksum-encoding ]; then
+  is_checksum=1
+else
+  for u in $checksum_utils; do
+    if [ "$UTIL" = "$u" ]; then is_checksum=1; fi
+  done
+fi
+
+if [ "$is_checksum" -eq 1 ]; then
+  mkdir -p "$DEPS" "$WORK" "$ROOT/benchmarks"
+  if [ ! -x "$UUTILS" ]; then
+    archive="$DEPS/coreutils-$UUTILS_VERSION-x86_64-unknown-linux-musl.tar.gz"
+    url="https://github.com/uutils/coreutils/releases/download/$UUTILS_VERSION/coreutils-$UUTILS_VERSION-x86_64-unknown-linux-musl.tar.gz"
+    if [ ! -f "$archive" ]; then curl -fsSL "$url" -o "$archive"; fi
+    tar -xzf "$archive" -C "$DEPS"
+  fi
+  if [ ! -x "$HYPERFINE" ]; then
+    archive="$DEPS/hyperfine-v$HYPERFINE_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+    url="https://github.com/sharkdp/hyperfine/releases/download/v$HYPERFINE_VERSION/hyperfine-v$HYPERFINE_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+    if [ ! -f "$archive" ]; then curl -fsSL "$url" -o "$archive"; fi
+    tar -xzf "$archive" -C "$DEPS"
+  fi
+
+  DATA="$WORK/checksum-16m.bin"
+  python3 - "$DATA" << 'PY'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+path.write_bytes(bytes(range(256)) * (16 * 1024 * 1024 // 256))
+PY
+
+  REPORT="$ROOT/benchmarks/checksum-encoding.md"
+  {
+    echo "# Checksum and encoding benchmarks"
+    echo
+    echo "ZeroLang binaries compared with GNU coreutils 9.4 and Rust uutils/coreutils."
+    echo "Startup timings use \`--version\`. Throughput hashes or encodes a 16 MiB binary file, with stdout sent to \`/dev/null\`."
+    echo "Digest and encoding output was checked against GNU and uutils before timing. \`--help\` and \`--version\` text is implementation-specific and is not part of that check."
+    echo
+    echo "- host: $(uname -srm)"
+    echo "- cpu: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ //')"
+    echo "- cpus: $(nproc)"
+    echo "- gnu: $(/usr/bin/sha256sum --version | head -1)"
+    echo "- uutils: $("$UUTILS" sha256sum --version | head -1)"
+    echo
+    echo "| Utility | GNU bytes | ZeroLang bytes |"
+    echo "| --- | ---: | ---: |"
+  } > "$REPORT"
+
+  run_list=$checksum_utils
+  if [ "$UTIL" != checksum ] && [ "$UTIL" != checksum-encoding ]; then
+    run_list=$UTIL
+  fi
+
+  for u in $run_list; do
+    zl="$ROOT/build/$u"
+    gnu="/usr/bin/$u"
+    if [ ! -x "$zl" ]; then echo "missing $zl; run scripts/build.sh $u" >&2; exit 1; fi
+    if [ ! -x "$gnu" ]; then echo "missing $gnu" >&2; exit 1; fi
+    echo "| $u | $(wc -c < "$gnu") | $(wc -c < "$zl") |" >> "$REPORT"
+    if [ "$u" = basenc ]; then
+      zl_out=$("$zl" --base64 "$DATA")
+      gnu_out=$("$gnu" --base64 "$DATA")
+      uu_out=$("$UUTILS" basenc --base64 "$DATA")
+    else
+      zl_out=$("$zl" "$DATA")
+      gnu_out=$("$gnu" "$DATA")
+      uu_out=$("$UUTILS" "$u" "$DATA")
+    fi
+    if [ "$zl_out" != "$gnu_out" ]; then
+      echo "output mismatch for $u" >&2
+      echo "GNU: $gnu_out" >&2
+      echo "ZeroLang: $zl_out" >&2
+      exit 1
+    fi
+    if [ "$uu_out" != "$gnu_out" ]; then
+      echo "uutils $u differs from GNU; timing it anyway" >&2
+    fi
+  done
+
+  {
+    echo
+    echo "uutils \`coreutils\` multi-call binary: $(wc -c < "$UUTILS") bytes."
+    echo
+    echo "## Startup"
+    echo
+    echo "Each command is the utility invoked with \`--version\`."
+    echo
+  } >> "$REPORT"
+
+  for u in $run_list; do
+    zl="$ROOT/build/$u"
+    gnu="/usr/bin/$u"
+    echo "benchmark startup $u"
+    "$HYPERFINE" --warmup 2 --min-runs 8 --style none --ignore-failure \
+      --export-markdown "$WORK/ck-$u-startup.md" \
+      -n GNU -n ZeroLang -n uutils \
+      "$gnu --version" \
+      "$zl --version" \
+      "$UUTILS $u --version"
+    {
+      echo "### $u"
+      echo
+      cat "$WORK/ck-$u-startup.md"
+      echo
+    } >> "$REPORT"
+  done
+
+  {
+    echo "## Throughput, 16 MiB"
+    echo
+  } >> "$REPORT"
+
+  for u in $run_list; do
+    zl="$ROOT/build/$u"
+    gnu="/usr/bin/$u"
+    echo "benchmark throughput $u"
+    if [ "$u" = basenc ]; then
+      gnu_cmd="$gnu --base64 $DATA > /dev/null"
+      zl_cmd="$zl --base64 $DATA > /dev/null"
+      uu_cmd="$UUTILS basenc --base64 $DATA > /dev/null"
+    else
+      gnu_cmd="$gnu $DATA > /dev/null"
+      zl_cmd="$zl $DATA > /dev/null"
+      uu_cmd="$UUTILS $u $DATA > /dev/null"
+    fi
+    "$HYPERFINE" --warmup 2 --min-runs 8 --style none --shell=default \
+      --export-markdown "$WORK/ck-$u-throughput.md" \
+      -n GNU -n ZeroLang -n uutils \
+      "$gnu_cmd" "$zl_cmd" "$uu_cmd"
+    {
+      echo "### $u"
+      echo
+      cat "$WORK/ck-$u-throughput.md"
+      echo
+    } >> "$REPORT"
+  done
+
+  echo "wrote $REPORT"
+  exit 0
+fi
+
 case "$UTIL" in
   cat|head|tac|tr|cut|uniq|nl|seq|base64|base32)
     exec "$ROOT/scripts/bench-text.sh" "$UTIL"
