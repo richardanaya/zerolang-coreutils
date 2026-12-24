@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/stdbuf",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:0ace49cb9fc985c089ebe089e674bfe6a4e39a0d6af55185f7492f03fcce449d",
+    "project.json": "sha256:6063fc145cd323db41200d4de262fdaba83fa92049ff28e861832a6d9ff84d1c",
+    "src/x86_64/stdbuf.hex": "sha256:3b0e285f9653aacf767fce0e9586c790c38abe9ffa9b7f03ba0e3c468a22ff37",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:570c472575a62eeccc7c8e587d3314e839dfc33107750fc2b1fe83dece64db98",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

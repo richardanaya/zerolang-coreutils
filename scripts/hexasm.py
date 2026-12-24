@@ -145,7 +145,8 @@ class Asm:
         rex = 0x48 | ((dst >> 3) << 2) | (base >> 3)
         # rsp and r12 need a SIB byte; without it the displacement is decoded as SIB.
         sib = b"\x24" if (base & 7) == 4 else b""
-        if disp == 0 and (base & 7) != 5:
+        rm = base & 7
+        if disp == 0 and rm != 5:
             self._emit(bytes([rex, 0x8D]) + _modrm(0, dst, base) + sib,
                        comment or f"lea r{dst}, [r{base}]")
         elif -128 <= disp <= 127:
@@ -311,6 +312,19 @@ class Asm:
         # TEST r/m64, r64 (85): rm=a, reg=b
         rex = 0x48 | ((b >> 3) << 2) | (a >> 3)
         self._emit(bytes([rex, 0x85]) + _modrm(3, b, a), comment or f"test r{a}, r{b}")
+
+    def test_ri(self, reg, imm, comment=""):
+        rex = 0x48 | (reg >> 3)
+        self._emit(bytes([rex, 0xF7]) + _modrm(3, 0, reg) + struct.pack("<i", imm),
+                   comment or f"test r{reg}, {imm}")
+
+    def sar_ri(self, dst, imm, comment=""):
+        rex = 0x48 | (dst >> 3)
+        if imm == 1:
+            self._emit(bytes([rex, 0xD1]) + _modrm(3, 7, dst), comment or f"sar r{dst}, 1")
+        else:
+            self._emit(bytes([rex, 0xC1]) + _modrm(3, 7, dst) + bytes([imm]),
+                       comment or f"sar r{dst}, {imm}")
 
     def test8(self, reg, comment=""):
         if reg == RAX:
@@ -703,6 +717,11 @@ class Asm:
             extra = struct.pack("<i", disp)
         modrm_rm = 4 if use_sib else rm
         self._emit(rex + opcode_prefix + _modrm(mod, reg, modrm_rm) + sib + extra, comment)
+
+    def load16(self, dst, base, disp=0, comment=""):
+        # movzx r64, word [base+disp]
+        self._emit_mem(b"\x0F\xB7", dst, base, disp, w=1,
+                       comment=comment or f"movzx r{dst}, word [r{base}+{disp}]")
 
     def load32(self, dst, base, disp=0, comment=""):
         # 32-bit load zero-extends into the 64-bit register.

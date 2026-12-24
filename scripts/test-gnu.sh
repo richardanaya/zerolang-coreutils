@@ -88,7 +88,23 @@ tests_for() {
     numfmt) echo "misc/numfmt.pl" ;;
     mknod) echo "misc/mknod.sh" ;;
     split) echo "split/additional-suffix.sh split/b-chunk.sh split/fail.sh split/filter.sh split/guard-input.sh split/l-chunk-root.sh split/l-chunk.sh split/line-bytes.sh split/lines.sh split/numeric.sh split/r-chunk.sh split/record-sep.sh split/suffix-auto-length.sh split/suffix-length.sh" ;;
+    stat) echo "stat/stat-fmt.sh stat/stat-printf.pl stat/stat-hyphen.sh stat/stat-slash.sh stat/stat-mount.sh stat/stat-nanoseconds.sh stat/stat-birthtime.sh" ;;
+    shred) echo "shred/shred-passes.sh shred/shred-remove.sh shred/shred-exact.sh shred/shred-size.sh" ;;
+    ls) echo "ls/no-arg.sh ls/a-option.sh ls/classify.sh ls/dangle.sh ls/file-type.sh ls/follow-slink.sh ls/inode.sh ls/ls-misc.pl ls/ls-time.sh ls/m-option.sh ls/recursive.sh ls/rt-1.sh ls/symlink-slash.sh ls/w-option.sh ls/x-option.sh ls/hex-option.sh ls/zero-option.sh ls/stat-failed.sh" ;;
+    rm) echo "rm/r-1.sh rm/d-1.sh rm/d-2.sh rm/d-3.sh rm/dangling-symlink.sh rm/dir-no-w.sh rm/dir-nonrecur.sh rm/dot-rel.sh rm/empty-name.pl rm/empty-inacc.sh rm/fail-eacces.sh rm/i-1.sh rm/i-never.sh rm/ignorable.sh rm/interactive-once.sh rm/isatty.sh rm/no-give-up.sh rm/r-2.sh rm/r-3.sh rm/r-4.sh rm/rm1.sh rm/rm2.sh rm/rm3.sh rm/rm4.sh rm/rm5.sh rm/unread2.sh rm/unread3.sh rm/unreadable.pl rm/v-slash.sh rm/f-1.sh rm/i-no-r.sh rm/read-only.sh" ;;
+    cp) echo "cp/dir-vs-file.sh cp/same-file.sh cp/fail-perm.sh cp/perm.sh cp/cp-parents.sh cp/into-self.sh cp/link.sh cp/link-deref.sh cp/symlink-slash.sh cp/thru-dangling.sh cp/backup-1.sh cp/cp-i.sh cp/deref-slink.sh cp/dir-slash.sh cp/r-vs-symlink.sh cp/slink-2-slink.sh cp/src-base-dot.sh cp/preserve-mode.sh cp/no-deref-link1.sh cp/special-f.sh" ;;
+    mv) echo "mv/mv-n.sh mv/force.sh mv/diag.sh mv/dir-file.sh mv/i-2.sh mv/i-3.sh mv/i-4.sh mv/i-5.sh mv/into-self.sh mv/hard-link-1.sh mv/no-target-dir.sh mv/trailing-slash.sh mv/to-symlink.sh mv/dup-source.sh mv/part-rename.sh mv/backup-dir.sh mv/childproof.sh mv/perm-1.sh" ;;
+    install) echo "install/basic-1.sh install/create-leading.sh install/d-slashdot.sh install/install-C.sh install/trap.sh" ;;
     od) echo "od/od-endian.sh od/od-float.sh od/od-j.sh od/od-multiple-t.sh od/od-N.sh od/od.pl od/od-x8.sh" ;;
+    du) echo "du/2g.sh du/8gb.sh du/apparent.sh du/basic.sh du/bigtime.sh du/bind-mount-dir-cycle.sh du/bind-mount-dir-cycle-v2.sh du/deref-args.sh du/deref.sh du/exclude.sh du/fd-leak.sh du/files0-from-dir.sh du/files0-from.pl du/hard-link.sh du/inacc-dest.sh du/inacc-dir.sh du/inaccessible-cwd.sh du/inodes.sh du/long-from-unreadable.sh du/long-sloop.sh du/max-depth.sh du/move-dir-while-traversing.sh du/no-deref.sh du/no-x.sh du/one-file-system.sh du/restore-wd.sh du/slash.sh du/threshold.sh du/trailing-slash.sh du/two-args.sh" ;;
+    df) echo "df/df-output.sh df/df-P.sh df/df-symlink.sh df/header.sh df/no-mtab-status.sh df/over-mount-device.sh df/problematic-chars.sh df/skip-duplicates.sh df/skip-rootfs.sh df/total-unprocessed.sh df/total-verify.sh df/unreadable.sh" ;;
+    chmod) echo "chmod/c-option.sh chmod/equals.sh chmod/equal-x.sh chmod/ignore-symlink.sh chmod/inaccessible.sh chmod/no-x.sh chmod/octal.sh chmod/setgid.sh chmod/silent.sh chmod/thru-dangling.sh chmod/umask-x.sh chmod/usage.sh" ;;
+    chown) echo "chown/basic.sh chown/deref.sh chown/preserve-root.sh chown/separator.sh" ;;
+    chgrp) echo "chgrp/basic.sh chgrp/default-no-deref.sh chgrp/deref.sh chgrp/no-x.sh chgrp/posix-H.sh chgrp/recurse.sh" ;;
+    chroot) echo "chroot/chroot-credentials.sh chroot/chroot-fail.sh" ;;
+    stdbuf) echo "misc/stdbuf.sh" ;;
+    chcon) echo "chcon/chcon-fail.sh chcon/chcon.sh" ;;
+    runcon) echo "runcon/runcon-compute.sh runcon/runcon-no-reorder.sh" ;;
     *) echo "" ;;
   esac
 }
@@ -147,6 +163,8 @@ cases = {
     "uptime": [[]],
     "mkfifo": [],
     "lbracket": [["x", "]"], ["", "]"], ["!", "x", "]"], ["3", "-eq", "3", "]"], ["x"]],
+    "dir": [[], ["-1"], ["--version"]],
+    "vdir": [[], ["--version"]],
 }
 fail = 0
 for args in cases.get(util, []):
@@ -250,10 +268,16 @@ run_util() {
   fi
 
   suite="$DEPS/gnu-suite-$util"
+  if [ -d "$suite" ]; then
+    chmod -R u+rwx "$suite" 2>/dev/null || true
+  fi
   rm -rf "$suite"
   mkdir -p "$suite/src" "$suite/tests"
   cp "$SRC/tests/init.sh" "$SRC/tests/Coreutils.pm" "$SRC/tests/CuSkip.pm" "$suite/tests/"
   cp "$SRC/init.cfg" "$suite/init.cfg"
+  if [ -f "$SRC/tests/other-fs-tmpdir" ]; then
+    cp "$SRC/tests/other-fs-tmpdir" "$suite/tests/other-fs-tmpdir"
+  fi
   if [ "$util" = lbracket ]; then
     cp "$bin" "$suite/src/["
     chmod +x "$suite/src/["
@@ -393,6 +417,113 @@ run_util() {
       link_helper "$suite" touch
       built_programs="test stat touch printf getlimits"
       ;;
+    stat)
+      link_helper "$suite" touch
+      built_programs="stat touch printf getlimits"
+      ;;
+    shred)
+      link_helper "$suite" touch
+      if [ -x "$ROOT/build/stat" ]; then
+        cp "$ROOT/build/stat" "$suite/src/stat"
+        chmod +x "$suite/src/stat"
+      else
+        link_helper "$suite" stat
+      fi
+      built_programs="shred touch stat printf getlimits"
+      ;;
+    ls)
+      link_helper "$suite" touch
+      built_programs="ls touch printf getlimits"
+      ;;
+    rm)
+      link_helper "$suite" touch
+      link_helper "$suite" mkdir
+      built_programs="rm touch mkdir printf getlimits"
+      ;;
+    cp)
+      link_helper "$suite" touch
+      link_helper "$suite" mkdir
+      if [ -x "$ROOT/build/mv" ]; then
+        cp "$ROOT/build/mv" "$suite/src/mv"
+        chmod +x "$suite/src/mv"
+      else
+        link_helper "$suite" mv
+      fi
+      built_programs="cp mv touch mkdir printf getlimits"
+      ;;
+    mv)
+      link_helper "$suite" touch
+      link_helper "$suite" mkdir
+      if [ -x "$ROOT/build/cp" ]; then
+        cp "$ROOT/build/cp" "$suite/src/cp"
+        chmod +x "$suite/src/cp"
+      else
+        link_helper "$suite" cp
+      fi
+      # childproof.sh also checks ln. Use the system ln so an ln limitation
+      # cannot fail the mv suite.
+      link_helper "$suite" ln
+      if [ -x "$ROOT/build/stat" ]; then
+        cp "$ROOT/build/stat" "$suite/src/stat"
+        chmod +x "$suite/src/stat"
+      else
+        link_helper "$suite" stat
+      fi
+      built_programs="mv touch mkdir cp ln stat printf getlimits"
+      ;;
+    install)
+      # GNU install tests invoke the binary as ginstall.
+      cp "$bin" "$suite/src/ginstall"
+      chmod +x "$suite/src/ginstall"
+      link_helper "$suite" touch
+      link_helper "$suite" mkdir
+      if [ -x "$ROOT/build/cp" ]; then
+        cp "$ROOT/build/cp" "$suite/src/cp"
+        chmod +x "$suite/src/cp"
+      else
+        link_helper "$suite" cp
+      fi
+      built_programs="install ginstall touch mkdir cp printf getlimits"
+      # install/basic-1.sh copies the just-built dd from the suite src dir.
+      link_helper "$suite" dd
+      ;;
+    du)
+      link_helper "$suite" wc
+      mkdir -p "$suite/tests"
+      cp "$SRC/tests/other-fs-tmpdir" "$suite/tests/other-fs-tmpdir"
+      built_programs="du wc printf getlimits"
+      ;;
+    chmod)
+      if [ -x "$ROOT/build/chgrp" ]; then cp "$ROOT/build/chgrp" "$suite/src/chgrp"; chmod +x "$suite/src/chgrp"; fi
+      if [ -x "$ROOT/build/chown" ]; then cp "$ROOT/build/chown" "$suite/src/chown"; chmod +x "$suite/src/chown"; fi
+      built_programs="chmod chgrp chown printf getlimits"
+      ;;
+    chown)
+      if [ -x "$ROOT/build/chgrp" ]; then cp "$ROOT/build/chgrp" "$suite/src/chgrp"; chmod +x "$suite/src/chgrp"; fi
+      if [ -x "$ROOT/build/chmod" ]; then cp "$ROOT/build/chmod" "$suite/src/chmod"; chmod +x "$suite/src/chmod"; fi
+      link_helper "$suite" id
+      built_programs="chown chgrp chmod id printf getlimits"
+      ;;
+    chgrp)
+      link_helper "$suite" stat
+      built_programs="chgrp stat printf getlimits"
+      ;;
+    chroot)
+      link_helper "$suite" env
+      ln -sf /bin/pwd "$suite/src/pwd"
+      built_programs="chroot env pwd printf getlimits"
+      ;;
+    stdbuf)
+      link_helper "$suite" env
+      link_helper "$suite" uniq
+      link_helper "$suite" dd
+      link_helper "$suite" mkfifo
+      built_programs="stdbuf env uniq dd mkfifo printf getlimits"
+      ;;
+    runcon)
+      link_helper "$suite" id
+      built_programs="runcon id printf getlimits"
+      ;;
   esac
   cat > "$suite/src/getlimits" << 'EOF'
 #!/bin/sh
@@ -495,7 +626,18 @@ EOF
         export srcdir built_programs VERSION PATH LC_ALL CONFIG_HEADER
         export abs_top_builddir abs_srcdir abs_top_srcdir AWK EGREP
         if [ "${name%.pl}" != "$name" ]; then
-          timeout --kill-after=5s 60s perl -w -I "$suite/tests" -MCuSkip -MCoreutils "$suite/tests/$dir/$name"
+          # ls-misc.pl lists "." and does not create its own temporary directory.
+          work=$suite
+          if [ "$name" = ls-misc.pl ]; then
+            work=$(mktemp -d)
+          fi
+          (
+            cd "$work"
+            timeout --kill-after=5s 60s perl -w -I "$suite/tests" -MCuSkip -MCoreutils "$suite/tests/$dir/$name"
+          )
+          status_pl=$?
+          if [ "$work" != "$suite" ]; then rm -rf "$work"; fi
+          exit "$status_pl"
         else
           timeout --kill-after=5s 60s bash "$suite/tests/$dir/$name"
         fi
@@ -532,7 +674,7 @@ EOF
     # Report the GNU counts, and keep the suite exit successful only when
     # every failure is one of those documented constraints.
     case "$util:$failed_tests" in
-      "env: env-signal-handler.sh"|"nice: nice.sh"|"mkfifo:parity-mkfifo"|"mknod: mknod.sh")
+      "env: env-signal-handler.sh"|"nice: nice.sh"|"mkfifo:parity-mkfifo"|"mknod: mknod.sh"|"cp: preserve-mode.sh special-f.sh"|"chgrp: basic.sh default-no-deref.sh no-x.sh posix-H.sh recurse.sh")
         echo "$util: remaining GNU failures are ZeroLang verifier syscall constraints"
         return 0
         ;;

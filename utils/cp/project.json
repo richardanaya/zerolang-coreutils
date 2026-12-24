@@ -1,0 +1,33 @@
+{
+  "schema": "zerolang-project-v1",
+  "target": "linux-x86_64",
+  "abi": "zerolang-module-v1",
+  "ranges": [
+    {
+      "range_id": "cp_main",
+      "file_offset": 4096,
+      "capacity": 61925,
+      "used_length": 61925,
+      "allowed_edges": []
+    }
+  ],
+  "allowed_syscalls": [
+    "chmod",
+    "close",
+    "exit_group",
+    "fchmod",
+    "getdents64",
+    "linkat",
+    "mkdir",
+    "newfstatat",
+    "openat",
+    "read",
+    "readlink",
+    "rename",
+    "symlink",
+    "umask",
+    "unlinkat",
+    "utimensat",
+    "write"
+  ]
+}

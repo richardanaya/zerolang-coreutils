@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/chroot",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:9a3b4f33ac756ac037aac19954c4128808e10f32897a44775ead8d887c77e617",
+    "project.json": "sha256:d1554a32670595e495ac2e06a58ed8d694d7f8d49640b1864d7340d46c38e4c8",
+    "src/x86_64/chroot.hex": "sha256:f0e085417b9725bd2d326a5cb07c860f9252cfd2ea3a1036f0f696e370ba2322",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:4b806ed75d2f71455650fbba81ddc5fd6c23b8cf4c80a33a2285898a61ec04d6",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}
