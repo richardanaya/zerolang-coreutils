@@ -8,8 +8,8 @@ GNU binaries are the system coreutils 9.4 programs. uutils is the 0.13.0 musl mu
 
 | Utility | Workload | GNU | ZeroLang | uutils | ZeroLang size |
 | --- | --- | ---: | ---: | ---: | ---: |
-| cat | startup | 798.3 ± 82.9 µs | 505.9 ± 65.3 µs | 1465.9 ± 129.2 µs | 10253 bytes |
-| cat | copy 32 MiB text | 3.4 ± 0.3 ms | 3.7 ± 0.7 ms | 2.8 ± 0.4 ms | 10253 bytes |
+| cat | startup | 798.3 ± 82.9 µs | 505.9 ± 65.3 µs | 1465.9 ± 129.2 µs | 10842 bytes |
+| cat | copy 32 MiB text | 3.4 ± 0.3 ms | 3.7 ± 0.7 ms | 2.8 ± 0.4 ms | 10842 bytes |
 | head | startup | 775.9 ± 68.7 µs | 494.8 ± 62.1 µs | 1525.3 ± 127.2 µs | 10896 bytes |
 | head | first 16 MiB | 3.1 ± 0.3 ms | 1.9 ± 0.2 ms | 2.1 ± 0.3 ms | 10896 bytes |
 | tac | startup | 770.5 ± 63.9 µs | 513.9 ± 57.1 µs | 1422.2 ± 161.5 µs | 9310 bytes |

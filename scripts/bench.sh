@@ -492,6 +492,256 @@ PY
   exit 0
 fi
 
+file_proc_utils="env nice nohup timeout truncate ln mkfifo mknod split od"
+is_file_proc=0
+if [ "$UTIL" = file-proc ] || [ "$UTIL" = all ]; then
+  is_file_proc=1
+else
+  for u in $file_proc_utils; do
+    if [ "$UTIL" = "$u" ]; then is_file_proc=1; fi
+  done
+fi
+
+if [ "$is_file_proc" -eq 1 ]; then
+  mkdir -p "$DEPS" "$WORK" "$ROOT/benchmarks"
+  if [ ! -x "$UUTILS" ]; then
+    archive="$DEPS/coreutils-$UUTILS_VERSION-x86_64-unknown-linux-musl.tar.gz"
+    url="https://github.com/uutils/coreutils/releases/download/$UUTILS_VERSION/coreutils-$UUTILS_VERSION-x86_64-unknown-linux-musl.tar.gz"
+    if [ ! -f "$archive" ]; then curl -fsSL "$url" -o "$archive"; fi
+    tar -xzf "$archive" -C "$DEPS"
+  fi
+  if [ ! -x "$HYPERFINE" ]; then
+    archive="$DEPS/hyperfine-v$HYPERFINE_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+    url="https://github.com/sharkdp/hyperfine/releases/download/v$HYPERFINE_VERSION/hyperfine-v$HYPERFINE_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+    if [ ! -f "$archive" ]; then curl -fsSL "$url" -o "$archive"; fi
+    tar -xzf "$archive" -C "$DEPS"
+  fi
+
+  REPORT="$ROOT/benchmarks/file-proc.md"
+  CASE="$WORK/file-proc"
+  rm -rf "$CASE"
+  mkdir -p "$CASE"
+  python3 - "$CASE" << 'PY'
+import pathlib, sys
+case = pathlib.Path(sys.argv[1])
+(case / "split.in").write_bytes((b"abcdefghij\n" * 80000)[: 8 * 1024 * 1024])
+(case / "od.in").write_bytes(bytes(range(256)) * (1024 * 1024 // 256))
+(case / "trunc").write_bytes(b"x" * 4096)
+(case / "ln-target").write_text("target\n")
+PY
+
+  {
+    echo "# File, process, and binary utilities"
+    echo
+    echo "Benchmarks for \`env\`, \`nice\`, \`nohup\`, \`timeout\`, \`truncate\`, \`ln\`, \`mkfifo\`, \`mknod\`, \`split\`, and \`od\`."
+    echo
+    echo "ZeroLang binaries were compared with GNU coreutils 9.4 and Rust \`uutils/coreutils\` 0.13.0."
+    echo "Startup timings use \`--version\`. Realistic workloads are listed with each utility."
+    echo "\`mkfifo\` and \`mknod\` cannot create special files in a verified ZeroLang image, because the verifier syscall table has no \`mknod\` or \`mknodat\`. Those timings measure the failing create path against GNU and uutils success."
+    echo "\`nice\` cannot change niceness, because the verifier syscall table has no \`setpriority\`. The nice workload runs \`nice true\` after a requested adjustment is diagnosed."
+    echo
+    echo "- host: $(uname -srm)"
+    echo "- cpu: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ //')"
+    echo "- cpus: $(nproc)"
+    echo "- gnu: $(/usr/bin/env --version | head -1)"
+    echo "- uutils: $("$UUTILS" env --version | head -1)"
+    echo
+    echo "| Utility | GNU bytes | ZeroLang bytes |"
+    echo "| --- | ---: | ---: |"
+  } > "$REPORT"
+
+  run_list=$file_proc_utils
+  if [ "$UTIL" != file-proc ] && [ "$UTIL" != all ]; then
+    run_list=$UTIL
+  fi
+
+  for u in $run_list; do
+    zl="$ROOT/build/$u"
+    gnu="/usr/bin/$u"
+    if [ ! -x "$zl" ]; then echo "missing $zl; run scripts/build.sh $u" >&2; exit 1; fi
+    if [ ! -x "$gnu" ]; then echo "missing $gnu" >&2; exit 1; fi
+    echo "| $u | $(wc -c < "$gnu") | $(wc -c < "$zl") |" >> "$REPORT"
+  done
+
+  {
+    echo
+    echo "uutils \`coreutils\` multi-call binary: $(wc -c < "$UUTILS") bytes."
+    echo
+  } >> "$REPORT"
+
+  bench_one() {
+    name=$1
+    shift
+    echo "benchmark $name"
+    "$HYPERFINE" --warmup 1 --min-runs 6 --style none --ignore-failure \
+      --export-markdown "$WORK/fp-$name.md" \
+      -n GNU -n ZeroLang -n uutils \
+      "$@"
+    {
+      echo "## $name"
+      echo
+      cat "$WORK/fp-$name.md"
+      echo
+    } >> "$REPORT"
+  }
+
+  for u in $run_list; do
+    zl="$ROOT/build/$u"
+    gnu="/usr/bin/$u"
+    bench_one "$u-startup" \
+      "$gnu --version" \
+      "$zl --version" \
+      "$UUTILS $u --version"
+  done
+
+  case " $run_list " in
+    *" env "*)
+      gnu_out=$(/usr/bin/env -i A=1)
+      zl_out=$("$ROOT/build/env" -i A=1)
+      uu_out=$("$UUTILS" env -i A=1)
+      if [ "$gnu_out" != "$zl_out" ] || [ "$gnu_out" != "$uu_out" ]; then
+        echo "env output mismatch" >&2
+        exit 1
+      fi
+      bench_one "env-run" \
+        "/usr/bin/env true" \
+        "$ROOT/build/env true" \
+        "$UUTILS env true"
+      ;;
+  esac
+  case " $run_list " in
+    *" nice "*)
+      gnu_out=$(/usr/bin/nice)
+      zl_out=$("$ROOT/build/nice")
+      uu_out=$("$UUTILS" nice)
+      if [ "$gnu_out" != "$zl_out" ] || [ "$gnu_out" != "$uu_out" ]; then
+        echo "nice output mismatch" >&2
+        echo "GNU: $gnu_out" >&2
+        echo "ZeroLang: $zl_out" >&2
+        echo "uutils: $uu_out" >&2
+        exit 1
+      fi
+      bench_one "nice-run" \
+        "/usr/bin/nice true" \
+        "$ROOT/build/nice true" \
+        "$UUTILS nice true"
+      ;;
+  esac
+  case " $run_list " in
+    *" nohup "*)
+      echo "benchmark nohup-run"
+      "$HYPERFINE" --shell=default --warmup 1 --min-runs 6 --style none --ignore-failure \
+        --prepare "rm -f $CASE/nohup.out" \
+        --export-markdown "$WORK/fp-nohup-run.md" \
+        -n GNU -n ZeroLang -n uutils \
+        "cd $CASE && /usr/bin/nohup true" \
+        "cd $CASE && $ROOT/build/nohup true" \
+        "cd $CASE && $UUTILS nohup true"
+      {
+        echo "## nohup-run"
+        echo
+        cat "$WORK/fp-nohup-run.md"
+        echo
+      } >> "$REPORT"
+      ;;
+  esac
+  case " $run_list " in
+    *" timeout "*)
+      bench_one "timeout-run" \
+        "/usr/bin/timeout 1 true" \
+        "$ROOT/build/timeout 1 true" \
+        "$UUTILS timeout 1 true"
+      ;;
+  esac
+  case " $run_list " in
+    *" truncate "*)
+      bench_one "truncate-run" \
+        "/usr/bin/truncate -s 0 $CASE/trunc-gnu" \
+        "$ROOT/build/truncate -s 0 $CASE/trunc-zl" \
+        "$UUTILS truncate -s 0 $CASE/trunc-uu"
+      ;;
+  esac
+  case " $run_list " in
+    *" ln "*)
+      bench_one "ln-symlink" \
+        "/usr/bin/ln -sfn $CASE/ln-target $CASE/ln-gnu" \
+        "$ROOT/build/ln -sfn $CASE/ln-target $CASE/ln-zl" \
+        "$UUTILS ln -sfn $CASE/ln-target $CASE/ln-uu"
+      ;;
+  esac
+  case " $run_list " in
+    *" mkfifo "*)
+      echo "benchmark mkfifo-create"
+      "$HYPERFINE" --warmup 1 --min-runs 6 --style none --ignore-failure \
+        --prepare "rm -f $CASE/fifo-gnu $CASE/fifo-zl $CASE/fifo-uu" \
+        --export-markdown "$WORK/fp-mkfifo-create.md" \
+        -n GNU -n ZeroLang -n uutils \
+        "/usr/bin/mkfifo $CASE/fifo-gnu" \
+        "$ROOT/build/mkfifo $CASE/fifo-zl" \
+        "$UUTILS mkfifo $CASE/fifo-uu"
+      {
+        echo "## mkfifo-create"
+        echo
+        cat "$WORK/fp-mkfifo-create.md"
+        echo
+      } >> "$REPORT"
+      ;;
+  esac
+  case " $run_list " in
+    *" mknod "*)
+      echo "benchmark mknod-fifo"
+      "$HYPERFINE" --warmup 1 --min-runs 6 --style none --ignore-failure \
+        --prepare "rm -f $CASE/node-gnu $CASE/node-zl $CASE/node-uu" \
+        --export-markdown "$WORK/fp-mknod-fifo.md" \
+        -n GNU -n ZeroLang -n uutils \
+        "/usr/bin/mknod $CASE/node-gnu p" \
+        "$ROOT/build/mknod $CASE/node-zl p" \
+        "$UUTILS mknod $CASE/node-uu p"
+      {
+        echo "## mknod-fifo"
+        echo
+        cat "$WORK/fp-mknod-fifo.md"
+        echo
+      } >> "$REPORT"
+      ;;
+  esac
+  case " $run_list " in
+    *" split "*)
+      rm -rf "$CASE/split-gnu" "$CASE/split-zl" "$CASE/split-uu"
+      mkdir -p "$CASE/split-gnu" "$CASE/split-zl" "$CASE/split-uu"
+      (cd "$CASE/split-gnu" && /usr/bin/split -b 1048576 "$CASE/split.in" part-)
+      (cd "$CASE/split-zl" && "$ROOT/build/split" -b 1048576 "$CASE/split.in" part-)
+      (cd "$CASE/split-uu" && "$UUTILS" split -b 1048576 "$CASE/split.in" part-)
+      if ! diff -r "$CASE/split-gnu" "$CASE/split-zl" >/dev/null || ! diff -r "$CASE/split-gnu" "$CASE/split-uu" >/dev/null; then
+        echo "split output mismatch" >&2
+        exit 1
+      fi
+      bench_one "split-8MiB" \
+        "sh -c 'cd $CASE && rm -rf split-gnu && mkdir split-gnu && cd split-gnu && /usr/bin/split -b 1048576 $CASE/split.in part-'" \
+        "sh -c 'cd $CASE && rm -rf split-zl && mkdir split-zl && cd split-zl && $ROOT/build/split -b 1048576 $CASE/split.in part-'" \
+        "sh -c 'cd $CASE && rm -rf split-uu && mkdir split-uu && cd split-uu && $UUTILS split -b 1048576 $CASE/split.in part-'"
+      ;;
+  esac
+  case " $run_list " in
+    *" od "*)
+      gnu_out=$(/usr/bin/od -An -tx1 "$CASE/od.in" | head -n 4)
+      zl_out=$("$ROOT/build/od" -An -tx1 "$CASE/od.in" | head -n 4)
+      uu_out=$("$UUTILS" od -An -tx1 "$CASE/od.in" | head -n 4)
+      if [ "$gnu_out" != "$zl_out" ] || [ "$gnu_out" != "$uu_out" ]; then
+        echo "od output mismatch" >&2
+        exit 1
+      fi
+      bench_one "od-1MiB" \
+        "/usr/bin/od -An -tx1 $CASE/od.in" \
+        "$ROOT/build/od -An -tx1 $CASE/od.in" \
+        "$UUTILS od -An -tx1 $CASE/od.in"
+      ;;
+  esac
+
+  echo "wrote $REPORT"
+  exit 0
+fi
+
 case "$UTIL" in
   cat|head|tac|tr|cut|uniq|nl|seq|base64|base32)
     exec "$ROOT/scripts/bench-text.sh" "$UTIL"

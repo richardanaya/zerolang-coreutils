@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/split",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:016712c76b60cd42c81857d40bfaa6f8846b6f2b267a3706a3c47cbe85493e92",
+    "project.json": "sha256:13c1c0002c5b564f619ddbb353c9fec22393bff2c4c52f060f2d31aa397d89b8",
+    "src/x86_64/split.hex": "sha256:17fb7121457b8e4e69fe5f2f29d8863036ea04e38ec7fd0263b64c48e3088b9f",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:0271c92119017d252e5112a1d3d9ddb40ac55a3f69b56f357f89379b29fe4ff0",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

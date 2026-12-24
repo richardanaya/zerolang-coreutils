@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/nohup",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:6e17852aaccf534ddd1f2bf1c077702c501d492ca9c6adf9473704e15fa1493c",
+    "project.json": "sha256:a34029a84805102ccb4bd662fedc1b69dbf2ea2d8e1623dc209f41494fde34c0",
+    "src/x86_64/nohup.hex": "sha256:f6925b23f6668c7f04d74fcca8c742be1a62111504f2792bbcf36a629dafb58b",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:7e8f9d19b94337b1c07536add8a607f3d7d69570bd8d96820aec71eabae215d6",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}

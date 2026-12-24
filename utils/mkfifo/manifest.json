@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/mkfifo",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:9571173f406d8beec96465bbc8da57cd302864ff6cf050dfc12edd4a86f88271",
+    "project.json": "sha256:b6da9de763887b8d109804d4fe8c6b2249932b27e8b65e29b94ff22b06556235",
+    "src/x86_64/mkfifo.hex": "sha256:35b3a23babf7f2c89dea04cfe80d5852acca69dd3e15a27c606a233f05c71f0d",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+  },
+  "bundle_digest": "sha256:d455f4f446354f5b6e015694b01b859a9bf230e82f8b1d3c98dd78f957cdbf6c",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+}
