@@ -189,17 +189,19 @@ run_util() {
   built_programs="$util printf getlimits truncate true false"
   case "$util" in
     cat|head|tac|tr|cut|uniq|nl|seq|base64|base32)
+      # GNU tests call helper programs for setup. Use the system tools so a
+      # partially compatible ZeroLang helper cannot change the test result.
       for helper in cat head tac tr cut uniq nl seq wc yes timeout dd sleep mkfifo locale sed; do
-        if [ -x "$ROOT/build/$helper" ]; then
-          cp "$ROOT/build/$helper" "$suite/src/$helper"
-          chmod +x "$suite/src/$helper"
-        else
-          helper_path=$(command -v "$helper" 2>/dev/null || true)
-          case $helper_path in
-            /*) ln -sf "$helper_path" "$suite/src/$helper" ;;
-          esac
+        if [ "$helper" = "$util" ]; then
+          continue
         fi
+        helper_path=$(command -v "$helper" 2>/dev/null || true)
+        case $helper_path in
+          /*) ln -sf "$helper_path" "$suite/src/$helper" ;;
+        esac
       done
+      cp "$bin" "$suite/src/$util"
+      chmod +x "$suite/src/$util"
       if [ "$util" = base64 ] || [ "$util" = base32 ]; then
         if [ -x "$ROOT/build/base64" ]; then cp "$ROOT/build/base64" "$suite/src/base64"; chmod +x "$suite/src/base64"; fi
         if [ -x "$ROOT/build/base32" ]; then cp "$ROOT/build/base32" "$suite/src/base32"; chmod +x "$suite/src/base32"; fi
@@ -280,8 +282,11 @@ EOF
         # POSIXLY_CORRECT stops mktemp option parsing after the first operand.
         # Tests that need it set it themselves.
         unset POSIXLY_CORRECT
+        # Coreutils TESTS_ENVIRONMENT sets AWK. retry_delay_ runs `$AWK -v`.
+        AWK=${AWK:-awk}
+        EGREP=${EGREP:-grep -E}
         export srcdir built_programs VERSION PATH LC_ALL CONFIG_HEADER
-        export abs_top_builddir abs_srcdir abs_top_srcdir
+        export abs_top_builddir abs_srcdir abs_top_srcdir AWK EGREP
         if [ "${name%.pl}" != "$name" ]; then
           perl -w -I "$suite/tests" -MCuSkip -MCoreutils "$suite/tests/$dir/$name"
         else
