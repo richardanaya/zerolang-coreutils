@@ -37,6 +37,15 @@ tests_for() {
     sleep) echo "misc/sleep.sh" ;;
     readlink) echo "readlink/can-e.sh readlink/can-f.sh readlink/can-m.sh readlink/multi.sh readlink/readlink-fp-loop.sh readlink/readlink-root.sh readlink/rl-1.sh" ;;
     mktemp) echo "misc/mktemp.pl" ;;
+    cat) echo "cat/cat-E.sh cat/cat-proc.sh cat/cat-buf.sh cat/cat-self.sh" ;;
+    head) echo "head/head.pl head/head-elide-tail.pl head/head-c.sh head/head-pos.sh head/head-write-error.sh" ;;
+    tac) echo "tac/tac.pl tac/tac-continue.sh tac/tac-2-nonseekable.sh" ;;
+    tr) echo "tr/tr.pl tr/tr-case-class.sh" ;;
+    cut) echo "cut/cut.pl cut/cut-huge-range.sh" ;;
+    uniq) echo "uniq/uniq.pl uniq/uniq-perf.sh uniq/uniq-collate.sh" ;;
+    nl) echo "misc/nl.sh" ;;
+    seq) echo "seq/seq.pl seq/seq-epipe.sh seq/seq-extra-number.sh seq/seq-io-errors.sh seq/seq-locale.sh seq/seq-long-double.sh seq/seq-precision.sh" ;;
+    base64|base32) echo "misc/base64.pl" ;;
     *) echo "" ;;
   esac
 }
@@ -172,9 +181,33 @@ run_util() {
     if [ -x "$ROOT/build/true" ]; then cp "$ROOT/build/true" "$suite/src/true"; chmod +x "$suite/src/true"; fi
     if [ -x "$ROOT/build/false" ]; then cp "$ROOT/build/false" "$suite/src/false"; chmod +x "$suite/src/false"; fi
   fi
-  ln -sf "$(command -v printf)" "$suite/src/printf"
+  printf_path=$(command -v printf 2>/dev/null || true)
+  case $printf_path in
+    /*) ln -sf "$printf_path" "$suite/src/printf" ;;
+    *) ln -sf /usr/bin/printf "$suite/src/printf" ;;
+  esac
   built_programs="$util printf getlimits truncate true false"
   case "$util" in
+    cat|head|tac|tr|cut|uniq|nl|seq|base64|base32)
+      # GNU tests call helper programs for setup. Use the system tools so a
+      # partially compatible ZeroLang helper cannot change the test result.
+      for helper in cat head tac tr cut uniq nl seq wc yes timeout dd sleep mkfifo locale sed; do
+        if [ "$helper" = "$util" ]; then
+          continue
+        fi
+        helper_path=$(command -v "$helper" 2>/dev/null || true)
+        case $helper_path in
+          /*) ln -sf "$helper_path" "$suite/src/$helper" ;;
+        esac
+      done
+      cp "$bin" "$suite/src/$util"
+      chmod +x "$suite/src/$util"
+      if [ "$util" = base64 ] || [ "$util" = base32 ]; then
+        if [ -x "$ROOT/build/base64" ]; then cp "$ROOT/build/base64" "$suite/src/base64"; chmod +x "$suite/src/base64"; fi
+        if [ -x "$ROOT/build/base32" ]; then cp "$ROOT/build/base32" "$suite/src/base32"; chmod +x "$suite/src/base32"; fi
+        built_programs="base64 base32 printf getlimits"
+      fi
+      ;;
     mkdir)
       link_helper "$suite" mkfifo
       link_helper "$suite" mknod
@@ -197,6 +230,20 @@ echo 'SIZE_MAX=18446744073709551615'
 echo 'INT_MAX=2147483647'
 echo 'UINT_MAX=4294967295'
 echo 'LDBL_MAX=1.189731495357231765021e+4932'
+echo 'INTMAX_MAX=9223372036854775807'
+echo 'INTMAX_MIN=-9223372036854775808'
+echo 'UINTMAX_OFLOW=18446744073709551616'
+echo 'INTMAX_OFLOW=9223372036854775808'
+echo 'INTMAX_UFLOW=-9223372036854775809'
+echo 'SIZE_OFLOW=18446744073709551616'
+echo 'SSIZE_MAX=9223372036854775807'
+echo 'ULONG_MAX=18446744073709551615'
+echo 'LONG_MAX=9223372036854775807'
+echo 'UID_MAX=4294967295'
+echo 'GID_MAX=4294967295'
+echo 'PID_MAX=4194304'
+echo 'OFF_T_MAX=9223372036854775807'
+echo 'OFF_T_MIN=-9223372036854775808'
 EOF
   chmod +x "$suite/src/getlimits"
 
@@ -235,8 +282,11 @@ EOF
         # POSIXLY_CORRECT stops mktemp option parsing after the first operand.
         # Tests that need it set it themselves.
         unset POSIXLY_CORRECT
+        # Coreutils TESTS_ENVIRONMENT sets AWK. retry_delay_ runs `$AWK -v`.
+        AWK=${AWK:-awk}
+        EGREP=${EGREP:-grep -E}
         export srcdir built_programs VERSION PATH LC_ALL CONFIG_HEADER
-        export abs_top_builddir abs_srcdir abs_top_srcdir
+        export abs_top_builddir abs_srcdir abs_top_srcdir AWK EGREP
         if [ "${name%.pl}" != "$name" ]; then
           perl -w -I "$suite/tests" -MCuSkip -MCoreutils "$suite/tests/$dir/$name"
         else
