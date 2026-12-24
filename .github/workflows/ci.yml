@@ -17,6 +17,28 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc-14 make
+      - name: Map runner hostname in /etc/hosts
+        run: |
+          set -eu
+          host=$(hostname)
+          # hostid parity compares this implementation with GNU gethostid.
+          # GNU falls back to DNS when /etc/hosts has no address for the
+          # hostname. This hostid reads /etc/hosts only. Some GitHub-hosted
+          # runners omit that address or write the hostname line without one.
+          if ! awk -v host="$host" '
+            $0 !~ /^[[:space:]]*#/ && $1 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ {
+              for (i = 2; i <= NF; i++) if ($i == host) found = 1
+            }
+            END { exit found ? 0 : 1 }
+          ' /etc/hosts; then
+            printf '127.0.0.1 %s\n' "$host" | sudo tee -a /etc/hosts >/dev/null
+          fi
+          echo "hostid files lookup:"
+          awk -v host="$host" '
+            $0 !~ /^[[:space:]]*#/ && $1 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ {
+              for (i = 2; i <= NF; i++) if ($i == host) print
+            }
+          ' /etc/hosts
       - name: Build, catalog-validate, verify-elf, and test
         run: |
           set -eu

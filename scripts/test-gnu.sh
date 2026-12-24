@@ -147,7 +147,7 @@ for args in cases.get(util, []):
     if z != g:
         fail += 1
         print(f"parity mismatch {util} {args}: zl={z[0]} gnu={g[0]}")
-        if util == "uptime":
+        if util in ("uptime", "hostid"):
             print(f"  zl={z[1]!r}")
             print(f"  gnu={g[1]!r}")
 if util == "yes":
