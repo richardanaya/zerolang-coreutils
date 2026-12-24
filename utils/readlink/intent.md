@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Standalone Linux x86-64 `readlink` for zerolang-coreutils. The program is a static PIE ELF64 image authored as hex in `src/x86_64/readlink.hex` and `src/x86_64/code.hex`.
+Standalone Linux x86-64 `readlink` for zerolang-coreutils. The program is a static PIE ELF64 image authored as one instruction-framed hex file, `src/x86_64/readlink.hex`.
 
 ## Behavior and priorities
 
