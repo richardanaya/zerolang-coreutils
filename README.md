@@ -10,11 +10,11 @@ The tiny batch adds `true`, `false`, `yes`, `echo`, `basename`, `dirname`, `prin
 
 ```text
 utils/wc/
-  manifest.json             zerolang-manifest-v2 program seal
+  manifest.json             zerolang-manifest-v2 seal
   intent.md                 behavior and limits
   project.json              ranges and allowed syscalls
   tests/public.json         ZeroLang project tests
-  src/x86_64/wc.hex         instruction-framed ELF header, strings, and wc_main
+  src/x86_64/wc.hex         standalone ELF64 program
 scripts/
   install-zero.sh
   build.sh
@@ -23,7 +23,11 @@ scripts/
   bench.sh
 ```
 
-More utilities can be added under `utils/<name>/` with the same files. `scripts/build.sh` packs `utils/<name>/src/x86_64/<name>.hex` directly.
+More utilities can be added under `utils/<name>/` with the same files. Each utility is one instruction-framed hex file, packed directly:
+
+```sh
+zero pack --file utils/wc/src/x86_64/wc.hex --out build/wc --executable
+```
 
 ## Build, verify, test, benchmark
 
@@ -60,7 +64,7 @@ Suite: GNU coreutils 9.4, `tests/wc` from `https://ftp.gnu.org/gnu/coreutils/cor
 
 Passing tests: `wc.pl`, `wc-files0-from.pl`, `wc-files0.sh`, `wc-nbsp.sh`, `wc-parallel.sh`, `wc-proc.sh`, `wc-total.sh`.
 
-`zero catalog validate --dir utils/wc` and `zero verify-elf --layout standalone --require-guard-gaps` both passed for `wc`.
+`zero catalog validate --dir utils/wc` reported `valid`. `zero verify-elf --layout standalone --require-guard-gaps` reported `verified` for the packed `build/wc` image.
 
 ## Performance and binary size
 

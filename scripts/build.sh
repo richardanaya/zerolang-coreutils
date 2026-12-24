@@ -24,5 +24,6 @@ if [ ! -f "$SRC" ]; then
 fi
 
 mkdir -p "$OUTDIR"
-zero pack --file "$SRC" --out "$OUT" --executable
+cd "$ROOT"
+zero pack --file "utils/$UTIL/src/x86_64/$UTIL.hex" --out "build/$UTIL" --executable
 echo "built $OUT"
