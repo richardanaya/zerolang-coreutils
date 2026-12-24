@@ -1,0 +1,28 @@
+{
+  "schema": "zerolang-project-v1",
+  "target": "linux-x86_64",
+  "abi": "zerolang-module-v1",
+  "ranges": [
+    {
+      "range_id": "shred_main",
+      "file_offset": 4096,
+      "capacity": 11582,
+      "used_length": 11582,
+      "allowed_edges": []
+    }
+  ],
+  "allowed_syscalls": [
+    "close",
+    "exit_group",
+    "fstat",
+    "fsync",
+    "ftruncate",
+    "getrandom",
+    "lseek",
+    "openat",
+    "read",
+    "renameat2",
+    "unlinkat",
+    "write"
+  ]
+}

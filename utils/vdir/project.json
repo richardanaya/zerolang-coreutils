@@ -1,0 +1,26 @@
+{
+  "schema": "zerolang-project-v1",
+  "target": "linux-x86_64",
+  "abi": "zerolang-module-v1",
+  "ranges": [
+    {
+      "range_id": "vdir_main",
+      "file_offset": 4096,
+      "capacity": 55282,
+      "used_length": 55282,
+      "allowed_edges": []
+    }
+  ],
+  "allowed_syscalls": [
+    "clock_gettime",
+    "close",
+    "exit_group",
+    "getdents64",
+    "ioctl",
+    "newfstatat",
+    "openat",
+    "read",
+    "readlink",
+    "write"
+  ]
+}
