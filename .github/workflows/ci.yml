@@ -4,9 +4,14 @@ on:
   push:
   pull_request:
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Install ZeroLang
@@ -43,6 +48,7 @@ jobs:
         run: |
           set -eu
           for util in wc true false yes echo basename dirname printenv pwd sync whoami nproc unlink link mkdir rmdir touch sleep uname readlink mktemp cat head tac tr cut uniq nl seq base64 base32 arch hostid tty logname id groups users uptime realpath pathchk cksum sum md5sum sha1sum sha224sum sha256sum sha384sum sha512sum b2sum basenc env nice nohup timeout truncate ln mkfifo mknod split od tee tail fold expand unexpand paste comm join fmt shuf; do
+            echo "CI $util"
             ./scripts/build.sh "$util"
             ./scripts/verify.sh "$util"
             if [ "$util" = groups ]; then ./scripts/build.sh id; fi

@@ -31,5 +31,5 @@ fi
 
 mkdir -p "$OUTDIR"
 cd "$ROOT"
-zero pack --file "utils/$UTIL/src/x86_64/$UTIL.hex" --out "build/$UTIL" --executable
+timeout --kill-after=5s 30s zero pack --file "utils/$UTIL/src/x86_64/$UTIL.hex" --out "build/$UTIL" --executable
 echo "built $OUT"

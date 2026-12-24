@@ -29,5 +29,7 @@ if [ ! -x "$BIN" ]; then
 fi
 
 cd "$ROOT"
-zero catalog validate --dir "utils/$UTIL"
-zero verify-elf --elf "build/$UTIL" --project "utils/$UTIL" --layout standalone --require-guard-gaps --json
+# A hung verifier must fail the job. CI runs of this branch stopped while
+# verify-elf was printing the b2sum report, and the step never returned.
+timeout --kill-after=5s 30s zero catalog validate --dir "utils/$UTIL"
+timeout --kill-after=5s 30s zero verify-elf --elf "build/$UTIL" --project "utils/$UTIL" --layout standalone --require-guard-gaps --json

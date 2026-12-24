@@ -13,7 +13,7 @@ SRC="$DEPS/coreutils-$VERSION"
 if [ ! -f "$SRC/tests/init.sh" ]; then
   mkdir -p "$DEPS"
   if [ ! -f "$DEPS/$TARBALL" ]; then
-    curl -fsSL "$URL" -o "$DEPS/$TARBALL"
+    curl -fsSL --max-time 60 "$URL" -o "$DEPS/$TARBALL"
   fi
   tar -xJf "$DEPS/$TARBALL" -C "$DEPS"
 fi
@@ -439,6 +439,8 @@ EOF
       cp "$SRC/tests/$rel" "$suite/tests/$dir/"
       log="$suite/$name.log"
       set +e
+      # GNU follow tests can wait forever if the utility never exits. Bound
+      # each test so a hang is a failure instead of an unfinished CI job.
       (
         cd "$suite"
         srcdir="$suite"
@@ -460,14 +462,19 @@ EOF
         export srcdir built_programs VERSION PATH LC_ALL CONFIG_HEADER
         export abs_top_builddir abs_srcdir abs_top_srcdir AWK EGREP
         if [ "${name%.pl}" != "$name" ]; then
-          perl -w -I "$suite/tests" -MCuSkip -MCoreutils "$suite/tests/$dir/$name"
+          timeout --kill-after=5s 60s perl -w -I "$suite/tests" -MCuSkip -MCoreutils "$suite/tests/$dir/$name"
         else
-          bash "$suite/tests/$dir/$name"
+          timeout --kill-after=5s 60s bash "$suite/tests/$dir/$name"
         fi
       ) >"$log" 2>&1
       status=$?
       set -e
-      if [ "$status" -eq 0 ]; then
+      if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
+        fail=$((fail + 1))
+        failed_tests="$failed_tests $name"
+        echo "FAIL $name (timed out)"
+        sed -n '1,50p' "$log"
+      elif [ "$status" -eq 0 ]; then
         pass=$((pass + 1))
         echo "PASS $name"
       elif [ "$status" -eq 77 ]; then
