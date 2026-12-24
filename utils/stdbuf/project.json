@@ -1,0 +1,22 @@
+{
+  "schema": "zerolang-project-v1",
+  "target": "linux-x86_64",
+  "abi": "zerolang-module-v1",
+  "ranges": [
+    {
+      "range_id": "stdbuf_main",
+      "file_offset": 4096,
+      "capacity": 5743,
+      "used_length": 5743,
+      "allowed_edges": []
+    }
+  ],
+  "allowed_syscalls": [
+    "close",
+    "execve",
+    "exit_group",
+    "newfstatat",
+    "openat",
+    "write"
+  ]
+}

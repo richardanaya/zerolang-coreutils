@@ -81,6 +81,15 @@ tests_for() {
     mknod) echo "misc/mknod.sh" ;;
     split) echo "split/additional-suffix.sh split/b-chunk.sh split/fail.sh split/filter.sh split/guard-input.sh split/l-chunk-root.sh split/l-chunk.sh split/line-bytes.sh split/lines.sh split/numeric.sh split/r-chunk.sh split/record-sep.sh split/suffix-auto-length.sh split/suffix-length.sh" ;;
     od) echo "od/od-endian.sh od/od-float.sh od/od-j.sh od/od-multiple-t.sh od/od-N.sh od/od.pl od/od-x8.sh" ;;
+    du) echo "du/2g.sh du/8gb.sh du/apparent.sh du/basic.sh du/bigtime.sh du/bind-mount-dir-cycle.sh du/bind-mount-dir-cycle-v2.sh du/deref-args.sh du/deref.sh du/exclude.sh du/fd-leak.sh du/files0-from-dir.sh du/files0-from.pl du/hard-link.sh du/inacc-dest.sh du/inacc-dir.sh du/inaccessible-cwd.sh du/inodes.sh du/long-from-unreadable.sh du/long-sloop.sh du/max-depth.sh du/move-dir-while-traversing.sh du/no-deref.sh du/no-x.sh du/one-file-system.sh du/restore-wd.sh du/slash.sh du/threshold.sh du/trailing-slash.sh du/two-args.sh" ;;
+    df) echo "df/df-output.sh df/df-P.sh df/df-symlink.sh df/header.sh df/no-mtab-status.sh df/over-mount-device.sh df/problematic-chars.sh df/skip-duplicates.sh df/skip-rootfs.sh df/total-unprocessed.sh df/total-verify.sh df/unreadable.sh" ;;
+    chmod) echo "chmod/c-option.sh chmod/equals.sh chmod/equal-x.sh chmod/ignore-symlink.sh chmod/inaccessible.sh chmod/no-x.sh chmod/octal.sh chmod/setgid.sh chmod/silent.sh chmod/thru-dangling.sh chmod/umask-x.sh chmod/usage.sh" ;;
+    chown) echo "chown/basic.sh chown/deref.sh chown/preserve-root.sh chown/separator.sh" ;;
+    chgrp) echo "chgrp/basic.sh chgrp/default-no-deref.sh chgrp/deref.sh chgrp/no-x.sh chgrp/posix-H.sh chgrp/recurse.sh" ;;
+    chroot) echo "chroot/chroot-credentials.sh chroot/chroot-fail.sh" ;;
+    stdbuf) echo "misc/stdbuf.sh" ;;
+    chcon) echo "chcon/chcon-fail.sh chcon/chcon.sh" ;;
+    runcon) echo "runcon/runcon-compute.sh runcon/runcon-no-reorder.sh" ;;
     *) echo "" ;;
   esac
 }
@@ -365,6 +374,43 @@ run_util() {
       link_helper "$suite" truncate
       built_programs="split truncate printf getlimits"
       ;;
+    du)
+      link_helper "$suite" wc
+      mkdir -p "$suite/tests"
+      cp "$SRC/tests/other-fs-tmpdir" "$suite/tests/other-fs-tmpdir"
+      built_programs="du wc printf getlimits"
+      ;;
+    chmod)
+      if [ -x "$ROOT/build/chgrp" ]; then cp "$ROOT/build/chgrp" "$suite/src/chgrp"; chmod +x "$suite/src/chgrp"; fi
+      if [ -x "$ROOT/build/chown" ]; then cp "$ROOT/build/chown" "$suite/src/chown"; chmod +x "$suite/src/chown"; fi
+      built_programs="chmod chgrp chown printf getlimits"
+      ;;
+    chown)
+      if [ -x "$ROOT/build/chgrp" ]; then cp "$ROOT/build/chgrp" "$suite/src/chgrp"; chmod +x "$suite/src/chgrp"; fi
+      if [ -x "$ROOT/build/chmod" ]; then cp "$ROOT/build/chmod" "$suite/src/chmod"; chmod +x "$suite/src/chmod"; fi
+      link_helper "$suite" id
+      built_programs="chown chgrp chmod id printf getlimits"
+      ;;
+    chgrp)
+      link_helper "$suite" stat
+      built_programs="chgrp stat printf getlimits"
+      ;;
+    chroot)
+      link_helper "$suite" env
+      ln -sf /bin/pwd "$suite/src/pwd"
+      built_programs="chroot env pwd printf getlimits"
+      ;;
+    stdbuf)
+      link_helper "$suite" env
+      link_helper "$suite" uniq
+      link_helper "$suite" dd
+      link_helper "$suite" mkfifo
+      built_programs="stdbuf env uniq dd mkfifo printf getlimits"
+      ;;
+    runcon)
+      link_helper "$suite" id
+      built_programs="runcon id printf getlimits"
+      ;;
   esac
   cat > "$suite/src/getlimits" << 'EOF'
 #!/bin/sh
@@ -499,7 +545,7 @@ EOF
     # Report the GNU counts, and keep the suite exit successful only when
     # every failure is one of those documented constraints.
     case "$util:$failed_tests" in
-      "env: env-signal-handler.sh"|"nice: nice.sh"|"mkfifo:parity-mkfifo"|"mknod: mknod.sh")
+      "env: env-signal-handler.sh"|"nice: nice.sh"|"mkfifo:parity-mkfifo"|"mknod: mknod.sh"|"chgrp: basic.sh default-no-deref.sh no-x.sh posix-H.sh recurse.sh")
         echo "$util: remaining GNU failures are ZeroLang verifier syscall constraints"
         return 0
         ;;

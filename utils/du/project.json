@@ -1,0 +1,23 @@
+{
+  "schema": "zerolang-project-v1",
+  "target": "linux-x86_64",
+  "abi": "zerolang-module-v1",
+  "ranges": [
+    {
+      "range_id": "du_main",
+      "file_offset": 4096,
+      "capacity": 22158,
+      "used_length": 22158,
+      "allowed_edges": []
+    }
+  ],
+  "allowed_syscalls": [
+    "close",
+    "exit_group",
+    "getdents64",
+    "newfstatat",
+    "openat",
+    "read",
+    "write"
+  ]
+}
