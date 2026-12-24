@@ -16,8 +16,8 @@
 0060: 2f 02 00 00 00 00 00 00 2f 02 00 00 00 00 00 00
 0070: 00 10 00 00 00 00 00 00 01 00 00 00 05 00 00 00
 0080: 00 10 00 00 00 00 00 00 00 20 00 00 00 00 00 00
-0090: 00 20 00 00 00 00 00 00 b7 19 00 00 00 00 00 00
-00a0: b7 19 00 00 00 00 00 00 00 10 00 00 00 00 00 00
+0090: 00 20 00 00 00 00 00 00 b1 1a 00 00 00 00 00 00
+00a0: b1 1a 00 00 00 00 00 00 00 10 00 00 00 00 00 00
 00b0: 51 e5 74 64 06 00 00 00 00 00 00 00 00 00 00 00  ; PT_GNU_STACK PF_R|PF_W
 00c0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00d0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
@@ -931,7 +931,7 @@
 2045: 49 ff c0                         ; inc r8
 2048: 4d 89 87 b0 10 06 00             ; mov [r15+397488], r8
 204f: e9 b1 fe ff ff                   ; jmp sl_ix
-2054: e9 58 06 00 00                   ; jmp sh_emit
+2054: e9 12 07 00 00                   ; jmp sh_emit
 2059: 49 8b 87 a8 10 06 00             ; mov r0, [r15+397480]
 2060: 49 8b 8f a0 10 06 00             ; mov r1, [r15+397472]
 2067: 48 29 c8                         ; sub r0, r1
@@ -939,16 +939,16 @@
 206d: 49 89 87 b8 10 06 00             ; mov [r15+397496], r0
 2074: 49 8b 87 e8 10 06 00             ; mov r0, [r15+397544]
 207b: 48 85 c0                         ; test r0, r0
-207e: 0f 85 ab 04 00 00                ; jnz sr_repeat
+207e: 0f 85 27 05 00 00                ; jnz sr_repeat
 2084: 49 8b 87 b8 10 06 00             ; mov r0, [r15+397496]
 208b: 48 c7 c1 00 00 10 00             ; mov r1, 1048576
 2092: 48 39 c8                         ; cmp r0, r1
-2095: 0f 86 18 02 00 00                ; jbe sr_small
+2095: 0f 86 56 02 00 00                ; jbe sr_small
 209b: 49 8b 87 d8 10 06 00             ; mov r0, [r15+397528]
 20a2: 48 83 f8 ff                      ; cmp r0, -1
-20a6: 0f 84 07 02 00 00                ; je sr_small
+20a6: 0f 84 45 02 00 00                ; je sr_small
 20ac: 48 81 f8 00 10 00 00             ; cmp r0, 4096
-20b3: 0f 87 fa 01 00 00                ; ja sr_small
+20b3: 0f 87 38 02 00 00                ; ja sr_small
 20b9: 48 c7 c0 00 80 00 00             ; mov r0, 32768
 20c0: 48 8b f0                         ; mov r6, r0
 20c3: b8 09 00 00 00                   ; mov e0, 9
@@ -964,498 +964,551 @@
 20f1: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
 20f8: 49 8b 8f d8 10 06 00             ; mov r1, [r15+397528]
 20ff: 48 39 c8                         ; cmp r0, r1
-2102: 0f 83 a6 01 00 00                ; jae hu_done
+2102: 0f 83 e4 01 00 00                ; jae hu_done
 2108: 49 8d 3f                         ; lea r7, [r15]
 210b: 48 c7 c6 08 00 00 00             ; mov r6, 8
-2112: b8 3e 01 00 00                   ; mov e0, 318
-2117: 0f 05                            ; getrandom
-2119: 49 8d 3f                         ; lea r7, [r15]
-211c: 48 8b 07                         ; mov r0, [r7+0]
-211f: 49 8b 8f b8 10 06 00             ; mov r1, [r15+397496]
-2126: 31 d2                            ; xor e2, e2
-2128: 48 f7 f1                         ; div r1
-212b: 49 8b 87 a0 10 06 00             ; mov r0, [r15+397472]
-2132: 48 01 d0                         ; add r0, r2
-2135: 49 89 87 10 14 06 00             ; mov [r15+398352], r0
-213c: 45 31 c0                         ; xor e8, e8
-213f: 49 8b 8f b0 10 06 00             ; mov r1, [r15+397488]
-2146: 49 39 c8                         ; cmp r8, r1
-2149: 0f 83 2c 00 00 00                ; jae hu_keep
-214f: 49 8b bf c8 10 06 00             ; mov r7, [r15+397512]
-2156: 4d 8b c8                         ; mov r9, r8
-2159: 49 c1 e1 03                      ; shl r9, 3
-215d: 4c 01 cf                         ; add r7, r9
-2160: 48 8b 07                         ; mov r0, [r7+0]
-2163: 49 8b 8f 10 14 06 00             ; mov r1, [r15+398352]
-216a: 48 39 c8                         ; cmp r0, r1
-216d: 0f 84 95 ff ff ff                ; je hu_pick
-2173: 49 ff c0                         ; inc r8
-2176: e9 c4 ff ff ff                   ; jmp hu_scan
-217b: 49 8b bf c8 10 06 00             ; mov r7, [r15+397512]
-2182: 49 8b 8f b0 10 06 00             ; mov r1, [r15+397488]
-2189: 4c 8b c9                         ; mov r9, r1
-218c: 49 c1 e1 03                      ; shl r9, 3
-2190: 4c 01 cf                         ; add r7, r9
-2193: 49 8b 87 10 14 06 00             ; mov r0, [r15+398352]
-219a: 48 89 07                         ; mov [r7+0], r0
-219d: 49 8d 7f 30                      ; lea r7, [r15+48]
-21a1: 48 c7 c1 0a 00 00 00             ; mov r1, 10
-21a8: 45 31 c0                         ; xor e8, e8
-21ab: 48 85 c0                         ; test r0, r0
-21ae: 0f 85 18 00 00 00                ; jnz wu_47
-21b4: 48 ff cf                         ; dec r7
-21b7: 48 c7 c0 30 00 00 00             ; mov r0, 48
-21be: 88 07                            ; mov [r7+0], r0b
-21c0: 49 c7 c0 01 00 00 00             ; mov r8, 1
-21c7: e9 1a 00 00 00                   ; jmp wuo_48
-21cc: 31 d2                            ; xor e2, e2
-21ce: 48 f7 f1                         ; div r1
-21d1: 48 83 c2 30                      ; add r2, 48
-21d5: 48 ff cf                         ; dec r7
-21d8: 88 17                            ; mov [r7+0], r2b
-21da: 49 ff c0                         ; inc r8
-21dd: 48 85 c0                         ; test r0, r0
-21e0: 0f 85 e6 ff ff ff                ; jnz wu_47
-21e6: 48 8b f7                         ; mov r6, r7
-21e9: 49 8b d0                         ; mov r2, r8
-21ec: 4c 8b ee                         ; mov r13, r6
-21ef: 4c 8b f2                         ; mov r14, r2
-21f2: 4d 85 f6                         ; test r14, r14
-21f5: 0f 84 34 00 00 00                ; jz wad_50
-21fb: b8 01 00 00 00                   ; mov e0, 1
-2200: bf 01 00 00 00                   ; mov e7, 1
-2205: 49 8b f5                         ; mov r6, r13
-2208: 49 8b d6                         ; mov r2, r14
-220b: 0f 05                            ; write
-220d: 48 85 c0                         ; test r0, r0
-2210: 0f 8e 0b 00 00 00                ; jle waf_51
-2216: 49 01 c5                         ; add r13, r0
-2219: 49 29 c6                         ; sub r14, r0
-221c: e9 d1 ff ff ff                   ; jmp wa_49
-2221: 48 c7 c0 01 00 00 00             ; mov r0, 1
-2228: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
-222f: 49 8d 77 38                      ; lea r6, [r15+56]
-2233: 49 8b 87 f0 10 06 00             ; mov r0, [r15+397552]
-223a: 48 85 c0                         ; test r0, r0
-223d: 0f 84 08 00 00 00                ; jz wuo_48n
-2243: c6 06 00                         ; mov byte [r6+0], 0
-2246: e9 03 00 00 00                   ; jmp wuo_48w
-224b: c6 06 0a                         ; mov byte [r6+0], 10
-224e: 48 c7 c2 01 00 00 00             ; mov r2, 1
-2255: 4c 8b ee                         ; mov r13, r6
-2258: 4c 8b f2                         ; mov r14, r2
-225b: 4d 85 f6                         ; test r14, r14
-225e: 0f 84 34 00 00 00                ; jz wad_53
-2264: b8 01 00 00 00                   ; mov e0, 1
-2269: bf 01 00 00 00                   ; mov e7, 1
-226e: 49 8b f5                         ; mov r6, r13
-2271: 49 8b d6                         ; mov r2, r14
-2274: 0f 05                            ; write
-2276: 48 85 c0                         ; test r0, r0
-2279: 0f 8e 0b 00 00 00                ; jle waf_54
-227f: 49 01 c5                         ; add r13, r0
-2282: 49 29 c6                         ; sub r14, r0
-2285: e9 d1 ff ff ff                   ; jmp wa_52
-228a: 48 c7 c0 01 00 00 00             ; mov r0, 1
-2291: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
-2298: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
-229f: 48 ff c0                         ; inc r0
-22a2: 49 89 87 b0 10 06 00             ; mov [r15+397488], r0
-22a9: e9 43 fe ff ff                   ; jmp hu_loop
-22ae: e9 f9 03 00 00                   ; jmp sr_done
-22b3: 49 8b 87 b8 10 06 00             ; mov r0, [r15+397496]
-22ba: 48 c7 c1 00 00 10 00             ; mov r1, 1048576
-22c1: 48 39 c8                         ; cmp r0, r1
-22c4: 0f 87 dc f6 ff ff                ; ja sh_bad
-22ca: 48 c1 e0 03                      ; shl r0, 3
-22ce: 49 89 87 10 14 06 00             ; mov [r15+398352], r0
-22d5: 48 8b f0                         ; mov r6, r0
-22d8: b8 09 00 00 00                   ; mov e0, 9
-22dd: 31 ff                            ; xor e7, e7
-22df: ba 03 00 00 00                   ; mov e2, 3
-22e4: 41 ba 22 00 00 00                ; mov e10, 34
-22ea: 49 c7 c0 ff ff ff ff             ; mov r8, -1
-22f1: 45 31 c9                         ; xor e9, e9
-22f4: 0f 05                            ; mmap
-22f6: 49 89 87 c8 10 06 00             ; mov [r15+397512], r0
-22fd: 45 31 c0                         ; xor e8, e8
-2300: 49 8b 8f b8 10 06 00             ; mov r1, [r15+397496]
-2307: 49 39 c8                         ; cmp r8, r1
-230a: 0f 83 26 00 00 00                ; jae sr_shuf
-2310: 49 8b bf c8 10 06 00             ; mov r7, [r15+397512]
-2317: 4d 8b c8                         ; mov r9, r8
-231a: 49 c1 e1 03                      ; shl r9, 3
-231e: 4c 01 cf                         ; add r7, r9
-2321: 49 8b 87 a0 10 06 00             ; mov r0, [r15+397472]
-2328: 4c 01 c0                         ; add r0, r8
-232b: 48 89 07                         ; mov [r7+0], r0
-232e: 49 ff c0                         ; inc r8
-2331: e9 ca ff ff ff                   ; jmp sr_fill
-2336: 49 8b 87 b8 10 06 00             ; mov r0, [r15+397496]
-233d: 49 89 87 b0 10 06 00             ; mov [r15+397488], r0
-2344: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
-234b: 48 83 f8 01                      ; cmp r0, 1
-234f: 0f 86 63 00 00 00                ; jbe sr_out
-2355: 49 8d 3f                         ; lea r7, [r15]
-2358: 48 c7 c6 08 00 00 00             ; mov r6, 8
-235f: b8 3e 01 00 00                   ; mov e0, 318
-2364: 0f 05                            ; getrandom
-2366: 49 8d 3f                         ; lea r7, [r15]
-2369: 48 8b 07                         ; mov r0, [r7+0]
-236c: 49 8b 8f b0 10 06 00             ; mov r1, [r15+397488]
-2373: 31 d2                            ; xor e2, e2
-2375: 48 f7 f1                         ; div r1
-2378: 49 8b bf c8 10 06 00             ; mov r7, [r15+397512]
-237f: 49 8b 8f b0 10 06 00             ; mov r1, [r15+397488]
-2386: 48 ff c9                         ; dec r1
-2389: 49 89 8f b0 10 06 00             ; mov [r15+397488], r1
-2390: 4c 8b c9                         ; mov r9, r1
-2393: 49 c1 e1 03                      ; shl r9, 3
-2397: 4c 8b c2                         ; mov r8, r2
-239a: 49 c1 e0 03                      ; shl r8, 3
-239e: 48 8d 37                         ; lea r6, [r7]
-23a1: 4c 01 c6                         ; add r6, r8
-23a4: 4c 01 cf                         ; add r7, r9
-23a7: 48 8b 06                         ; mov r0, [r6+0]
-23aa: 48 8b 0f                         ; mov r1, [r7+0]
-23ad: 48 89 0e                         ; mov [r6+0], r1
-23b0: 48 89 07                         ; mov [r7+0], r0
-23b3: e9 8c ff ff ff                   ; jmp sr_fy
-23b8: 49 8b 87 d8 10 06 00             ; mov r0, [r15+397528]
-23bf: 48 83 f8 ff                      ; cmp r0, -1
-23c3: 0f 85 07 00 00 00                ; jne sr_lim
-23c9: 49 8b 87 b8 10 06 00             ; mov r0, [r15+397496]
-23d0: 49 8b 8f b8 10 06 00             ; mov r1, [r15+397496]
-23d7: 48 39 c8                         ; cmp r0, r1
-23da: 0f 86 03 00 00 00                ; jbe sr_limok
-23e0: 48 8b c1                         ; mov r0, r1
-23e3: 49 89 87 d8 10 06 00             ; mov [r15+397528], r0
-23ea: 31 c0                            ; xor e0, e0
-23ec: 49 89 87 b0 10 06 00             ; mov [r15+397488], r0
-23f3: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
-23fa: 49 8b 8f d8 10 06 00             ; mov r1, [r15+397528]
-2401: 48 39 c8                         ; cmp r0, r1
-2404: 0f 83 a2 02 00 00                ; jae sr_done
-240a: 49 8b bf c8 10 06 00             ; mov r7, [r15+397512]
-2411: 4c 8b c8                         ; mov r9, r0
-2414: 49 c1 e1 03                      ; shl r9, 3
-2418: 4c 01 cf                         ; add r7, r9
-241b: 48 8b 07                         ; mov r0, [r7+0]
-241e: 49 8d 7f 30                      ; lea r7, [r15+48]
-2422: 48 c7 c1 0a 00 00 00             ; mov r1, 10
-2429: 45 31 c0                         ; xor e8, e8
-242c: 48 85 c0                         ; test r0, r0
-242f: 0f 85 18 00 00 00                ; jnz wu_55
-2435: 48 ff cf                         ; dec r7
-2438: 48 c7 c0 30 00 00 00             ; mov r0, 48
-243f: 88 07                            ; mov [r7+0], r0b
-2441: 49 c7 c0 01 00 00 00             ; mov r8, 1
-2448: e9 1a 00 00 00                   ; jmp wuo_56
-244d: 31 d2                            ; xor e2, e2
-244f: 48 f7 f1                         ; div r1
-2452: 48 83 c2 30                      ; add r2, 48
-2456: 48 ff cf                         ; dec r7
-2459: 88 17                            ; mov [r7+0], r2b
-245b: 49 ff c0                         ; inc r8
-245e: 48 85 c0                         ; test r0, r0
-2461: 0f 85 e6 ff ff ff                ; jnz wu_55
-2467: 48 8b f7                         ; mov r6, r7
-246a: 49 8b d0                         ; mov r2, r8
-246d: 4c 8b ee                         ; mov r13, r6
-2470: 4c 8b f2                         ; mov r14, r2
-2473: 4d 85 f6                         ; test r14, r14
-2476: 0f 84 34 00 00 00                ; jz wad_58
-247c: b8 01 00 00 00                   ; mov e0, 1
-2481: bf 01 00 00 00                   ; mov e7, 1
-2486: 49 8b f5                         ; mov r6, r13
-2489: 49 8b d6                         ; mov r2, r14
-248c: 0f 05                            ; write
-248e: 48 85 c0                         ; test r0, r0
-2491: 0f 8e 0b 00 00 00                ; jle waf_59
-2497: 49 01 c5                         ; add r13, r0
-249a: 49 29 c6                         ; sub r14, r0
-249d: e9 d1 ff ff ff                   ; jmp wa_57
-24a2: 48 c7 c0 01 00 00 00             ; mov r0, 1
-24a9: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
-24b0: 49 8d 77 38                      ; lea r6, [r15+56]
-24b4: 49 8b 87 f0 10 06 00             ; mov r0, [r15+397552]
-24bb: 48 85 c0                         ; test r0, r0
-24be: 0f 84 08 00 00 00                ; jz wuo_56n
-24c4: c6 06 00                         ; mov byte [r6+0], 0
-24c7: e9 03 00 00 00                   ; jmp wuo_56w
-24cc: c6 06 0a                         ; mov byte [r6+0], 10
-24cf: 48 c7 c2 01 00 00 00             ; mov r2, 1
-24d6: 4c 8b ee                         ; mov r13, r6
-24d9: 4c 8b f2                         ; mov r14, r2
-24dc: 4d 85 f6                         ; test r14, r14
-24df: 0f 84 34 00 00 00                ; jz wad_61
-24e5: b8 01 00 00 00                   ; mov e0, 1
-24ea: bf 01 00 00 00                   ; mov e7, 1
-24ef: 49 8b f5                         ; mov r6, r13
-24f2: 49 8b d6                         ; mov r2, r14
-24f5: 0f 05                            ; write
+2112: 31 d2                            ; xor e2, e2
+2114: b8 3e 01 00 00                   ; mov e0, 318
+2119: 0f 05                            ; getrandom
+211b: 49 8d 3f                         ; lea r7, [r15]
+211e: 48 8b 07                         ; mov r0, [r7+0]
+2121: 49 8b 8f b8 10 06 00             ; mov r1, [r15+397496]
+2128: 31 d2                            ; xor e2, e2
+212a: 48 f7 f1                         ; div r1
+212d: 49 8b 87 a0 10 06 00             ; mov r0, [r15+397472]
+2134: 48 01 d0                         ; add r0, r2
+2137: 49 89 87 10 14 06 00             ; mov [r15+398352], r0
+213e: 45 31 c0                         ; xor e8, e8
+2141: 49 8b 8f b0 10 06 00             ; mov r1, [r15+397488]
+2148: 49 39 c8                         ; cmp r8, r1
+214b: 0f 83 2c 00 00 00                ; jae hu_keep
+2151: 49 8b bf c8 10 06 00             ; mov r7, [r15+397512]
+2158: 4d 8b c8                         ; mov r9, r8
+215b: 49 c1 e1 03                      ; shl r9, 3
+215f: 4c 01 cf                         ; add r7, r9
+2162: 48 8b 07                         ; mov r0, [r7+0]
+2165: 49 8b 8f 10 14 06 00             ; mov r1, [r15+398352]
+216c: 48 39 c8                         ; cmp r0, r1
+216f: 0f 84 93 ff ff ff                ; je hu_pick
+2175: 49 ff c0                         ; inc r8
+2178: e9 c4 ff ff ff                   ; jmp hu_scan
+217d: 49 8b bf c8 10 06 00             ; mov r7, [r15+397512]
+2184: 49 8b 8f b0 10 06 00             ; mov r1, [r15+397488]
+218b: 4c 8b c9                         ; mov r9, r1
+218e: 49 c1 e1 03                      ; shl r9, 3
+2192: 4c 01 cf                         ; add r7, r9
+2195: 49 8b 87 10 14 06 00             ; mov r0, [r15+398352]
+219c: 48 89 07                         ; mov [r7+0], r0
+219f: 49 8d 7f 30                      ; lea r7, [r15+48]
+21a3: 48 c7 c1 0a 00 00 00             ; mov r1, 10
+21aa: 45 31 c0                         ; xor e8, e8
+21ad: 48 85 c0                         ; test r0, r0
+21b0: 0f 85 18 00 00 00                ; jnz wu_47
+21b6: 48 ff cf                         ; dec r7
+21b9: 48 c7 c0 30 00 00 00             ; mov r0, 48
+21c0: 88 07                            ; mov [r7+0], r0b
+21c2: 49 c7 c0 01 00 00 00             ; mov r8, 1
+21c9: e9 1a 00 00 00                   ; jmp wuo_48
+21ce: 31 d2                            ; xor e2, e2
+21d0: 48 f7 f1                         ; div r1
+21d3: 48 83 c2 30                      ; add r2, 48
+21d7: 48 ff cf                         ; dec r7
+21da: 88 17                            ; mov [r7+0], r2b
+21dc: 49 ff c0                         ; inc r8
+21df: 48 85 c0                         ; test r0, r0
+21e2: 0f 85 e6 ff ff ff                ; jnz wu_47
+21e8: 48 8b f7                         ; mov r6, r7
+21eb: 49 8b d0                         ; mov r2, r8
+21ee: 4c 8b ee                         ; mov r13, r6
+21f1: 4c 8b f2                         ; mov r14, r2
+21f4: 4d 85 f6                         ; test r14, r14
+21f7: 0f 84 34 00 00 00                ; jz wad_50
+21fd: b8 01 00 00 00                   ; mov e0, 1
+2202: bf 01 00 00 00                   ; mov e7, 1
+2207: 49 8b f5                         ; mov r6, r13
+220a: 49 8b d6                         ; mov r2, r14
+220d: 0f 05                            ; write
+220f: 48 85 c0                         ; test r0, r0
+2212: 0f 8e 0b 00 00 00                ; jle waf_51
+2218: 49 01 c5                         ; add r13, r0
+221b: 49 29 c6                         ; sub r14, r0
+221e: e9 d1 ff ff ff                   ; jmp wa_49
+2223: 48 c7 c0 01 00 00 00             ; mov r0, 1
+222a: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
+2231: 49 8b 87 40 31 02 00             ; mov r0, [r15+143680]
+2238: 48 85 c0                         ; test r0, r0
+223b: 0f 84 0e 00 00 00                ; jz swok_52
+2241: b8 e7 00 00 00                   ; mov e0, 231
+2246: 49 8b bf 40 31 02 00             ; mov r7, [r15+143680]
+224d: 0f 05                            ; exit_group
+224f: 49 8d 77 38                      ; lea r6, [r15+56]
+2253: 49 8b 87 f0 10 06 00             ; mov r0, [r15+397552]
+225a: 48 85 c0                         ; test r0, r0
+225d: 0f 84 08 00 00 00                ; jz wuo_48n
+2263: c6 06 00                         ; mov byte [r6+0], 0
+2266: e9 03 00 00 00                   ; jmp wuo_48w
+226b: c6 06 0a                         ; mov byte [r6+0], 10
+226e: 48 c7 c2 01 00 00 00             ; mov r2, 1
+2275: 4c 8b ee                         ; mov r13, r6
+2278: 4c 8b f2                         ; mov r14, r2
+227b: 4d 85 f6                         ; test r14, r14
+227e: 0f 84 34 00 00 00                ; jz wad_54
+2284: b8 01 00 00 00                   ; mov e0, 1
+2289: bf 01 00 00 00                   ; mov e7, 1
+228e: 49 8b f5                         ; mov r6, r13
+2291: 49 8b d6                         ; mov r2, r14
+2294: 0f 05                            ; write
+2296: 48 85 c0                         ; test r0, r0
+2299: 0f 8e 0b 00 00 00                ; jle waf_55
+229f: 49 01 c5                         ; add r13, r0
+22a2: 49 29 c6                         ; sub r14, r0
+22a5: e9 d1 ff ff ff                   ; jmp wa_53
+22aa: 48 c7 c0 01 00 00 00             ; mov r0, 1
+22b1: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
+22b8: 49 8b 87 40 31 02 00             ; mov r0, [r15+143680]
+22bf: 48 85 c0                         ; test r0, r0
+22c2: 0f 84 0e 00 00 00                ; jz swok_56
+22c8: b8 e7 00 00 00                   ; mov e0, 231
+22cd: 49 8b bf 40 31 02 00             ; mov r7, [r15+143680]
+22d4: 0f 05                            ; exit_group
+22d6: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
+22dd: 48 ff c0                         ; inc r0
+22e0: 49 89 87 b0 10 06 00             ; mov [r15+397488], r0
+22e7: e9 05 fe ff ff                   ; jmp hu_loop
+22ec: e9 75 04 00 00                   ; jmp sr_done
+22f1: 49 8b 87 b8 10 06 00             ; mov r0, [r15+397496]
+22f8: 48 c7 c1 00 00 10 00             ; mov r1, 1048576
+22ff: 48 39 c8                         ; cmp r0, r1
+2302: 0f 87 9e f6 ff ff                ; ja sh_bad
+2308: 48 c1 e0 03                      ; shl r0, 3
+230c: 49 89 87 10 14 06 00             ; mov [r15+398352], r0
+2313: 48 8b f0                         ; mov r6, r0
+2316: b8 09 00 00 00                   ; mov e0, 9
+231b: 31 ff                            ; xor e7, e7
+231d: ba 03 00 00 00                   ; mov e2, 3
+2322: 41 ba 22 00 00 00                ; mov e10, 34
+2328: 49 c7 c0 ff ff ff ff             ; mov r8, -1
+232f: 45 31 c9                         ; xor e9, e9
+2332: 0f 05                            ; mmap
+2334: 49 89 87 c8 10 06 00             ; mov [r15+397512], r0
+233b: 45 31 c0                         ; xor e8, e8
+233e: 49 8b 8f b8 10 06 00             ; mov r1, [r15+397496]
+2345: 49 39 c8                         ; cmp r8, r1
+2348: 0f 83 26 00 00 00                ; jae sr_shuf
+234e: 49 8b bf c8 10 06 00             ; mov r7, [r15+397512]
+2355: 4d 8b c8                         ; mov r9, r8
+2358: 49 c1 e1 03                      ; shl r9, 3
+235c: 4c 01 cf                         ; add r7, r9
+235f: 49 8b 87 a0 10 06 00             ; mov r0, [r15+397472]
+2366: 4c 01 c0                         ; add r0, r8
+2369: 48 89 07                         ; mov [r7+0], r0
+236c: 49 ff c0                         ; inc r8
+236f: e9 ca ff ff ff                   ; jmp sr_fill
+2374: 49 8b 87 b8 10 06 00             ; mov r0, [r15+397496]
+237b: 49 89 87 b0 10 06 00             ; mov [r15+397488], r0
+2382: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
+2389: 48 83 f8 01                      ; cmp r0, 1
+238d: 0f 86 65 00 00 00                ; jbe sr_out
+2393: 49 8d 3f                         ; lea r7, [r15]
+2396: 48 c7 c6 08 00 00 00             ; mov r6, 8
+239d: 31 d2                            ; xor e2, e2
+239f: b8 3e 01 00 00                   ; mov e0, 318
+23a4: 0f 05                            ; getrandom
+23a6: 49 8d 3f                         ; lea r7, [r15]
+23a9: 48 8b 07                         ; mov r0, [r7+0]
+23ac: 49 8b 8f b0 10 06 00             ; mov r1, [r15+397488]
+23b3: 31 d2                            ; xor e2, e2
+23b5: 48 f7 f1                         ; div r1
+23b8: 49 8b bf c8 10 06 00             ; mov r7, [r15+397512]
+23bf: 49 8b 8f b0 10 06 00             ; mov r1, [r15+397488]
+23c6: 48 ff c9                         ; dec r1
+23c9: 49 89 8f b0 10 06 00             ; mov [r15+397488], r1
+23d0: 4c 8b c9                         ; mov r9, r1
+23d3: 49 c1 e1 03                      ; shl r9, 3
+23d7: 4c 8b c2                         ; mov r8, r2
+23da: 49 c1 e0 03                      ; shl r8, 3
+23de: 48 8d 37                         ; lea r6, [r7]
+23e1: 4c 01 c6                         ; add r6, r8
+23e4: 4c 01 cf                         ; add r7, r9
+23e7: 48 8b 06                         ; mov r0, [r6+0]
+23ea: 48 8b 0f                         ; mov r1, [r7+0]
+23ed: 48 89 0e                         ; mov [r6+0], r1
+23f0: 48 89 07                         ; mov [r7+0], r0
+23f3: e9 8a ff ff ff                   ; jmp sr_fy
+23f8: 49 8b 87 d8 10 06 00             ; mov r0, [r15+397528]
+23ff: 48 83 f8 ff                      ; cmp r0, -1
+2403: 0f 85 07 00 00 00                ; jne sr_lim
+2409: 49 8b 87 b8 10 06 00             ; mov r0, [r15+397496]
+2410: 49 8b 8f b8 10 06 00             ; mov r1, [r15+397496]
+2417: 48 39 c8                         ; cmp r0, r1
+241a: 0f 86 03 00 00 00                ; jbe sr_limok
+2420: 48 8b c1                         ; mov r0, r1
+2423: 49 89 87 d8 10 06 00             ; mov [r15+397528], r0
+242a: 31 c0                            ; xor e0, e0
+242c: 49 89 87 b0 10 06 00             ; mov [r15+397488], r0
+2433: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
+243a: 49 8b 8f d8 10 06 00             ; mov r1, [r15+397528]
+2441: 48 39 c8                         ; cmp r0, r1
+2444: 0f 83 1c 03 00 00                ; jae sr_done
+244a: 49 8b bf c8 10 06 00             ; mov r7, [r15+397512]
+2451: 4c 8b c8                         ; mov r9, r0
+2454: 49 c1 e1 03                      ; shl r9, 3
+2458: 4c 01 cf                         ; add r7, r9
+245b: 48 8b 07                         ; mov r0, [r7+0]
+245e: 49 8d 7f 30                      ; lea r7, [r15+48]
+2462: 48 c7 c1 0a 00 00 00             ; mov r1, 10
+2469: 45 31 c0                         ; xor e8, e8
+246c: 48 85 c0                         ; test r0, r0
+246f: 0f 85 18 00 00 00                ; jnz wu_57
+2475: 48 ff cf                         ; dec r7
+2478: 48 c7 c0 30 00 00 00             ; mov r0, 48
+247f: 88 07                            ; mov [r7+0], r0b
+2481: 49 c7 c0 01 00 00 00             ; mov r8, 1
+2488: e9 1a 00 00 00                   ; jmp wuo_58
+248d: 31 d2                            ; xor e2, e2
+248f: 48 f7 f1                         ; div r1
+2492: 48 83 c2 30                      ; add r2, 48
+2496: 48 ff cf                         ; dec r7
+2499: 88 17                            ; mov [r7+0], r2b
+249b: 49 ff c0                         ; inc r8
+249e: 48 85 c0                         ; test r0, r0
+24a1: 0f 85 e6 ff ff ff                ; jnz wu_57
+24a7: 48 8b f7                         ; mov r6, r7
+24aa: 49 8b d0                         ; mov r2, r8
+24ad: 4c 8b ee                         ; mov r13, r6
+24b0: 4c 8b f2                         ; mov r14, r2
+24b3: 4d 85 f6                         ; test r14, r14
+24b6: 0f 84 34 00 00 00                ; jz wad_60
+24bc: b8 01 00 00 00                   ; mov e0, 1
+24c1: bf 01 00 00 00                   ; mov e7, 1
+24c6: 49 8b f5                         ; mov r6, r13
+24c9: 49 8b d6                         ; mov r2, r14
+24cc: 0f 05                            ; write
+24ce: 48 85 c0                         ; test r0, r0
+24d1: 0f 8e 0b 00 00 00                ; jle waf_61
+24d7: 49 01 c5                         ; add r13, r0
+24da: 49 29 c6                         ; sub r14, r0
+24dd: e9 d1 ff ff ff                   ; jmp wa_59
+24e2: 48 c7 c0 01 00 00 00             ; mov r0, 1
+24e9: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
+24f0: 49 8b 87 40 31 02 00             ; mov r0, [r15+143680]
 24f7: 48 85 c0                         ; test r0, r0
-24fa: 0f 8e 0b 00 00 00                ; jle waf_62
-2500: 49 01 c5                         ; add r13, r0
-2503: 49 29 c6                         ; sub r14, r0
-2506: e9 d1 ff ff ff                   ; jmp wa_60
-250b: 48 c7 c0 01 00 00 00             ; mov r0, 1
-2512: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
-2519: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
-2520: 48 ff c0                         ; inc r0
-2523: 49 89 87 b0 10 06 00             ; mov [r15+397488], r0
-252a: e9 c4 fe ff ff                   ; jmp sr_ploop
-252f: 49 8b 87 d8 10 06 00             ; mov r0, [r15+397528]
-2536: 48 83 f8 ff                      ; cmp r0, -1
-253a: 0f 85 07 00 00 00                ; jne sr_rlim
-2540: 48 c7 c0 00 00 00 40             ; mov r0, 1073741824
-2547: 49 89 87 d8 10 06 00             ; mov [r15+397528], r0
-254e: 31 c0                            ; xor e0, e0
-2550: 49 89 87 b0 10 06 00             ; mov [r15+397488], r0
-2557: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
-255e: 49 8b 8f d8 10 06 00             ; mov r1, [r15+397528]
-2565: 48 39 c8                         ; cmp r0, r1
-2568: 0f 83 3e 01 00 00                ; jae sr_done
-256e: 49 8d 3f                         ; lea r7, [r15]
-2571: 48 c7 c6 08 00 00 00             ; mov r6, 8
-2578: b8 3e 01 00 00                   ; mov e0, 318
-257d: 0f 05                            ; getrandom
-257f: 49 8d 3f                         ; lea r7, [r15]
-2582: 48 8b 07                         ; mov r0, [r7+0]
-2585: 49 8b 8f b8 10 06 00             ; mov r1, [r15+397496]
-258c: 31 d2                            ; xor e2, e2
-258e: 48 f7 f1                         ; div r1
-2591: 49 8b 87 a0 10 06 00             ; mov r0, [r15+397472]
-2598: 48 01 d0                         ; add r0, r2
-259b: 49 8d 7f 30                      ; lea r7, [r15+48]
-259f: 48 c7 c1 0a 00 00 00             ; mov r1, 10
-25a6: 45 31 c0                         ; xor e8, e8
-25a9: 48 85 c0                         ; test r0, r0
-25ac: 0f 85 18 00 00 00                ; jnz wu_63
-25b2: 48 ff cf                         ; dec r7
-25b5: 48 c7 c0 30 00 00 00             ; mov r0, 48
-25bc: 88 07                            ; mov [r7+0], r0b
-25be: 49 c7 c0 01 00 00 00             ; mov r8, 1
-25c5: e9 1a 00 00 00                   ; jmp wuo_64
-25ca: 31 d2                            ; xor e2, e2
-25cc: 48 f7 f1                         ; div r1
-25cf: 48 83 c2 30                      ; add r2, 48
-25d3: 48 ff cf                         ; dec r7
-25d6: 88 17                            ; mov [r7+0], r2b
-25d8: 49 ff c0                         ; inc r8
-25db: 48 85 c0                         ; test r0, r0
-25de: 0f 85 e6 ff ff ff                ; jnz wu_63
-25e4: 48 8b f7                         ; mov r6, r7
-25e7: 49 8b d0                         ; mov r2, r8
-25ea: 4c 8b ee                         ; mov r13, r6
-25ed: 4c 8b f2                         ; mov r14, r2
-25f0: 4d 85 f6                         ; test r14, r14
-25f3: 0f 84 34 00 00 00                ; jz wad_66
-25f9: b8 01 00 00 00                   ; mov e0, 1
-25fe: bf 01 00 00 00                   ; mov e7, 1
-2603: 49 8b f5                         ; mov r6, r13
-2606: 49 8b d6                         ; mov r2, r14
-2609: 0f 05                            ; write
-260b: 48 85 c0                         ; test r0, r0
-260e: 0f 8e 0b 00 00 00                ; jle waf_67
-2614: 49 01 c5                         ; add r13, r0
-2617: 49 29 c6                         ; sub r14, r0
-261a: e9 d1 ff ff ff                   ; jmp wa_65
-261f: 48 c7 c0 01 00 00 00             ; mov r0, 1
-2626: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
-262d: 49 8d 77 38                      ; lea r6, [r15+56]
-2631: 49 8b 87 f0 10 06 00             ; mov r0, [r15+397552]
-2638: 48 85 c0                         ; test r0, r0
-263b: 0f 84 08 00 00 00                ; jz wuo_64n
-2641: c6 06 00                         ; mov byte [r6+0], 0
-2644: e9 03 00 00 00                   ; jmp wuo_64w
-2649: c6 06 0a                         ; mov byte [r6+0], 10
-264c: 48 c7 c2 01 00 00 00             ; mov r2, 1
-2653: 4c 8b ee                         ; mov r13, r6
-2656: 4c 8b f2                         ; mov r14, r2
-2659: 4d 85 f6                         ; test r14, r14
-265c: 0f 84 34 00 00 00                ; jz wad_69
-2662: b8 01 00 00 00                   ; mov e0, 1
-2667: bf 01 00 00 00                   ; mov e7, 1
-266c: 49 8b f5                         ; mov r6, r13
-266f: 49 8b d6                         ; mov r2, r14
-2672: 0f 05                            ; write
-2674: 48 85 c0                         ; test r0, r0
-2677: 0f 8e 0b 00 00 00                ; jle waf_70
-267d: 49 01 c5                         ; add r13, r0
-2680: 49 29 c6                         ; sub r14, r0
-2683: e9 d1 ff ff ff                   ; jmp wa_68
-2688: 48 c7 c0 01 00 00 00             ; mov r0, 1
-268f: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
-2696: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
-269d: 48 ff c0                         ; inc r0
-26a0: 49 89 87 b0 10 06 00             ; mov [r15+397488], r0
-26a7: e9 ab fe ff ff                   ; jmp sr_rloop
-26ac: e9 f8 02 00 00                   ; jmp sh_exit
-26b1: 49 8b 87 e8 10 06 00             ; mov r0, [r15+397544]
-26b8: 48 85 c0                         ; test r0, r0
-26bb: 0f 84 40 01 00 00                ; jz se_norep
-26c1: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
-26c8: 48 85 c0                         ; test r0, r0
-26cb: 0f 85 0c 00 00 00                ; jnz se_rep
-26d1: b8 e7 00 00 00                   ; mov e0, 231
-26d6: bf 01 00 00 00                   ; mov e7, 1
-26db: 0f 05                            ; exit_group
-26dd: 31 c0                            ; xor e0, e0
-26df: 49 89 87 a0 10 06 00             ; mov [r15+397472], r0
-26e6: 49 8b 87 d8 10 06 00             ; mov r0, [r15+397528]
-26ed: 48 83 f8 ff                      ; cmp r0, -1
-26f1: 0f 84 10 00 00 00                ; je se_rpick
-26f7: 49 8b 8f a0 10 06 00             ; mov r1, [r15+397472]
-26fe: 48 39 c1                         ; cmp r1, r0
-2701: 0f 83 a2 02 00 00                ; jae se_done
-2707: 49 8d 3f                         ; lea r7, [r15]
-270a: 48 c7 c6 08 00 00 00             ; mov r6, 8
-2711: b8 3e 01 00 00                   ; mov e0, 318
-2716: 0f 05                            ; getrandom
-2718: 49 8d 3f                         ; lea r7, [r15]
-271b: 48 8b 07                         ; mov r0, [r7+0]
-271e: 49 8b 8f b0 10 06 00             ; mov r1, [r15+397488]
-2725: 31 d2                            ; xor e2, e2
-2727: 48 f7 f1                         ; div r1
-272a: 49 8b bf d0 10 06 00             ; mov r7, [r15+397520]
-2731: 4c 8b ca                         ; mov r9, r2
-2734: 49 c1 e1 03                      ; shl r9, 3
-2738: 4c 01 cf                         ; add r7, r9
-273b: 48 8b 07                         ; mov r0, [r7+0]
-273e: 49 89 87 a8 10 06 00             ; mov [r15+397480], r0
-2745: 4d 8b 87 a8 10 06 00             ; mov r8, [r15+397480]
-274c: 49 8b c0                         ; mov r0, r8
-274f: 49 8b 8f b8 10 06 00             ; mov r1, [r15+397496]
-2756: 48 39 c8                         ; cmp r0, r1
-2759: 0f 83 39 00 00 00                ; jae swd_72
-275f: 49 8b b7 c8 10 06 00             ; mov r6, [r15+397512]
-2766: 48 01 c6                         ; add r6, r0
-2769: 4c 0f b6 0e                      ; movzx r9, byte [r6+0]
-276d: 48 ff c0                         ; inc r0
-2770: 49 8b 8f f0 10 06 00             ; mov r1, [r15+397552]
-2777: 48 85 c9                         ; test r1, r1
-277a: 0f 85 0f 00 00 00                ; jnz swz_73
-2780: 49 83 f9 0a                      ; cmp r9, 10
-2784: 0f 84 0e 00 00 00                ; je swd_72
-278a: e9 c0 ff ff ff                   ; jmp sw_71
-278f: 4d 85 c9                         ; test r9, r9
-2792: 0f 85 b7 ff ff ff                ; jne sw_71
-2798: 4c 29 c0                         ; sub r0, r8
-279b: 49 8b b7 c8 10 06 00             ; mov r6, [r15+397512]
-27a2: 4c 01 c6                         ; add r6, r8
-27a5: 48 8b d0                         ; mov r2, r0
-27a8: 4c 8b ee                         ; mov r13, r6
-27ab: 4c 8b f2                         ; mov r14, r2
-27ae: 4d 85 f6                         ; test r14, r14
-27b1: 0f 84 34 00 00 00                ; jz wad_75
-27b7: b8 01 00 00 00                   ; mov e0, 1
-27bc: bf 01 00 00 00                   ; mov e7, 1
-27c1: 49 8b f5                         ; mov r6, r13
-27c4: 49 8b d6                         ; mov r2, r14
-27c7: 0f 05                            ; write
-27c9: 48 85 c0                         ; test r0, r0
-27cc: 0f 8e 0b 00 00 00                ; jle waf_76
-27d2: 49 01 c5                         ; add r13, r0
-27d5: 49 29 c6                         ; sub r14, r0
-27d8: e9 d1 ff ff ff                   ; jmp wa_74
-27dd: 48 c7 c0 01 00 00 00             ; mov r0, 1
-27e4: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
-27eb: 49 8b 87 a0 10 06 00             ; mov r0, [r15+397472]
-27f2: 48 ff c0                         ; inc r0
-27f5: 49 89 87 a0 10 06 00             ; mov [r15+397472], r0
-27fc: e9 e5 fe ff ff                   ; jmp se_rloop
-2801: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
-2808: 49 89 87 a0 10 06 00             ; mov [r15+397472], r0
-280f: 49 8b 87 a0 10 06 00             ; mov r0, [r15+397472]
-2816: 48 83 f8 01                      ; cmp r0, 1
-281a: 0f 86 63 00 00 00                ; jbe se_out
-2820: 49 8d 3f                         ; lea r7, [r15]
-2823: 48 c7 c6 08 00 00 00             ; mov r6, 8
-282a: b8 3e 01 00 00                   ; mov e0, 318
-282f: 0f 05                            ; getrandom
-2831: 49 8d 3f                         ; lea r7, [r15]
-2834: 48 8b 07                         ; mov r0, [r7+0]
-2837: 49 8b 8f a0 10 06 00             ; mov r1, [r15+397472]
-283e: 31 d2                            ; xor e2, e2
-2840: 48 f7 f1                         ; div r1
-2843: 49 8b 8f a0 10 06 00             ; mov r1, [r15+397472]
-284a: 48 ff c9                         ; dec r1
-284d: 49 89 8f a0 10 06 00             ; mov [r15+397472], r1
-2854: 49 8b bf d0 10 06 00             ; mov r7, [r15+397520]
-285b: 4c 8b c2                         ; mov r8, r2
-285e: 49 c1 e0 03                      ; shl r8, 3
-2862: 4c 8b c9                         ; mov r9, r1
-2865: 49 c1 e1 03                      ; shl r9, 3
-2869: 48 8b f7                         ; mov r6, r7
-286c: 4c 01 c6                         ; add r6, r8
-286f: 4c 01 cf                         ; add r7, r9
-2872: 48 8b 06                         ; mov r0, [r6+0]
-2875: 48 8b 0f                         ; mov r1, [r7+0]
-2878: 48 89 0e                         ; mov [r6+0], r1
-287b: 48 89 07                         ; mov [r7+0], r0
-287e: e9 8c ff ff ff                   ; jmp se_fy
-2883: 49 8b 87 d8 10 06 00             ; mov r0, [r15+397528]
-288a: 48 83 f8 ff                      ; cmp r0, -1
-288e: 0f 85 07 00 00 00                ; jne se_lim
-2894: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
-289b: 49 89 87 d8 10 06 00             ; mov [r15+397528], r0
-28a2: 31 c0                            ; xor e0, e0
-28a4: 49 89 87 a0 10 06 00             ; mov [r15+397472], r0
-28ab: 49 8b 87 a0 10 06 00             ; mov r0, [r15+397472]
-28b2: 49 8b 8f d8 10 06 00             ; mov r1, [r15+397528]
-28b9: 48 39 c8                         ; cmp r0, r1
-28bc: 0f 83 e7 00 00 00                ; jae se_done
-28c2: 49 8b 8f b0 10 06 00             ; mov r1, [r15+397488]
-28c9: 48 85 c9                         ; test r1, r1
-28cc: 0f 84 d7 00 00 00                ; jz se_done
-28d2: 49 8b bf d0 10 06 00             ; mov r7, [r15+397520]
-28d9: 4c 8b c8                         ; mov r9, r0
-28dc: 49 c1 e1 03                      ; shl r9, 3
-28e0: 4c 01 cf                         ; add r7, r9
-28e3: 48 8b 07                         ; mov r0, [r7+0]
-28e6: 49 89 87 a8 10 06 00             ; mov [r15+397480], r0
-28ed: 4d 8b 87 a8 10 06 00             ; mov r8, [r15+397480]
-28f4: 49 8b c0                         ; mov r0, r8
-28f7: 49 8b 8f b8 10 06 00             ; mov r1, [r15+397496]
-28fe: 48 39 c8                         ; cmp r0, r1
-2901: 0f 83 39 00 00 00                ; jae swd_78
-2907: 49 8b b7 c8 10 06 00             ; mov r6, [r15+397512]
-290e: 48 01 c6                         ; add r6, r0
-2911: 4c 0f b6 0e                      ; movzx r9, byte [r6+0]
-2915: 48 ff c0                         ; inc r0
-2918: 49 8b 8f f0 10 06 00             ; mov r1, [r15+397552]
-291f: 48 85 c9                         ; test r1, r1
-2922: 0f 85 0f 00 00 00                ; jnz swz_79
-2928: 49 83 f9 0a                      ; cmp r9, 10
-292c: 0f 84 0e 00 00 00                ; je swd_78
-2932: e9 c0 ff ff ff                   ; jmp sw_77
-2937: 4d 85 c9                         ; test r9, r9
-293a: 0f 85 b7 ff ff ff                ; jne sw_77
-2940: 4c 29 c0                         ; sub r0, r8
-2943: 49 8b b7 c8 10 06 00             ; mov r6, [r15+397512]
-294a: 4c 01 c6                         ; add r6, r8
-294d: 48 8b d0                         ; mov r2, r0
-2950: 4c 8b ee                         ; mov r13, r6
-2953: 4c 8b f2                         ; mov r14, r2
-2956: 4d 85 f6                         ; test r14, r14
-2959: 0f 84 34 00 00 00                ; jz wad_81
-295f: b8 01 00 00 00                   ; mov e0, 1
-2964: bf 01 00 00 00                   ; mov e7, 1
-2969: 49 8b f5                         ; mov r6, r13
-296c: 49 8b d6                         ; mov r2, r14
-296f: 0f 05                            ; write
-2971: 48 85 c0                         ; test r0, r0
-2974: 0f 8e 0b 00 00 00                ; jle waf_82
-297a: 49 01 c5                         ; add r13, r0
-297d: 49 29 c6                         ; sub r14, r0
-2980: e9 d1 ff ff ff                   ; jmp wa_80
-2985: 48 c7 c0 01 00 00 00             ; mov r0, 1
-298c: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
-2993: 49 8b 87 a0 10 06 00             ; mov r0, [r15+397472]
-299a: 48 ff c0                         ; inc r0
-299d: 49 89 87 a0 10 06 00             ; mov [r15+397472], r0
-29a4: e9 02 ff ff ff                   ; jmp se_loop
-29a9: b8 e7 00 00 00                   ; mov e0, 231
-29ae: 49 8b bf 40 31 02 00             ; mov r7, [r15+143680]
-29b5: 0f 05                            ; exit_group
+24fa: 0f 84 0e 00 00 00                ; jz swok_62
+2500: b8 e7 00 00 00                   ; mov e0, 231
+2505: 49 8b bf 40 31 02 00             ; mov r7, [r15+143680]
+250c: 0f 05                            ; exit_group
+250e: 49 8d 77 38                      ; lea r6, [r15+56]
+2512: 49 8b 87 f0 10 06 00             ; mov r0, [r15+397552]
+2519: 48 85 c0                         ; test r0, r0
+251c: 0f 84 08 00 00 00                ; jz wuo_58n
+2522: c6 06 00                         ; mov byte [r6+0], 0
+2525: e9 03 00 00 00                   ; jmp wuo_58w
+252a: c6 06 0a                         ; mov byte [r6+0], 10
+252d: 48 c7 c2 01 00 00 00             ; mov r2, 1
+2534: 4c 8b ee                         ; mov r13, r6
+2537: 4c 8b f2                         ; mov r14, r2
+253a: 4d 85 f6                         ; test r14, r14
+253d: 0f 84 34 00 00 00                ; jz wad_64
+2543: b8 01 00 00 00                   ; mov e0, 1
+2548: bf 01 00 00 00                   ; mov e7, 1
+254d: 49 8b f5                         ; mov r6, r13
+2550: 49 8b d6                         ; mov r2, r14
+2553: 0f 05                            ; write
+2555: 48 85 c0                         ; test r0, r0
+2558: 0f 8e 0b 00 00 00                ; jle waf_65
+255e: 49 01 c5                         ; add r13, r0
+2561: 49 29 c6                         ; sub r14, r0
+2564: e9 d1 ff ff ff                   ; jmp wa_63
+2569: 48 c7 c0 01 00 00 00             ; mov r0, 1
+2570: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
+2577: 49 8b 87 40 31 02 00             ; mov r0, [r15+143680]
+257e: 48 85 c0                         ; test r0, r0
+2581: 0f 84 0e 00 00 00                ; jz swok_66
+2587: b8 e7 00 00 00                   ; mov e0, 231
+258c: 49 8b bf 40 31 02 00             ; mov r7, [r15+143680]
+2593: 0f 05                            ; exit_group
+2595: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
+259c: 48 ff c0                         ; inc r0
+259f: 49 89 87 b0 10 06 00             ; mov [r15+397488], r0
+25a6: e9 88 fe ff ff                   ; jmp sr_ploop
+25ab: 49 8b 87 d8 10 06 00             ; mov r0, [r15+397528]
+25b2: 48 83 f8 ff                      ; cmp r0, -1
+25b6: 0f 85 07 00 00 00                ; jne sr_rlim
+25bc: 48 c7 c0 00 00 00 40             ; mov r0, 1073741824
+25c3: 49 89 87 d8 10 06 00             ; mov [r15+397528], r0
+25ca: 31 c0                            ; xor e0, e0
+25cc: 49 89 87 b0 10 06 00             ; mov [r15+397488], r0
+25d3: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
+25da: 49 8b 8f d8 10 06 00             ; mov r1, [r15+397528]
+25e1: 48 39 c8                         ; cmp r0, r1
+25e4: 0f 83 7c 01 00 00                ; jae sr_done
+25ea: 49 8d 3f                         ; lea r7, [r15]
+25ed: 48 c7 c6 08 00 00 00             ; mov r6, 8
+25f4: 31 d2                            ; xor e2, e2
+25f6: b8 3e 01 00 00                   ; mov e0, 318
+25fb: 0f 05                            ; getrandom
+25fd: 49 8d 3f                         ; lea r7, [r15]
+2600: 48 8b 07                         ; mov r0, [r7+0]
+2603: 49 8b 8f b8 10 06 00             ; mov r1, [r15+397496]
+260a: 31 d2                            ; xor e2, e2
+260c: 48 f7 f1                         ; div r1
+260f: 49 8b 87 a0 10 06 00             ; mov r0, [r15+397472]
+2616: 48 01 d0                         ; add r0, r2
+2619: 49 8d 7f 30                      ; lea r7, [r15+48]
+261d: 48 c7 c1 0a 00 00 00             ; mov r1, 10
+2624: 45 31 c0                         ; xor e8, e8
+2627: 48 85 c0                         ; test r0, r0
+262a: 0f 85 18 00 00 00                ; jnz wu_67
+2630: 48 ff cf                         ; dec r7
+2633: 48 c7 c0 30 00 00 00             ; mov r0, 48
+263a: 88 07                            ; mov [r7+0], r0b
+263c: 49 c7 c0 01 00 00 00             ; mov r8, 1
+2643: e9 1a 00 00 00                   ; jmp wuo_68
+2648: 31 d2                            ; xor e2, e2
+264a: 48 f7 f1                         ; div r1
+264d: 48 83 c2 30                      ; add r2, 48
+2651: 48 ff cf                         ; dec r7
+2654: 88 17                            ; mov [r7+0], r2b
+2656: 49 ff c0                         ; inc r8
+2659: 48 85 c0                         ; test r0, r0
+265c: 0f 85 e6 ff ff ff                ; jnz wu_67
+2662: 48 8b f7                         ; mov r6, r7
+2665: 49 8b d0                         ; mov r2, r8
+2668: 4c 8b ee                         ; mov r13, r6
+266b: 4c 8b f2                         ; mov r14, r2
+266e: 4d 85 f6                         ; test r14, r14
+2671: 0f 84 34 00 00 00                ; jz wad_70
+2677: b8 01 00 00 00                   ; mov e0, 1
+267c: bf 01 00 00 00                   ; mov e7, 1
+2681: 49 8b f5                         ; mov r6, r13
+2684: 49 8b d6                         ; mov r2, r14
+2687: 0f 05                            ; write
+2689: 48 85 c0                         ; test r0, r0
+268c: 0f 8e 0b 00 00 00                ; jle waf_71
+2692: 49 01 c5                         ; add r13, r0
+2695: 49 29 c6                         ; sub r14, r0
+2698: e9 d1 ff ff ff                   ; jmp wa_69
+269d: 48 c7 c0 01 00 00 00             ; mov r0, 1
+26a4: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
+26ab: 49 8b 87 40 31 02 00             ; mov r0, [r15+143680]
+26b2: 48 85 c0                         ; test r0, r0
+26b5: 0f 84 0e 00 00 00                ; jz swok_72
+26bb: b8 e7 00 00 00                   ; mov e0, 231
+26c0: 49 8b bf 40 31 02 00             ; mov r7, [r15+143680]
+26c7: 0f 05                            ; exit_group
+26c9: 49 8d 77 38                      ; lea r6, [r15+56]
+26cd: 49 8b 87 f0 10 06 00             ; mov r0, [r15+397552]
+26d4: 48 85 c0                         ; test r0, r0
+26d7: 0f 84 08 00 00 00                ; jz wuo_68n
+26dd: c6 06 00                         ; mov byte [r6+0], 0
+26e0: e9 03 00 00 00                   ; jmp wuo_68w
+26e5: c6 06 0a                         ; mov byte [r6+0], 10
+26e8: 48 c7 c2 01 00 00 00             ; mov r2, 1
+26ef: 4c 8b ee                         ; mov r13, r6
+26f2: 4c 8b f2                         ; mov r14, r2
+26f5: 4d 85 f6                         ; test r14, r14
+26f8: 0f 84 34 00 00 00                ; jz wad_74
+26fe: b8 01 00 00 00                   ; mov e0, 1
+2703: bf 01 00 00 00                   ; mov e7, 1
+2708: 49 8b f5                         ; mov r6, r13
+270b: 49 8b d6                         ; mov r2, r14
+270e: 0f 05                            ; write
+2710: 48 85 c0                         ; test r0, r0
+2713: 0f 8e 0b 00 00 00                ; jle waf_75
+2719: 49 01 c5                         ; add r13, r0
+271c: 49 29 c6                         ; sub r14, r0
+271f: e9 d1 ff ff ff                   ; jmp wa_73
+2724: 48 c7 c0 01 00 00 00             ; mov r0, 1
+272b: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
+2732: 49 8b 87 40 31 02 00             ; mov r0, [r15+143680]
+2739: 48 85 c0                         ; test r0, r0
+273c: 0f 84 0e 00 00 00                ; jz swok_76
+2742: b8 e7 00 00 00                   ; mov e0, 231
+2747: 49 8b bf 40 31 02 00             ; mov r7, [r15+143680]
+274e: 0f 05                            ; exit_group
+2750: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
+2757: 48 ff c0                         ; inc r0
+275a: 49 89 87 b0 10 06 00             ; mov [r15+397488], r0
+2761: e9 6d fe ff ff                   ; jmp sr_rloop
+2766: e9 38 03 00 00                   ; jmp sh_exit
+276b: 49 8b 87 e8 10 06 00             ; mov r0, [r15+397544]
+2772: 48 85 c0                         ; test r0, r0
+2775: 0f 84 60 01 00 00                ; jz se_norep
+277b: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
+2782: 48 85 c0                         ; test r0, r0
+2785: 0f 85 0c 00 00 00                ; jnz se_rep
+278b: b8 e7 00 00 00                   ; mov e0, 231
+2790: bf 01 00 00 00                   ; mov e7, 1
+2795: 0f 05                            ; exit_group
+2797: 31 c0                            ; xor e0, e0
+2799: 49 89 87 a0 10 06 00             ; mov [r15+397472], r0
+27a0: 49 8b 87 d8 10 06 00             ; mov r0, [r15+397528]
+27a7: 48 83 f8 ff                      ; cmp r0, -1
+27ab: 0f 84 10 00 00 00                ; je se_rpick
+27b1: 49 8b 8f a0 10 06 00             ; mov r1, [r15+397472]
+27b8: 48 39 c1                         ; cmp r1, r0
+27bb: 0f 83 e2 02 00 00                ; jae se_done
+27c1: 49 8d 3f                         ; lea r7, [r15]
+27c4: 48 c7 c6 08 00 00 00             ; mov r6, 8
+27cb: 31 d2                            ; xor e2, e2
+27cd: b8 3e 01 00 00                   ; mov e0, 318
+27d2: 0f 05                            ; getrandom
+27d4: 49 8d 3f                         ; lea r7, [r15]
+27d7: 48 8b 07                         ; mov r0, [r7+0]
+27da: 49 8b 8f b0 10 06 00             ; mov r1, [r15+397488]
+27e1: 31 d2                            ; xor e2, e2
+27e3: 48 f7 f1                         ; div r1
+27e6: 49 8b bf d0 10 06 00             ; mov r7, [r15+397520]
+27ed: 4c 8b ca                         ; mov r9, r2
+27f0: 49 c1 e1 03                      ; shl r9, 3
+27f4: 4c 01 cf                         ; add r7, r9
+27f7: 48 8b 07                         ; mov r0, [r7+0]
+27fa: 49 89 87 a8 10 06 00             ; mov [r15+397480], r0
+2801: 4d 8b 87 a8 10 06 00             ; mov r8, [r15+397480]
+2808: 49 8b c0                         ; mov r0, r8
+280b: 49 8b 8f b8 10 06 00             ; mov r1, [r15+397496]
+2812: 48 39 c8                         ; cmp r0, r1
+2815: 0f 83 39 00 00 00                ; jae swd_78
+281b: 49 8b b7 c8 10 06 00             ; mov r6, [r15+397512]
+2822: 48 01 c6                         ; add r6, r0
+2825: 4c 0f b6 0e                      ; movzx r9, byte [r6+0]
+2829: 48 ff c0                         ; inc r0
+282c: 49 8b 8f f0 10 06 00             ; mov r1, [r15+397552]
+2833: 48 85 c9                         ; test r1, r1
+2836: 0f 85 0f 00 00 00                ; jnz swz_79
+283c: 49 83 f9 0a                      ; cmp r9, 10
+2840: 0f 84 0e 00 00 00                ; je swd_78
+2846: e9 c0 ff ff ff                   ; jmp sw_77
+284b: 4d 85 c9                         ; test r9, r9
+284e: 0f 85 b7 ff ff ff                ; jne sw_77
+2854: 4c 29 c0                         ; sub r0, r8
+2857: 49 8b b7 c8 10 06 00             ; mov r6, [r15+397512]
+285e: 4c 01 c6                         ; add r6, r8
+2861: 48 8b d0                         ; mov r2, r0
+2864: 4c 8b ee                         ; mov r13, r6
+2867: 4c 8b f2                         ; mov r14, r2
+286a: 4d 85 f6                         ; test r14, r14
+286d: 0f 84 34 00 00 00                ; jz wad_81
+2873: b8 01 00 00 00                   ; mov e0, 1
+2878: bf 01 00 00 00                   ; mov e7, 1
+287d: 49 8b f5                         ; mov r6, r13
+2880: 49 8b d6                         ; mov r2, r14
+2883: 0f 05                            ; write
+2885: 48 85 c0                         ; test r0, r0
+2888: 0f 8e 0b 00 00 00                ; jle waf_82
+288e: 49 01 c5                         ; add r13, r0
+2891: 49 29 c6                         ; sub r14, r0
+2894: e9 d1 ff ff ff                   ; jmp wa_80
+2899: 48 c7 c0 01 00 00 00             ; mov r0, 1
+28a0: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
+28a7: 49 8b 87 40 31 02 00             ; mov r0, [r15+143680]
+28ae: 48 85 c0                         ; test r0, r0
+28b1: 0f 84 0e 00 00 00                ; jz swok_83
+28b7: b8 e7 00 00 00                   ; mov e0, 231
+28bc: 49 8b bf 40 31 02 00             ; mov r7, [r15+143680]
+28c3: 0f 05                            ; exit_group
+28c5: 49 8b 87 a0 10 06 00             ; mov r0, [r15+397472]
+28cc: 48 ff c0                         ; inc r0
+28cf: 49 89 87 a0 10 06 00             ; mov [r15+397472], r0
+28d6: e9 c5 fe ff ff                   ; jmp se_rloop
+28db: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
+28e2: 49 89 87 a0 10 06 00             ; mov [r15+397472], r0
+28e9: 49 8b 87 a0 10 06 00             ; mov r0, [r15+397472]
+28f0: 48 83 f8 01                      ; cmp r0, 1
+28f4: 0f 86 65 00 00 00                ; jbe se_out
+28fa: 49 8d 3f                         ; lea r7, [r15]
+28fd: 48 c7 c6 08 00 00 00             ; mov r6, 8
+2904: 31 d2                            ; xor e2, e2
+2906: b8 3e 01 00 00                   ; mov e0, 318
+290b: 0f 05                            ; getrandom
+290d: 49 8d 3f                         ; lea r7, [r15]
+2910: 48 8b 07                         ; mov r0, [r7+0]
+2913: 49 8b 8f a0 10 06 00             ; mov r1, [r15+397472]
+291a: 31 d2                            ; xor e2, e2
+291c: 48 f7 f1                         ; div r1
+291f: 49 8b 8f a0 10 06 00             ; mov r1, [r15+397472]
+2926: 48 ff c9                         ; dec r1
+2929: 49 89 8f a0 10 06 00             ; mov [r15+397472], r1
+2930: 49 8b bf d0 10 06 00             ; mov r7, [r15+397520]
+2937: 4c 8b c2                         ; mov r8, r2
+293a: 49 c1 e0 03                      ; shl r8, 3
+293e: 4c 8b c9                         ; mov r9, r1
+2941: 49 c1 e1 03                      ; shl r9, 3
+2945: 48 8b f7                         ; mov r6, r7
+2948: 4c 01 c6                         ; add r6, r8
+294b: 4c 01 cf                         ; add r7, r9
+294e: 48 8b 06                         ; mov r0, [r6+0]
+2951: 48 8b 0f                         ; mov r1, [r7+0]
+2954: 48 89 0e                         ; mov [r6+0], r1
+2957: 48 89 07                         ; mov [r7+0], r0
+295a: e9 8a ff ff ff                   ; jmp se_fy
+295f: 49 8b 87 d8 10 06 00             ; mov r0, [r15+397528]
+2966: 48 83 f8 ff                      ; cmp r0, -1
+296a: 0f 85 07 00 00 00                ; jne se_lim
+2970: 49 8b 87 b0 10 06 00             ; mov r0, [r15+397488]
+2977: 49 89 87 d8 10 06 00             ; mov [r15+397528], r0
+297e: 31 c0                            ; xor e0, e0
+2980: 49 89 87 a0 10 06 00             ; mov [r15+397472], r0
+2987: 49 8b 87 a0 10 06 00             ; mov r0, [r15+397472]
+298e: 49 8b 8f d8 10 06 00             ; mov r1, [r15+397528]
+2995: 48 39 c8                         ; cmp r0, r1
+2998: 0f 83 05 01 00 00                ; jae se_done
+299e: 49 8b 8f b0 10 06 00             ; mov r1, [r15+397488]
+29a5: 48 85 c9                         ; test r1, r1
+29a8: 0f 84 f5 00 00 00                ; jz se_done
+29ae: 49 8b bf d0 10 06 00             ; mov r7, [r15+397520]
+29b5: 4c 8b c8                         ; mov r9, r0
+29b8: 49 c1 e1 03                      ; shl r9, 3
+29bc: 4c 01 cf                         ; add r7, r9
+29bf: 48 8b 07                         ; mov r0, [r7+0]
+29c2: 49 89 87 a8 10 06 00             ; mov [r15+397480], r0
+29c9: 4d 8b 87 a8 10 06 00             ; mov r8, [r15+397480]
+29d0: 49 8b c0                         ; mov r0, r8
+29d3: 49 8b 8f b8 10 06 00             ; mov r1, [r15+397496]
+29da: 48 39 c8                         ; cmp r0, r1
+29dd: 0f 83 39 00 00 00                ; jae swd_85
+29e3: 49 8b b7 c8 10 06 00             ; mov r6, [r15+397512]
+29ea: 48 01 c6                         ; add r6, r0
+29ed: 4c 0f b6 0e                      ; movzx r9, byte [r6+0]
+29f1: 48 ff c0                         ; inc r0
+29f4: 49 8b 8f f0 10 06 00             ; mov r1, [r15+397552]
+29fb: 48 85 c9                         ; test r1, r1
+29fe: 0f 85 0f 00 00 00                ; jnz swz_86
+2a04: 49 83 f9 0a                      ; cmp r9, 10
+2a08: 0f 84 0e 00 00 00                ; je swd_85
+2a0e: e9 c0 ff ff ff                   ; jmp sw_84
+2a13: 4d 85 c9                         ; test r9, r9
+2a16: 0f 85 b7 ff ff ff                ; jne sw_84
+2a1c: 4c 29 c0                         ; sub r0, r8
+2a1f: 49 8b b7 c8 10 06 00             ; mov r6, [r15+397512]
+2a26: 4c 01 c6                         ; add r6, r8
+2a29: 48 8b d0                         ; mov r2, r0
+2a2c: 4c 8b ee                         ; mov r13, r6
+2a2f: 4c 8b f2                         ; mov r14, r2
+2a32: 4d 85 f6                         ; test r14, r14
+2a35: 0f 84 34 00 00 00                ; jz wad_88
+2a3b: b8 01 00 00 00                   ; mov e0, 1
+2a40: bf 01 00 00 00                   ; mov e7, 1
+2a45: 49 8b f5                         ; mov r6, r13
+2a48: 49 8b d6                         ; mov r2, r14
+2a4b: 0f 05                            ; write
+2a4d: 48 85 c0                         ; test r0, r0
+2a50: 0f 8e 0b 00 00 00                ; jle waf_89
+2a56: 49 01 c5                         ; add r13, r0
+2a59: 49 29 c6                         ; sub r14, r0
+2a5c: e9 d1 ff ff ff                   ; jmp wa_87
+2a61: 48 c7 c0 01 00 00 00             ; mov r0, 1
+2a68: 49 89 87 40 31 02 00             ; mov [r15+143680], r0
+2a6f: 49 8b 87 40 31 02 00             ; mov r0, [r15+143680]
+2a76: 48 85 c0                         ; test r0, r0
+2a79: 0f 84 0e 00 00 00                ; jz swok_90
+2a7f: b8 e7 00 00 00                   ; mov e0, 231
+2a84: 49 8b bf 40 31 02 00             ; mov r7, [r15+143680]
+2a8b: 0f 05                            ; exit_group
+2a8d: 49 8b 87 a0 10 06 00             ; mov r0, [r15+397472]
+2a94: 48 ff c0                         ; inc r0
+2a97: 49 89 87 a0 10 06 00             ; mov [r15+397472], r0
+2a9e: e9 e4 fe ff ff                   ; jmp se_loop
+2aa3: b8 e7 00 00 00                   ; mov e0, 231
+2aa8: 49 8b bf 40 31 02 00             ; mov r7, [r15+143680]
+2aaf: 0f 05                            ; exit_group

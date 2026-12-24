@@ -755,6 +755,7 @@ def shuf_rand(g: G) -> None:
     a = g.a
     a.lea_base_disp(RDI, R15, 0)
     a.mov_ri(RSI, 8)
+    a.xor32(RDX)  # flags: block until bytes are available
     a.mov_ri32(RAX, 318)
     g.sys.add("getrandom")
     a.syscall("getrandom")
@@ -974,6 +975,7 @@ def shuf_write_u64(g: G) -> None:
     a.mov_rr(RSI, RDI)
     a.mov_rr(RDX, R8)
     g.write_all_rsi_rdx(1)
+    shuf_exit_if_write_failed(g)
     a.lea_base_disp(RSI, R15, 56)
     a.load64(RAX, R15, F_OPT3)
     a.test_rr(RAX, RAX)
@@ -985,6 +987,20 @@ def shuf_write_u64(g: G) -> None:
     a.label(out + "w")
     a.mov_ri(RDX, 1)
     g.write_all_rsi_rdx(1)
+    shuf_exit_if_write_failed(g)
+
+
+def shuf_exit_if_write_failed(g: G) -> None:
+    """Stop on a closed pipe. write() sets F_STATUS and otherwise returns."""
+    a = g.a
+    ok = g.u("swok")
+    a.load64(RAX, R15, F_STATUS)
+    a.test_rr(RAX, RAX)
+    a.jz(ok)
+    # --repeat without -n keeps writing. If SIGPIPE is ignored, a closed
+    # pipe returns EPIPE and the loop must exit or the reader waits forever.
+    g.exit_(None)
+    a.label(ok)
 
 
 def shuf_echo_args(g: G) -> None:
@@ -1351,3 +1367,4 @@ def shuf_write_line(g: G) -> None:
     a.add_rr(RSI, R8)
     a.mov_rr(RDX, RAX)
     g.write_all_rsi_rdx(1)
+    shuf_exit_if_write_failed(g)
