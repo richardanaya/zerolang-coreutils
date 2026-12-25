@@ -1,6 +1,6 @@
 # zerolang-coreutils
 
-Grok 4.7 wrote 107 verified Linux x86-64 coreutils in [ZeroLang](https://github.com/vercel-labs/zerolang). Each utility is a standalone static PIE ELF assembled from hand-encoded machine code, packed with `zero pack`, and checked with `zero catalog validate` and `zero verify-elf`. On the recorded `--version` runs, those binaries start in 104.4–156.3 µs: 2.3×–7.3× faster than GNU coreutils and 3.6×–11.2× faster than Rust uutils 0.13.0 (4.1× and 7.5× geometric-mean speedups). Against the official GNU coreutils 9.4 suite and parity checks they pass 231 of 241 runnable tests. The ten failures mark the ZeroLang 0.17.0 syscall wall.
+Grok 4.7 wrote 107 verified Linux x86-64 coreutils in [ZeroLang](https://github.com/vercel-labs/zerolang). Each utility is a standalone static PIE ELF assembled from hand-encoded machine code, packed with `zero pack`, and checked with `zero catalog validate` and `zero verify-elf`. On the recorded `--version` runs, those binaries start in 104.4–156.3 µs: 2.3×–7.3× faster than GNU coreutils and 3.5×–11.2× faster than Rust uutils 0.13.0 (4.1× and 7.4× geometric-mean speedups). Against the official GNU coreutils 9.4 suite and parity checks they pass 231 of 241 runnable tests. The ten failures mark the ZeroLang 0.17.0 syscall wall.
 
 That combination is the point of the repository. A systems engineer can see how far a verified, libc-free Unix userland can go, and exactly where the verifier, the ISA subset, and unbuffered syscalls stop it.
 
@@ -14,7 +14,7 @@ That combination is the point of the repository. A systems engineer can see how 
 | GNU coreutils 9.4 tests | 231 pass, 10 fail, 30 skip (231/241 runnable) |
 | `--version` startup | ZeroLang 104.4–156.3 µs across 81 utilities |
 | Packed size | 4,611–69,251 bytes; 61 images are 5–20 KB |
-| Comparison targets | GNU coreutils (9.4; host 9.12 for final-ten) and Rust `uutils/coreutils` 0.13.0 |
+| Comparison targets | GNU coreutils (9.4; host 9.12 for final-ten and re-measured batches) and Rust `uutils/coreutils` 0.13.0 |
 
 ![GNU coreutils 9.4 test scorecard](docs/charts/gnu-scorecard.svg)
 
@@ -26,9 +26,9 @@ Reproduce the charts from the recorded tables:
 python3 scripts/generate-charts.py
 ```
 
-## Performance versus GNU 9.4 and Rust uutils 0.13.0
+## Performance versus GNU coreutils and Rust uutils 0.13.0
 
-Timings are hyperfine means from Linux 6.12.120+ x86_64, Intel Xeon, 4 CPUs, 16,387,336 kB RAM. GNU is `/usr/bin/<util>` coreutils 9.4, except `uptime`, which uses a local GNU coreutils 9.4 build because this host’s `/usr/bin/uptime` is procps-ng. uutils is the 0.13.0 musl multi-call binary, invoked as `coreutils <util>`. Full per-batch tables live in [`benchmarks/`](benchmarks/).
+Timings are hyperfine means from two Linux x86_64 hosts. The original batches ran on Linux 6.12.120+ x86_64, Intel Xeon, 4 CPUs, 16,387,336 kB RAM against GNU coreutils 9.4. The `final-ten` batch and the re-measured `expr-math`, `env`, and `shuf` rows ran on Linux 7.3.10-5-omarchy x86_64, AMD Ryzen AI MAX+ PRO 395, 32 CPUs against host GNU coreutils 9.12 (`kill` uses host util-linux 2.42.4). `uptime` uses a local GNU coreutils 9.4 build because the original host’s `/usr/bin/uptime` is procps-ng. uutils is the 0.13.0 musl multi-call binary, invoked as `coreutils <util>`. Full per-batch tables live in [`benchmarks/`](benchmarks/).
 
 ### Startup latency
 
@@ -40,17 +40,17 @@ Across the 81 utilities whose benchmarks time direct `--version` startup (78 wit
 
 | Implementation | Minimum | Median | Maximum |
 | --- | ---: | ---: | ---: |
-| ZeroLang | 104.4 µs (`dir`) | 122.5 µs | 156.3 µs (`cksum`) |
-| GNU coreutils | 268.3 µs (`kill`) | 512.4 µs | 962.9 µs (`sha512sum`) |
-| Rust uutils 0.13.0 | 416.1 µs (`kill`) | 972.9 µs | 1,291.9 µs (`ls`) |
+| ZeroLang | 104.4 µs (`dir`) | 123.3 µs | 156.3 µs (`cksum`) |
+| GNU coreutils | 281.3 µs (`kill`) | 511.3 µs | 962.9 µs (`sha512sum`) |
+| Rust uutils 0.13.0 | 445.6 µs (`stty`) | 957.6 µs | 1,291.9 µs (`ls`) |
 
-ZeroLang was faster than both GNU and uutils on every one of those 81 runs. The geometric-mean speedup is 4.1× versus GNU and 7.5× versus uutils. Versus GNU the range is 2.3× (`dd`, 121.5 µs versus 277.2 µs on host GNU 9.12) to 7.3× (`sha512sum`, 132.2 µs versus 962.9 µs). Versus uutils the range is 3.6× (`csplit`, 123.8 µs versus 442.1 µs) to 11.2× (`dir`, 104.4 µs versus 1,166.3 µs).
+ZeroLang was faster than both GNU and uutils on every one of those 81 runs. The geometric-mean speedup is 4.1× versus GNU and 7.4× versus uutils. Versus GNU the range is 2.3× (`ptx`, 134.5 µs versus 304.3 µs on host GNU 9.12) to 7.3× (`sha512sum`, 132.2 µs versus 962.9 µs). Versus uutils the range is 3.5× (`pinky`, 127.5 µs versus 446.0 µs) to 11.2× (`dir`, 104.4 µs versus 1,166.3 µs).
 
 Twenty-six utilities used a different or shell-wrapped startup workload, so they stay out of that chart:
 
 - `wc` timed a two-line file: GNU 625.2 ± 165.1 µs, ZeroLang 160.2 ± 66.3 µs, uutils 1,250.2 ± 208.3 µs.
 - The file-sys batch timed real work such as `touch` of an existing file (GNU 442.2 µs, ZeroLang 116.6 µs, uutils 1,017.0 µs) and `rmdir -p a/b/c` (GNU 616.3 µs, ZeroLang 265.8 µs, uutils 1,228.7 µs). See [`benchmarks/file-sys.md`](benchmarks/file-sys.md).
-- The text-stream and expr-math batches wrapped startup in a shell (and `test` ran `test x = x`). Those ZeroLang means sit at 473.6–551.0 µs, still ahead of GNU 747.6–839.4 µs and uutils 1,183.2–1,562.5 µs. See [`benchmarks/text-stream.md`](benchmarks/text-stream.md) and [`benchmarks/expr-math.md`](benchmarks/expr-math.md).
+- The text-stream batch wrapped startup in a shell. Those ZeroLang means sit at 473.6–532.6 µs, still ahead of GNU 747.6–839.4 µs and uutils 1,362.8–1,562.5 µs. See [`benchmarks/text-stream.md`](benchmarks/text-stream.md). The expr-math batch was re-measured on the second host: ZeroLang startup is 122.8–125.1 µs, GNU 257.1–357.5 µs, and uutils 410.3–500.2 µs; `test` and `[` compare `x = x` instead of using `--version`. See [`benchmarks/expr-math.md`](benchmarks/expr-math.md).
 
 ### Binary size
 
@@ -58,24 +58,25 @@ Twenty-six utilities used a different or shell-wrapped startup workload, so they
 
 Packed ZeroLang images run from 4,611 bytes (`true`, `false`) to 69,251 bytes (`install`). Sixty-one of the 107 images are between 5,000 and 20,000 bytes. GNU single-utility binaries run from 26,936 bytes (`true`, `false`) to 145,944 bytes (`install`) and load glibc at runtime. The uutils comparison binary is the 13,681,760-byte multi-call `coreutils` release, which is how that build ships every applet.
 
-Twelve ZeroLang images are larger than the matching GNU binary, because the hash, expression, math, and formatting implementations carry their tables and scalar loops in the ELF itself:
+Thirteen ZeroLang images are larger than the matching GNU binary, because the hash, expression, math, and formatting implementations carry their tables and scalar loops in the ELF itself:
 
 | Utility | ZeroLang bytes | GNU bytes |
 | --- | ---: | ---: |
+| kill | 46,606 | 34,976 |
 | sha1sum | 49,732 | 39,336 |
 | sha384sum | 50,324 | 39,336 |
 | sha512sum | 50,324 | 39,336 |
 | md5sum | 50,500 | 39,336 |
 | sha224sum | 50,500 | 39,336 |
 | sha256sum | 50,500 | 39,336 |
-| dircolors | 51,776 | 47,632 |
+| dircolors | 51,803 | 47,632 |
 | join | 54,088 | 51,760 |
-| numfmt | 60,798 | 59,944 |
-| expr | 67,326 | 43,432 |
+| numfmt | 60,825 | 59,944 |
+| expr | 67,353 | 43,432 |
 | fmt | 67,457 | 39,432 |
-| factor | 67,528 | 64,008 |
+| factor | 67,555 | 64,008 |
 
-`shuf` packs to 10,929 bytes after the EPIPE fix. [`benchmarks/text-format.md`](benchmarks/text-format.md) recorded 10,679 bytes from the pre-fix image.
+`shuf` packs to 10,929 bytes after the EPIPE fix, and its rows in [`benchmarks/text-format.md`](benchmarks/text-format.md) were re-measured with that image.
 
 ### Bulk throughput
 
@@ -88,18 +89,19 @@ Fast zone, same input as GNU:
 | Workload | GNU | ZeroLang | uutils | ZeroLang vs GNU |
 | --- | ---: | ---: | ---: | --- |
 | `stat` on 64 KiB file | 681.6 ± 103.9 µs | 162.5 ± 43.7 µs | 2,360.5 ± 348.5 µs | 4.2× faster |
-| `expr` 2,000 expressions | 849.5 ± 21.3 ms | 210.9 ± 8.1 ms | 1,531.2 ± 36.6 ms | 4.0× faster |
 | `wc -c` on 32 MiB text | 586.7 ± 169.7 µs | 153.8 ± 53.0 µs | 1,259.6 ± 232.3 µs | 3.8× faster |
 | `truncate -s 0` | 425.1 ± 58.4 µs | 117.6 ± 42.6 µs | 1,092.5 ± 222.8 µs | 3.6× faster |
 | `mv` rename file | 686.8 ± 146.9 µs | 189.0 ± 43.3 µs | 1,187.7 ± 143.9 µs | 3.6× faster |
-| `test` 3,000 file checks | 1.104 ± 0.034 s | 0.317 ± 0.006 s | 2.560 ± 0.051 s | 3.5× faster |
 | `install` 64 KiB file | 729.5 ± 98.9 µs | 214.6 ± 39.5 µs | 1,182.6 ± 164.5 µs | 3.4× faster |
 | `cp` 64 KiB file | 758.9 ± 131.0 µs | 227.7 ± 40.2 µs | 1,401.9 ± 196.9 µs | 3.3× faster |
 | `df /` | 597.2 ± 93.1 µs | 182.7 ± 50.5 µs | 1,147.7 ± 113.9 µs | 3.3× faster |
 | `ln -sfn` | 560.8 ± 144.4 µs | 174.7 ± 84.4 µs | 1,276.8 ± 201.2 µs | 3.2× faster |
+| `sort` of 100,000 lines | 58.2 ± 2.0 ms | 26.2 ± 1.4 ms | 60.6 ± 4.0 ms | 2.2× faster |
+| `expr` 2,000 expressions | 860.3 ± 20.3 ms | 432.9 ± 15.6 ms | 1,018.4 ± 94.8 ms | 2.0× faster |
+| `test` 3,000 file checks | 0.932 ± 0.010 s | 0.516 ± 0.008 s | 1.537 ± 0.021 s | 1.8× faster |
 | `head -c` first 16 MiB | 3.1 ± 0.3 ms | 1.9 ± 0.2 ms | 2.1 ± 0.3 ms | 1.6× faster |
-| `env true` | 740.1 ± 105.7 µs | 483.3 ± 95.6 µs | 1,512.0 ± 117.8 µs | 1.5× faster |
-| `dd` 16 MiB (`bs=65536`) | 514.7 ± 104.5 µs | 362.5 ± 91.7 µs | 1,001.6 ± 132.0 µs | 1.4× faster |
+| `env true` | 411.7 ± 81.6 µs | 266.9 ± 59.7 µs | 687.9 ± 144.5 µs | 1.5× faster |
+| `dd` 16 MiB (`bs=65536`) | 618.8 ± 209.1 µs | 460.2 ± 206.0 µs | 1,131.3 ± 248.2 µs | 1.3× faster |
 | `tee` of 8 MiB text | 13.1 ± 2.8 ms | 11.1 ± 1.2 ms | 11.0 ± 1.5 ms | 15.2% faster |
 | `sum` of 16 MiB | 31.6 ± 0.9 ms | 30.3 ± 0.4 ms | 16.1 ± 1.3 ms | 4.1% faster |
 | `yes` 64 MiB through `head -c` | 42.9 ± 8.9 ms | 42.0 ± 7.4 ms | 16.5 ± 2.7 ms | 2.3% faster |
@@ -109,20 +111,19 @@ Slow zone, same input as GNU:
 
 | Workload | GNU | ZeroLang | Published factor |
 | --- | ---: | ---: | --- |
-| `pr` of 10,000 lines | 2.3 ± 0.3 ms | 3.2 ± 0.3 ms | 1.4× slower |
-| `sort` of 100,000 lines | 56.2 ± 2.4 ms | 85.8 ± 3.0 ms | 1.5× slower |
 | `comm` on two 200,000-line files | 82.1 ± 2.1 ms | 143.4 ± 4.6 ms | 1.7× slower |
 | `fold` of 8 MiB text | 19.1 ± 2.2 ms | 44.8 ± 4.7 ms | 2.3× slower |
 | `sha512sum` of 16 MiB | 32.7 ± 4.6 ms | 91.5 ± 9.1 ms | 2.8× slower |
+| `csplit` of 40,000 lines | 0.90 ± 0.19 ms | 3.19 ± 0.24 ms | 3.5× slower |
 | `od -An -tx1` of 1 MiB | 98.2 ± 2.8 ms | 420.8 ± 21.6 ms | 4.3× slower |
-| `shuf` of 8 MiB text | 15.5 ± 3.8 ms | 65.8 ± 3.5 ms | 4.3× slower |
 | `paste` of two 200,000-line files | 21.5 ± 1.3 ms | 111.6 ± 3.1 ms | 5.2× slower |
 | `join` of two 200,000-line files | 89.7 ± 6.8 ms | 512.1 ± 32.9 ms | 5.7× slower |
+| `factor` of 400 integers | 610.7 ± 160.5 µs | 3,678.7 ± 355.3 µs | 6.0× slower |
 | `fmt` of 8 MiB text | 95.9 ± 14.6 ms | 588.5 ± 25.5 ms | 6.1× slower |
+| `shuf` of 8 MiB text | 6.8 ± 1.3 ms | 41.4 ± 2.7 ms | 6.1× slower |
 | `sha256sum` of 16 MiB | 15.1 ± 0.7 ms | 141.4 ± 6.3 ms | 9.4× slower |
-| `factor` of 400 integers | 918.9 ± 76.8 µs | 9,920.2 ± 742.4 µs | 10.8× slower |
-| `csplit` of 40,000 lines | 1.7 ± 0.3 ms | 23.6 ± 1.1 ms | 13.6× slower |
-| `ptx` of 1,000 lines | 1.1 ± 0.2 ms | 30.0 ± 1.0 ms | 28.5× slower |
+| `ptx` of 1,000 lines | 1.1 ± 0.2 ms | 18.3 ± 0.9 ms | 16.6× slower |
+| `pr` of 10,000 lines | 2.5 ± 0.3 ms | 55.1 ± 1.6 ms | 22.0× slower |
 | `tail` of 8 MiB text | 481.2 ± 168.6 µs | 18,302.9 ± 2,851.1 µs | 38.0× slower |
 | `unexpand` of 8 MiB text | 18.5 ± 1.8 ms | 854.8 ± 8.2 ms | 46.2× slower |
 | `expand` of 8 MiB text | 18.5 ± 1.5 ms | 890.0 ± 20.9 ms | 48.0× slower |
@@ -268,6 +269,6 @@ export PATH="$HOME/.zerolang/bin:$PATH"
 
 ## Authorship and method
 
-Grok 4.7 wrote all 107 hand-encoded x86-64 utilities, the generators under `scripts/`, the GNU test harness, the hyperfine benchmarks, and this verification pipeline. Every packed image in this repository is checked with ZeroLang 0.17.0 `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`. Behavior is tested against the official GNU coreutils 9.4 suite, with parity checks where GNU 9.4 has no dedicated test file. Performance numbers in this README are the recorded hyperfine means from those benchmark files, measured against GNU coreutils 9.4 and Rust uutils 0.13.0 on the machine listed above.
+Grok 4.7 wrote all 107 hand-encoded x86-64 utilities, the generators under `scripts/`, the GNU test harness, the hyperfine benchmarks, and this verification pipeline. Every packed image in this repository is checked with ZeroLang 0.17.0 `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`. Behavior is tested against the official GNU coreutils 9.4 suite, with parity checks where GNU 9.4 has no dedicated test file. Performance numbers in this README are the recorded hyperfine means from those benchmark files, measured against GNU coreutils (9.4 on the original Xeon host; host 9.12 on the Ryzen host for `final-ten` and the re-measured `expr-math`, `env`, and `shuf` rows) and Rust uutils 0.13.0 on the hosts listed above.
 
 `--help` and `--version` text identify this implementation. Output checks against GNU ignore that wording and compare the functional result.

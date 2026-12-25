@@ -1,96 +1,96 @@
 # Expression, math, and shell-formatting benchmarks
 
-ZeroLang binaries compared with GNU coreutils 9.4 and Rust uutils/coreutils 0.13.0.
-Startup timings use `--version`, except `test`, which treats `--version` as a nonempty string. `test` startup uses `test x = x`.
+ZeroLang binaries compared with GNU coreutils 9.12 and Rust uutils/coreutils 0.13.0. These rows were re-measured after the final binary fixes on the second benchmark host.
+Startup timings use `--version`, except `test`, which treats `--version` as a nonempty string. `test` startup uses `test x = x` and `[` startup uses `[ x = x ]`.
 Throughput uses one process where the utility reads stdin or a long argument list. `test`, `[`, and `expr` are timed as 3000 or 2000 repeated invocations, so those rows include the same shell loop for every implementation.
-Outputs were checked against GNU and uutils before timing. uutils `numfmt --to=si` prints lowercase SI suffixes such as `1.0k`; GNU and ZeroLang print `1.0K`. The check accepts that suffix-case difference.
+Outputs were checked against GNU and uutils before timing. GNU 9.12 now prints lowercase SI suffixes for `numfmt --to=si` such as `1.0k`; uutils also prints lowercase, while ZeroLang prints `1.0K`. The check normalizes suffix case.
 
-- host: Linux 6.12.120+ x86_64
-- cpu: Intel(R) Xeon(R) Processor
-- cpus: 4
-- gnu: expr (GNU coreutils) 9.4
+- host: Linux 7.3.10-5-omarchy x86_64
+- cpu: AMD RYZEN AI MAX+ PRO 395 w/ Radeon 8060S
+- cpus: 32
+- gnu: expr (GNU coreutils) 9.12
 - uutils: expr (uutils coreutils) 0.13.0
 
 | Utility | GNU bytes | ZeroLang bytes |
 | --- | ---: | ---: |
-| test | 47552 | 45573 |
-| [ | 55744 | 46646 |
-| expr | 43432 | 67326 |
-| printf | 55744 | 53174 |
-| factor | 64008 | 67528 |
-| numfmt | 59944 | 60798 |
-| tsort | 47624 | 23488 |
-| dircolors | 47632 | 51776 |
+| test | 47552 | 45600 |
+| [ | 55744 | 46673 |
+| expr | 43432 | 67353 |
+| printf | 55744 | 53201 |
+| factor | 64008 | 67555 |
+| numfmt | 59944 | 60825 |
+| tsort | 47624 | 23515 |
+| dircolors | 47632 | 51803 |
 
 uutils `coreutils` multi-call binary: 13681760 bytes.
 
 ## Startup
 
-Each command is the utility invoked with `--version`, except `test`, which is invoked as `test x = x`.
+Each command is the utility invoked with `--version`, except `test` and `[`, which compare `x = x`.
 
 ### test
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 778.9 ± 65.9 |  |  |
-| `ZeroLang` | 538.6 ± 76.9 | -30.9% | (1.4x faster) |
-| `uutils` | 1482.1 ± 212.2 | +90.3% | (1.9x slower) |
+| `GNU` | 265.0 ± 51.4 |  |  |
+| `ZeroLang` | 124.4 ± 31.7 | -53.1% | (2.1x faster) |
+| `uutils` | 461.0 ± 94.2 | +74.0% | (1.7x slower) |
 
 ### [
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 836.6 ± 111.3 |  |  |
-| `ZeroLang` | 521.2 ± 70.9 | -37.7% | (1.6x faster) |
-| `uutils` | 1359.1 ± 105.0 | +62.5% | (1.6x slower) |
+| `GNU` | 257.1 ± 46.7 |  |  |
+| `ZeroLang` | 125.1 ± 27.9 | -51.4% | (2.1x faster) |
+| `uutils` | 428.6 ± 84.0 | +66.7% | (1.7x slower) |
 
 ### expr
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 808.5 ± 76.6 |  |  |
-| `ZeroLang` | 495.0 ± 61.1 | -38.8% | (1.6x faster) |
-| `uutils` | 1214.3 ± 146.6 | +50.2% | (1.5x slower) |
+| `GNU` | 357.5 ± 65.9 |  |  |
+| `ZeroLang` | 123.8 ± 28.1 | -65.4% | (2.9x faster) |
+| `uutils` | 410.3 ± 79.4 | +14.8% |  |
 
 ### printf
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 800.0 ± 94.0 |  |  |
-| `ZeroLang` | 519.3 ± 61.8 | -35.1% | (1.5x faster) |
-| `uutils` | 1342.1 ± 77.5 | +67.8% | (1.7x slower) |
+| `GNU` | 296.7 ± 55.5 |  |  |
+| `ZeroLang` | 122.8 ± 28.4 | -58.6% | (2.4x faster) |
+| `uutils` | 468.0 ± 89.3 | +57.8% | (1.6x slower) |
 
 ### factor
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 834.5 ± 117.9 |  |  |
-| `ZeroLang` | 499.5 ± 68.3 | -40.1% | (1.7x faster) |
-| `uutils` | 1183.2 ± 134.1 | +41.8% | (1.4x slower) |
+| `GNU` | 350.3 ± 58.9 |  |  |
+| `ZeroLang` | 125.1 ± 26.4 | -64.3% | (2.8x faster) |
+| `uutils` | 430.8 ± 85.0 | +23.0% |  |
 
 ### numfmt
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 777.3 ± 101.7 |  |  |
-| `ZeroLang` | 508.2 ± 92.1 | -34.6% | (1.5x faster) |
-| `uutils` | 1336.1 ± 127.0 | +71.9% | (1.7x slower) |
+| `GNU` | 296.3 ± 51.0 |  |  |
+| `ZeroLang` | 123.1 ± 27.7 | -58.4% | (2.4x faster) |
+| `uutils` | 500.2 ± 94.5 | +68.8% | (1.7x slower) |
 
 ### tsort
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 823.7 ± 119.6 |  |  |
-| `ZeroLang` | 551.0 ± 92.7 | -33.1% | (1.5x faster) |
-| `uutils` | 1336.1 ± 180.2 | +62.2% | (1.6x slower) |
+| `GNU` | 293.2 ± 59.8 |  |  |
+| `ZeroLang` | 123.1 ± 27.6 | -58.0% | (2.4x faster) |
+| `uutils` | 433.5 ± 85.9 | +47.9% | (1.5x slower) |
 
 ### dircolors
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 819.5 ± 114.0 |  |  |
-| `ZeroLang` | 540.0 ± 81.2 | -34.1% | (1.5x faster) |
-| `uutils` | 1339.5 ± 128.0 | +63.4% | (1.6x slower) |
+| `GNU` | 294.0 ± 52.7 |  |  |
+| `ZeroLang` | 124.0 ± 28.5 | -57.8% | (2.4x faster) |
+| `uutils` | 455.5 ± 100.0 | +54.9% | (1.5x slower) |
 
 ## Throughput
 
@@ -98,64 +98,64 @@ Each command is the utility invoked with `--version`, except `test`, which is in
 
 ### test
 
-| Command | Mean Wall Time [s] | Change | Factor |
+| Command | Mean Wall Time [ms] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 1.104 ± 0.034 |  |  |
-| `ZeroLang` | 0.317 ± 0.006 | -71.2% | (3.5x faster) |
-| `uutils` | 2.560 ± 0.051 | +132.0% | (2.3x slower) |
+| `GNU` | 932.4 ± 9.7 |  |  |
+| `ZeroLang` | 515.6 ± 8.2 | -44.7% | (1.8x faster) |
+| `uutils` | 1536.7 ± 21.3 | +64.8% | (1.6x slower) |
 
 ### [
 
-| Command | Mean Wall Time [s] | Change | Factor |
+| Command | Mean Wall Time [ms] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 1.088 ± 0.014 |  |  |
-| `ZeroLang` | 0.333 ± 0.023 | -69.4% | (3.3x faster) |
-| `uutils` | 2.412 ± 0.114 | +121.7% | (2.2x slower) |
+| `GNU` | 939.4 ± 27.9 |  |  |
+| `ZeroLang` | 524.2 ± 18.2 | -44.2% | (1.8x faster) |
+| `uutils` | 1488.3 ± 59.7 | +58.4% | (1.6x slower) |
 
 ### expr
 
 | Command | Mean Wall Time [ms] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 849.5 ± 21.3 |  |  |
-| `ZeroLang` | 210.9 ± 8.1 | -75.2% | (4.0x faster) |
-| `uutils` | 1531.2 ± 36.6 | +80.3% | (1.8x slower) |
+| `GNU` | 860.3 ± 20.3 |  |  |
+| `ZeroLang` | 432.9 ± 15.6 | -49.7% | (2.0x faster) |
+| `uutils` | 1018.4 ± 94.8 | +18.4% |  |
 
 ### printf
 
 | Command | Mean Wall Time [ms] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 2.5 ± 0.3 |  |  |
-| `ZeroLang` | 8.7 ± 0.6 | +244.2% | (3.4x slower) |
-| `uutils` | 9.5 ± 0.6 | +275.1% | (3.8x slower) |
+| `GNU` | 2.6 ± 0.3 |  |  |
+| `ZeroLang` | 5.7 ± 0.4 | +120.1% | (2.2x slower) |
+| `uutils` | 6.3 ± 0.4 | +143.2% | (2.4x slower) |
 
 ### factor
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 918.9 ± 76.8 |  |  |
-| `ZeroLang` | 9920.2 ± 742.4 | +979.6% | (10.8x slower) |
-| `uutils` | 2003.8 ± 210.2 | +118.1% | (2.2x slower) |
+| `GNU` | 610.7 ± 160.5 |  |  |
+| `ZeroLang` | 3678.7 ± 355.3 | +502.4% | (6.0x slower) |
+| `uutils` | 1083.5 ± 202.7 | +77.4% | (1.8x slower) |
 
 ### numfmt
 
 | Command | Mean Wall Time [ms] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 6.8 ± 1.4 |  |  |
-| `ZeroLang` | 33.5 ± 4.9 | +393.9% | (4.9x slower) |
-| `uutils` | 16.6 ± 2.2 | +145.2% | (2.5x slower) |
+| `GNU` | 5.1 ± 0.4 |  |  |
+| `ZeroLang` | 24.3 ± 1.9 | +371.6% | (4.7x slower) |
+| `uutils` | 8.0 ± 0.6 | +55.0% | (1.6x slower) |
 
 ### tsort
 
 | Command | Mean Wall Time [ms] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 2.8 ± 0.2 |  |  |
-| `ZeroLang` | 7.1 ± 0.5 | +156.3% | (2.6x slower) |
-| `uutils` | 3.3 ± 0.4 | +20.6% |  |
+| `GNU` | 1.2 ± 0.2 |  |  |
+| `ZeroLang` | 3.0 ± 0.3 | +146.5% | (2.5x slower) |
+| `uutils` | 1.3 ± 0.3 | +10.5% |  |
 
 ### dircolors
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 859.5 ± 121.1 |  |  |
-| `ZeroLang` | 1160.9 ± 72.6 | +35.1% | (1.4x slower) |
-| `uutils` | 1305.7 ± 136.9 | +51.9% | (1.5x slower) |
+| `GNU` | 459.6 ± 130.4 |  |  |
+| `ZeroLang` | 610.7 ± 145.8 | +32.9% | (1.3x slower) |
+| `uutils` | 665.8 ± 170.4 | +44.9% | (1.4x slower) |

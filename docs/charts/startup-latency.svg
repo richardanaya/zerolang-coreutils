@@ -3,7 +3,7 @@
 <rect x="0.5" y="0.5" width="1079" height="1685" fill="none" stroke="#d0d7de"/>
 <style>text{font-family:ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif;fill:#1f2328}</style>
 <text x="28.0" y="36.0" font-size="22" font-weight="700" text-anchor="start" fill="#1f2328">Startup latency: --version to /dev/null</text>
-<text x="28.0" y="60.0" font-size="13" font-weight="400" text-anchor="start" fill="#59636e">81 utilities with --version timings  ·  ZeroLang 104.4–156.3 µs  ·  4.1× geometric-mean speedup vs GNU  ·  7.5× vs uutils</text>
+<text x="28.0" y="60.0" font-size="13" font-weight="400" text-anchor="start" fill="#59636e">81 utilities with --version timings  ·  ZeroLang 104.4–156.3 µs  ·  4.1× geometric-mean speedup vs GNU  ·  7.4× vs uutils</text>
 <circle cx="34" cy="86" r="5" fill="#0b6e4f"/>
 <text x="44.0" y="90.0" font-size="12" font-weight="600" text-anchor="start" fill="#0b6e4f">ZeroLang</text>
 <circle cx="144" cy="86" r="5" fill="#1f4e79"/>
@@ -86,277 +86,277 @@
 <circle cx="751.3" cy="364.0" r="3.4" fill="#b45309"/>
 <circle cx="441.2" cy="364.0" r="3.6" fill="#1f4e79"/>
 <circle cx="191.7" cy="364.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="386.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">env</text>
-<circle cx="852.6" cy="382.0" r="3.4" fill="#b45309"/>
-<circle cx="407.2" cy="382.0" r="3.6" fill="#1f4e79"/>
-<circle cx="191.8" cy="382.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="386.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">mkfifo</text>
+<circle cx="707.8" cy="382.0" r="3.4" fill="#b45309"/>
+<circle cx="485.4" cy="382.0" r="3.6" fill="#1f4e79"/>
+<circle cx="192.0" cy="382.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="388" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="404.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">mkfifo</text>
-<circle cx="707.8" cy="400.0" r="3.4" fill="#b45309"/>
-<circle cx="485.4" cy="400.0" r="3.6" fill="#1f4e79"/>
-<circle cx="192.0" cy="400.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="422.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">fold</text>
-<circle cx="729.8" cy="418.0" r="3.4" fill="#b45309"/>
-<circle cx="459.6" cy="418.0" r="3.6" fill="#1f4e79"/>
-<circle cx="192.2" cy="418.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="404.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">fold</text>
+<circle cx="729.8" cy="400.0" r="3.4" fill="#b45309"/>
+<circle cx="459.6" cy="400.0" r="3.6" fill="#1f4e79"/>
+<circle cx="192.2" cy="400.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="422.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">ln</text>
+<circle cx="800.2" cy="418.0" r="3.4" fill="#b45309"/>
+<circle cx="400.3" cy="418.0" r="3.6" fill="#1f4e79"/>
+<circle cx="192.4" cy="418.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="424" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="440.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">ln</text>
-<circle cx="800.2" cy="436.0" r="3.4" fill="#b45309"/>
-<circle cx="400.3" cy="436.0" r="3.6" fill="#1f4e79"/>
-<circle cx="192.4" cy="436.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="458.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">whoami</text>
-<circle cx="699.1" cy="454.0" r="3.4" fill="#b45309"/>
-<circle cx="438.9" cy="454.0" r="3.6" fill="#1f4e79"/>
+<text x="108.0" y="440.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">whoami</text>
+<circle cx="699.1" cy="436.0" r="3.4" fill="#b45309"/>
+<circle cx="438.9" cy="436.0" r="3.6" fill="#1f4e79"/>
+<circle cx="192.7" cy="436.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="458.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">od</text>
+<circle cx="869.5" cy="454.0" r="3.4" fill="#b45309"/>
+<circle cx="416.7" cy="454.0" r="3.6" fill="#1f4e79"/>
 <circle cx="192.7" cy="454.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="460" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="476.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">od</text>
-<circle cx="869.5" cy="472.0" r="3.4" fill="#b45309"/>
-<circle cx="416.7" cy="472.0" r="3.6" fill="#1f4e79"/>
-<circle cx="192.7" cy="472.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="494.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">fmt</text>
-<circle cx="894.3" cy="490.0" r="3.4" fill="#b45309"/>
-<circle cx="455.5" cy="490.0" r="3.6" fill="#1f4e79"/>
+<text x="108.0" y="476.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">fmt</text>
+<circle cx="894.3" cy="472.0" r="3.4" fill="#b45309"/>
+<circle cx="455.5" cy="472.0" r="3.6" fill="#1f4e79"/>
+<circle cx="192.9" cy="472.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="494.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">truncate</text>
+<circle cx="768.7" cy="490.0" r="3.4" fill="#b45309"/>
+<circle cx="433.2" cy="490.0" r="3.6" fill="#1f4e79"/>
 <circle cx="192.9" cy="490.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="496" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="512.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">truncate</text>
-<circle cx="768.7" cy="508.0" r="3.4" fill="#b45309"/>
-<circle cx="433.2" cy="508.0" r="3.6" fill="#1f4e79"/>
-<circle cx="192.9" cy="508.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="530.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">paste</text>
-<circle cx="708.6" cy="526.0" r="3.4" fill="#b45309"/>
-<circle cx="504.8" cy="526.0" r="3.6" fill="#1f4e79"/>
-<circle cx="193.3" cy="526.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="512.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">paste</text>
+<circle cx="708.6" cy="508.0" r="3.4" fill="#b45309"/>
+<circle cx="504.8" cy="508.0" r="3.6" fill="#1f4e79"/>
+<circle cx="193.3" cy="508.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="530.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">tail</text>
+<circle cx="838.1" cy="526.0" r="3.4" fill="#b45309"/>
+<circle cx="456.9" cy="526.0" r="3.6" fill="#1f4e79"/>
+<circle cx="193.7" cy="526.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="532" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="548.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">who</text>
-<circle cx="406.3" cy="544.0" r="3.4" fill="#b45309"/>
-<circle cx="300.2" cy="544.0" r="3.6" fill="#1f4e79"/>
-<circle cx="193.6" cy="544.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="566.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">tail</text>
-<circle cx="838.1" cy="562.0" r="3.4" fill="#b45309"/>
-<circle cx="456.9" cy="562.0" r="3.6" fill="#1f4e79"/>
-<circle cx="193.7" cy="562.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="548.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">join</text>
+<circle cx="768.1" cy="544.0" r="3.4" fill="#b45309"/>
+<circle cx="463.2" cy="544.0" r="3.6" fill="#1f4e79"/>
+<circle cx="194.3" cy="544.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="566.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">runcon</text>
+<circle cx="507.4" cy="562.0" r="3.6" fill="#1f4e79"/>
+<circle cx="194.5" cy="562.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="568" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="584.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">kill</text>
-<circle cx="392.0" cy="580.0" r="3.4" fill="#b45309"/>
-<circle cx="294.7" cy="580.0" r="3.6" fill="#1f4e79"/>
-<circle cx="194.0" cy="580.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="602.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">pinky</text>
-<circle cx="400.1" cy="598.0" r="3.4" fill="#b45309"/>
-<circle cx="299.4" cy="598.0" r="3.6" fill="#1f4e79"/>
-<circle cx="194.1" cy="598.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="584.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">comm</text>
+<circle cx="745.9" cy="580.0" r="3.4" fill="#b45309"/>
+<circle cx="480.4" cy="580.0" r="3.6" fill="#1f4e79"/>
+<circle cx="194.8" cy="580.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="602.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">pathchk</text>
+<circle cx="732.8" cy="598.0" r="3.4" fill="#b45309"/>
+<circle cx="396.8" cy="598.0" r="3.6" fill="#1f4e79"/>
+<circle cx="194.9" cy="598.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="604" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="620.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">stty</text>
-<circle cx="394.4" cy="616.0" r="3.4" fill="#b45309"/>
-<circle cx="300.6" cy="616.0" r="3.6" fill="#1f4e79"/>
-<circle cx="194.1" cy="616.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="638.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">join</text>
-<circle cx="768.1" cy="634.0" r="3.4" fill="#b45309"/>
-<circle cx="463.2" cy="634.0" r="3.6" fill="#1f4e79"/>
-<circle cx="194.3" cy="634.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="620.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">kill</text>
+<circle cx="421.5" cy="616.0" r="3.4" fill="#b45309"/>
+<circle cx="303.3" cy="616.0" r="3.6" fill="#1f4e79"/>
+<circle cx="194.9" cy="616.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="638.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">stdbuf</text>
+<circle cx="440.1" cy="634.0" r="3.6" fill="#1f4e79"/>
+<circle cx="195.8" cy="634.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="640" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="656.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">runcon</text>
-<circle cx="507.4" cy="652.0" r="3.6" fill="#1f4e79"/>
-<circle cx="194.5" cy="652.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="674.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">comm</text>
-<circle cx="745.9" cy="670.0" r="3.4" fill="#b45309"/>
-<circle cx="480.4" cy="670.0" r="3.6" fill="#1f4e79"/>
-<circle cx="194.8" cy="670.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="656.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">printenv</text>
+<circle cx="674.4" cy="652.0" r="3.4" fill="#b45309"/>
+<circle cx="440.8" cy="652.0" r="3.6" fill="#1f4e79"/>
+<circle cx="195.8" cy="652.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="674.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">stty</text>
+<circle cx="411.5" cy="670.0" r="3.4" fill="#b45309"/>
+<circle cx="313.1" cy="670.0" r="3.6" fill="#1f4e79"/>
+<circle cx="196.1" cy="670.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="676" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="692.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">pathchk</text>
-<circle cx="732.8" cy="688.0" r="3.4" fill="#b45309"/>
-<circle cx="396.8" cy="688.0" r="3.6" fill="#1f4e79"/>
-<circle cx="194.9" cy="688.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="710.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">ptx</text>
-<circle cx="406.5" cy="706.0" r="3.4" fill="#b45309"/>
-<circle cx="300.2" cy="706.0" r="3.6" fill="#1f4e79"/>
-<circle cx="195.4" cy="706.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="692.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">shuf</text>
+<circle cx="422.6" cy="688.0" r="3.4" fill="#b45309"/>
+<circle cx="311.2" cy="688.0" r="3.6" fill="#1f4e79"/>
+<circle cx="196.2" cy="688.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="710.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">who</text>
+<circle cx="424.2" cy="706.0" r="3.4" fill="#b45309"/>
+<circle cx="312.5" cy="706.0" r="3.6" fill="#1f4e79"/>
+<circle cx="196.3" cy="706.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="712" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="728.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">shuf</text>
-<circle cx="834.3" cy="724.0" r="3.4" fill="#b45309"/>
-<circle cx="476.3" cy="724.0" r="3.6" fill="#1f4e79"/>
-<circle cx="195.6" cy="724.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="746.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">pr</text>
-<circle cx="568.7" cy="742.0" r="3.4" fill="#b45309"/>
-<circle cx="300.5" cy="742.0" r="3.6" fill="#1f4e79"/>
-<circle cx="195.7" cy="742.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="728.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">env</text>
+<circle cx="451.6" cy="724.0" r="3.4" fill="#b45309"/>
+<circle cx="313.9" cy="724.0" r="3.6" fill="#1f4e79"/>
+<circle cx="197.2" cy="724.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="746.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">chroot</text>
+<circle cx="678.9" cy="742.0" r="3.4" fill="#b45309"/>
+<circle cx="449.9" cy="742.0" r="3.6" fill="#1f4e79"/>
+<circle cx="197.7" cy="742.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="748" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="764.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">stdbuf</text>
-<circle cx="440.1" cy="760.0" r="3.6" fill="#1f4e79"/>
-<circle cx="195.8" cy="760.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="782.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">printenv</text>
-<circle cx="674.4" cy="778.0" r="3.4" fill="#b45309"/>
-<circle cx="440.8" cy="778.0" r="3.6" fill="#1f4e79"/>
-<circle cx="195.8" cy="778.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="764.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">uptime</text>
+<circle cx="688.6" cy="760.0" r="3.4" fill="#b45309"/>
+<circle cx="410.1" cy="760.0" r="3.6" fill="#1f4e79"/>
+<circle cx="198.7" cy="760.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="782.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">dd</text>
+<circle cx="447.7" cy="778.0" r="3.4" fill="#b45309"/>
+<circle cx="330.9" cy="778.0" r="3.6" fill="#1f4e79"/>
+<circle cx="198.7" cy="778.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="784" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="800.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">date</text>
-<circle cx="437.5" cy="796.0" r="3.4" fill="#b45309"/>
-<circle cx="302.8" cy="796.0" r="3.6" fill="#1f4e79"/>
-<circle cx="196.4" cy="796.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="818.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">sort</text>
-<circle cx="451.9" cy="814.0" r="3.4" fill="#b45309"/>
-<circle cx="313.5" cy="814.0" r="3.6" fill="#1f4e79"/>
-<circle cx="196.7" cy="814.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="800.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">logname</text>
+<circle cx="704.7" cy="796.0" r="3.4" fill="#b45309"/>
+<circle cx="421.7" cy="796.0" r="3.6" fill="#1f4e79"/>
+<circle cx="198.9" cy="796.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="818.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">chcon</text>
+<circle cx="541.4" cy="814.0" r="3.6" fill="#1f4e79"/>
+<circle cx="198.9" cy="814.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="820" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="836.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">chroot</text>
-<circle cx="678.9" cy="832.0" r="3.4" fill="#b45309"/>
-<circle cx="449.9" cy="832.0" r="3.6" fill="#1f4e79"/>
-<circle cx="197.7" cy="832.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="854.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">dd</text>
-<circle cx="430.6" cy="850.0" r="3.4" fill="#b45309"/>
-<circle cx="300.6" cy="850.0" r="3.6" fill="#1f4e79"/>
-<circle cx="198.0" cy="850.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="836.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">chgrp</text>
+<circle cx="737.9" cy="832.0" r="3.4" fill="#b45309"/>
+<circle cx="454.7" cy="832.0" r="3.6" fill="#1f4e79"/>
+<circle cx="199.1" cy="832.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="854.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">mv</text>
+<circle cx="836.4" cy="850.0" r="3.4" fill="#b45309"/>
+<circle cx="555.7" cy="850.0" r="3.6" fill="#1f4e79"/>
+<circle cx="199.1" cy="850.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="856" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="872.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">uptime</text>
-<circle cx="688.6" cy="868.0" r="3.4" fill="#b45309"/>
-<circle cx="410.1" cy="868.0" r="3.6" fill="#1f4e79"/>
-<circle cx="198.7" cy="868.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="890.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">logname</text>
-<circle cx="704.7" cy="886.0" r="3.4" fill="#b45309"/>
-<circle cx="421.7" cy="886.0" r="3.6" fill="#1f4e79"/>
-<circle cx="198.9" cy="886.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="872.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">users</text>
+<circle cx="730.7" cy="868.0" r="3.4" fill="#b45309"/>
+<circle cx="403.0" cy="868.0" r="3.6" fill="#1f4e79"/>
+<circle cx="199.2" cy="868.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="890.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">sync</text>
+<circle cx="697.5" cy="886.0" r="3.4" fill="#b45309"/>
+<circle cx="462.1" cy="886.0" r="3.6" fill="#1f4e79"/>
+<circle cx="199.3" cy="886.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="892" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="908.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">chcon</text>
-<circle cx="541.4" cy="904.0" r="3.6" fill="#1f4e79"/>
-<circle cx="198.9" cy="904.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="926.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">chgrp</text>
-<circle cx="737.9" cy="922.0" r="3.4" fill="#b45309"/>
-<circle cx="454.7" cy="922.0" r="3.6" fill="#1f4e79"/>
-<circle cx="199.1" cy="922.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="908.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">df</text>
+<circle cx="783.8" cy="904.0" r="3.4" fill="#b45309"/>
+<circle cx="443.9" cy="904.0" r="3.6" fill="#1f4e79"/>
+<circle cx="199.4" cy="904.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="926.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">basenc</text>
+<circle cx="838.4" cy="922.0" r="3.4" fill="#b45309"/>
+<circle cx="442.0" cy="922.0" r="3.6" fill="#1f4e79"/>
+<circle cx="199.7" cy="922.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="928" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="944.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">mv</text>
-<circle cx="836.4" cy="940.0" r="3.4" fill="#b45309"/>
-<circle cx="555.7" cy="940.0" r="3.6" fill="#1f4e79"/>
-<circle cx="199.1" cy="940.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="962.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">users</text>
-<circle cx="730.7" cy="958.0" r="3.4" fill="#b45309"/>
-<circle cx="403.0" cy="958.0" r="3.6" fill="#1f4e79"/>
-<circle cx="199.2" cy="958.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="944.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">sort</text>
+<circle cx="492.1" cy="940.0" r="3.4" fill="#b45309"/>
+<circle cx="343.1" cy="940.0" r="3.6" fill="#1f4e79"/>
+<circle cx="199.8" cy="940.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="962.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">md5sum</text>
+<circle cx="855.7" cy="958.0" r="3.4" fill="#b45309"/>
+<circle cx="671.7" cy="958.0" r="3.6" fill="#1f4e79"/>
+<circle cx="200.3" cy="958.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="964" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="980.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">sync</text>
-<circle cx="697.5" cy="976.0" r="3.4" fill="#b45309"/>
-<circle cx="462.1" cy="976.0" r="3.6" fill="#1f4e79"/>
-<circle cx="199.3" cy="976.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="998.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">df</text>
-<circle cx="783.8" cy="994.0" r="3.4" fill="#b45309"/>
-<circle cx="443.9" cy="994.0" r="3.6" fill="#1f4e79"/>
-<circle cx="199.4" cy="994.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="980.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">date</text>
+<circle cx="467.9" cy="976.0" r="3.4" fill="#b45309"/>
+<circle cx="320.6" cy="976.0" r="3.6" fill="#1f4e79"/>
+<circle cx="200.3" cy="976.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="998.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">chmod</text>
+<circle cx="758.2" cy="994.0" r="3.4" fill="#b45309"/>
+<circle cx="457.2" cy="994.0" r="3.6" fill="#1f4e79"/>
+<circle cx="200.5" cy="994.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="1000" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="1016.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">csplit</text>
-<circle cx="409.2" cy="1012.0" r="3.4" fill="#b45309"/>
-<circle cx="345.5" cy="1012.0" r="3.6" fill="#1f4e79"/>
-<circle cx="199.5" cy="1012.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="1034.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">basenc</text>
-<circle cx="838.4" cy="1030.0" r="3.4" fill="#b45309"/>
-<circle cx="442.0" cy="1030.0" r="3.6" fill="#1f4e79"/>
-<circle cx="199.7" cy="1030.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1016.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">false</text>
+<circle cx="718.5" cy="1012.0" r="3.4" fill="#b45309"/>
+<circle cx="489.3" cy="1012.0" r="3.6" fill="#1f4e79"/>
+<circle cx="200.9" cy="1012.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1034.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">pwd</text>
+<circle cx="731.9" cy="1030.0" r="3.4" fill="#b45309"/>
+<circle cx="460.0" cy="1030.0" r="3.6" fill="#1f4e79"/>
+<circle cx="201.0" cy="1030.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="1036" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="1052.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">md5sum</text>
-<circle cx="855.7" cy="1048.0" r="3.4" fill="#b45309"/>
-<circle cx="671.7" cy="1048.0" r="3.6" fill="#1f4e79"/>
-<circle cx="200.3" cy="1048.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="1070.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">chmod</text>
-<circle cx="758.2" cy="1066.0" r="3.4" fill="#b45309"/>
-<circle cx="457.2" cy="1066.0" r="3.6" fill="#1f4e79"/>
-<circle cx="200.5" cy="1066.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1052.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">link</text>
+<circle cx="777.4" cy="1048.0" r="3.4" fill="#b45309"/>
+<circle cx="460.5" cy="1048.0" r="3.6" fill="#1f4e79"/>
+<circle cx="201.2" cy="1048.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1070.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">rm</text>
+<circle cx="801.9" cy="1066.0" r="3.4" fill="#b45309"/>
+<circle cx="409.5" cy="1066.0" r="3.6" fill="#1f4e79"/>
+<circle cx="201.5" cy="1066.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="1072" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="1088.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">false</text>
-<circle cx="718.5" cy="1084.0" r="3.4" fill="#b45309"/>
-<circle cx="489.3" cy="1084.0" r="3.6" fill="#1f4e79"/>
-<circle cx="200.9" cy="1084.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="1106.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">pwd</text>
-<circle cx="731.9" cy="1102.0" r="3.4" fill="#b45309"/>
-<circle cx="460.0" cy="1102.0" r="3.6" fill="#1f4e79"/>
-<circle cx="201.0" cy="1102.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1088.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">chown</text>
+<circle cx="759.3" cy="1084.0" r="3.4" fill="#b45309"/>
+<circle cx="450.8" cy="1084.0" r="3.6" fill="#1f4e79"/>
+<circle cx="201.8" cy="1084.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1106.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">ls</text>
+<circle cx="968.8" cy="1102.0" r="3.4" fill="#b45309"/>
+<circle cx="487.7" cy="1102.0" r="3.6" fill="#1f4e79"/>
+<circle cx="201.8" cy="1102.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="1108" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="1124.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">link</text>
-<circle cx="777.4" cy="1120.0" r="3.4" fill="#b45309"/>
-<circle cx="460.5" cy="1120.0" r="3.6" fill="#1f4e79"/>
-<circle cx="201.2" cy="1120.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="1142.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">rm</text>
-<circle cx="801.9" cy="1138.0" r="3.4" fill="#b45309"/>
-<circle cx="409.5" cy="1138.0" r="3.6" fill="#1f4e79"/>
-<circle cx="201.5" cy="1138.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1124.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">shred</text>
+<circle cx="916.6" cy="1120.0" r="3.4" fill="#b45309"/>
+<circle cx="409.7" cy="1120.0" r="3.6" fill="#1f4e79"/>
+<circle cx="201.8" cy="1120.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1142.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">b2sum</text>
+<circle cx="800.9" cy="1138.0" r="3.4" fill="#b45309"/>
+<circle cx="459.2" cy="1138.0" r="3.6" fill="#1f4e79"/>
+<circle cx="202.0" cy="1138.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="1144" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="1160.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">chown</text>
-<circle cx="759.3" cy="1156.0" r="3.4" fill="#b45309"/>
-<circle cx="450.8" cy="1156.0" r="3.6" fill="#1f4e79"/>
-<circle cx="201.8" cy="1156.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="1178.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">ls</text>
-<circle cx="968.8" cy="1174.0" r="3.4" fill="#b45309"/>
-<circle cx="487.7" cy="1174.0" r="3.6" fill="#1f4e79"/>
-<circle cx="201.8" cy="1174.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1160.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">pinky</text>
+<circle cx="411.7" cy="1156.0" r="3.4" fill="#b45309"/>
+<circle cx="322.7" cy="1156.0" r="3.6" fill="#1f4e79"/>
+<circle cx="202.0" cy="1156.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1178.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">unlink</text>
+<circle cx="726.7" cy="1174.0" r="3.4" fill="#b45309"/>
+<circle cx="489.3" cy="1174.0" r="3.6" fill="#1f4e79"/>
+<circle cx="202.3" cy="1174.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="1180" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="1196.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">shred</text>
-<circle cx="916.6" cy="1192.0" r="3.4" fill="#b45309"/>
-<circle cx="409.7" cy="1192.0" r="3.6" fill="#1f4e79"/>
-<circle cx="201.8" cy="1192.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="1214.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">b2sum</text>
-<circle cx="800.9" cy="1210.0" r="3.4" fill="#b45309"/>
-<circle cx="459.2" cy="1210.0" r="3.6" fill="#1f4e79"/>
-<circle cx="202.0" cy="1210.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1196.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">cp</text>
+<circle cx="866.3" cy="1192.0" r="3.4" fill="#b45309"/>
+<circle cx="550.5" cy="1192.0" r="3.6" fill="#1f4e79"/>
+<circle cx="202.3" cy="1192.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1214.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">csplit</text>
+<circle cx="436.2" cy="1210.0" r="3.4" fill="#b45309"/>
+<circle cx="318.3" cy="1210.0" r="3.6" fill="#1f4e79"/>
+<circle cx="202.4" cy="1210.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="1216" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="1232.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">unlink</text>
-<circle cx="726.7" cy="1228.0" r="3.4" fill="#b45309"/>
-<circle cx="489.3" cy="1228.0" r="3.6" fill="#1f4e79"/>
-<circle cx="202.3" cy="1228.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="1250.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">cp</text>
-<circle cx="866.3" cy="1246.0" r="3.4" fill="#b45309"/>
-<circle cx="550.5" cy="1246.0" r="3.6" fill="#1f4e79"/>
-<circle cx="202.3" cy="1246.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1232.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">id</text>
+<circle cx="802.5" cy="1228.0" r="3.4" fill="#b45309"/>
+<circle cx="491.7" cy="1228.0" r="3.6" fill="#1f4e79"/>
+<circle cx="202.5" cy="1228.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1250.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">tty</text>
+<circle cx="708.2" cy="1246.0" r="3.4" fill="#b45309"/>
+<circle cx="427.7" cy="1246.0" r="3.6" fill="#1f4e79"/>
+<circle cx="202.8" cy="1246.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="1252" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="1268.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">id</text>
-<circle cx="802.5" cy="1264.0" r="3.4" fill="#b45309"/>
-<circle cx="491.7" cy="1264.0" r="3.6" fill="#1f4e79"/>
-<circle cx="202.5" cy="1264.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="1286.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">tty</text>
-<circle cx="708.2" cy="1282.0" r="3.4" fill="#b45309"/>
-<circle cx="427.7" cy="1282.0" r="3.6" fill="#1f4e79"/>
-<circle cx="202.8" cy="1282.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1268.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">sha256sum</text>
+<circle cx="781.9" cy="1264.0" r="3.4" fill="#b45309"/>
+<circle cx="674.2" cy="1264.0" r="3.6" fill="#1f4e79"/>
+<circle cx="202.8" cy="1264.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1286.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">basename</text>
+<circle cx="804.6" cy="1282.0" r="3.4" fill="#b45309"/>
+<circle cx="484.0" cy="1282.0" r="3.6" fill="#1f4e79"/>
+<circle cx="203.4" cy="1282.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="1288" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="1304.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">sha256sum</text>
-<circle cx="781.9" cy="1300.0" r="3.4" fill="#b45309"/>
-<circle cx="674.2" cy="1300.0" r="3.6" fill="#1f4e79"/>
-<circle cx="202.8" cy="1300.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="1322.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">basename</text>
-<circle cx="804.6" cy="1318.0" r="3.4" fill="#b45309"/>
-<circle cx="484.0" cy="1318.0" r="3.6" fill="#1f4e79"/>
-<circle cx="203.4" cy="1318.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1304.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">dirname</text>
+<circle cx="721.3" cy="1300.0" r="3.4" fill="#b45309"/>
+<circle cx="481.3" cy="1300.0" r="3.6" fill="#1f4e79"/>
+<circle cx="203.5" cy="1300.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1322.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">yes</text>
+<circle cx="806.6" cy="1318.0" r="3.4" fill="#b45309"/>
+<circle cx="496.3" cy="1318.0" r="3.6" fill="#1f4e79"/>
+<circle cx="204.1" cy="1318.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="1324" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="1340.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">dirname</text>
-<circle cx="721.3" cy="1336.0" r="3.4" fill="#b45309"/>
-<circle cx="481.3" cy="1336.0" r="3.6" fill="#1f4e79"/>
-<circle cx="203.5" cy="1336.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="1358.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">yes</text>
-<circle cx="806.6" cy="1354.0" r="3.4" fill="#b45309"/>
-<circle cx="496.3" cy="1354.0" r="3.6" fill="#1f4e79"/>
-<circle cx="204.1" cy="1354.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1340.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">du</text>
+<circle cx="912.4" cy="1336.0" r="3.4" fill="#b45309"/>
+<circle cx="459.4" cy="1336.0" r="3.6" fill="#1f4e79"/>
+<circle cx="204.4" cy="1336.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1358.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">nproc</text>
+<circle cx="833.1" cy="1354.0" r="3.4" fill="#b45309"/>
+<circle cx="484.6" cy="1354.0" r="3.6" fill="#1f4e79"/>
+<circle cx="204.9" cy="1354.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="1360" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="1376.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">du</text>
-<circle cx="912.4" cy="1372.0" r="3.4" fill="#b45309"/>
-<circle cx="459.4" cy="1372.0" r="3.6" fill="#1f4e79"/>
-<circle cx="204.4" cy="1372.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="1394.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">nproc</text>
-<circle cx="833.1" cy="1390.0" r="3.4" fill="#b45309"/>
-<circle cx="484.6" cy="1390.0" r="3.6" fill="#1f4e79"/>
-<circle cx="204.9" cy="1390.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1376.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">sha512sum</text>
+<circle cx="802.1" cy="1372.0" r="3.4" fill="#b45309"/>
+<circle cx="752.1" cy="1372.0" r="3.6" fill="#1f4e79"/>
+<circle cx="205.1" cy="1372.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1394.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">stat</text>
+<circle cx="764.1" cy="1390.0" r="3.4" fill="#b45309"/>
+<circle cx="484.1" cy="1390.0" r="3.6" fill="#1f4e79"/>
+<circle cx="205.2" cy="1390.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="1396" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="1412.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">sha512sum</text>
-<circle cx="802.1" cy="1408.0" r="3.4" fill="#b45309"/>
-<circle cx="752.1" cy="1408.0" r="3.6" fill="#1f4e79"/>
-<circle cx="205.1" cy="1408.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="1430.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">stat</text>
-<circle cx="764.1" cy="1426.0" r="3.4" fill="#b45309"/>
-<circle cx="484.1" cy="1426.0" r="3.6" fill="#1f4e79"/>
-<circle cx="205.2" cy="1426.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1412.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">sha384sum</text>
+<circle cx="818.1" cy="1408.0" r="3.4" fill="#b45309"/>
+<circle cx="634.8" cy="1408.0" r="3.6" fill="#1f4e79"/>
+<circle cx="205.5" cy="1408.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1430.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">sum</text>
+<circle cx="857.8" cy="1426.0" r="3.4" fill="#b45309"/>
+<circle cx="441.5" cy="1426.0" r="3.6" fill="#1f4e79"/>
+<circle cx="205.6" cy="1426.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="1432" width="1048" height="18" fill="#f6f8fa"/>
-<text x="108.0" y="1448.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">sha384sum</text>
-<circle cx="818.1" cy="1444.0" r="3.4" fill="#b45309"/>
-<circle cx="634.8" cy="1444.0" r="3.6" fill="#1f4e79"/>
-<circle cx="205.5" cy="1444.0" r="4.0" fill="#0b6e4f"/>
-<text x="108.0" y="1466.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">sum</text>
-<circle cx="857.8" cy="1462.0" r="3.4" fill="#b45309"/>
-<circle cx="441.5" cy="1462.0" r="3.6" fill="#1f4e79"/>
-<circle cx="205.6" cy="1462.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1448.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">pr</text>
+<circle cx="632.3" cy="1444.0" r="3.4" fill="#b45309"/>
+<circle cx="319.1" cy="1444.0" r="3.6" fill="#1f4e79"/>
+<circle cx="206.4" cy="1444.0" r="4.0" fill="#0b6e4f"/>
+<text x="108.0" y="1466.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">ptx</text>
+<circle cx="447.0" cy="1462.0" r="3.4" fill="#b45309"/>
+<circle cx="318.4" cy="1462.0" r="3.6" fill="#1f4e79"/>
+<circle cx="206.6" cy="1462.0" r="4.0" fill="#0b6e4f"/>
 <rect x="16" y="1468" width="1048" height="18" fill="#f6f8fa"/>
 <text x="108.0" y="1484.0" font-size="11" font-weight="600" text-anchor="end" fill="#1f2328">true</text>
 <circle cx="733.2" cy="1480.0" r="3.4" fill="#b45309"/>

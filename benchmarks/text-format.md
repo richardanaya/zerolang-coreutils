@@ -1,6 +1,6 @@
 # Text formatting and stream benchmarks
 
-ZeroLang binaries compared with GNU coreutils 9.4 and Rust uutils/coreutils 0.13.0.
+ZeroLang binaries compared with GNU coreutils 9.4 and Rust uutils/coreutils 0.13.0. The `shuf` startup and throughput rows were re-measured after the EPIPE fix on the second benchmark host (Linux 7.3 x86_64, AMD Ryzen, GNU coreutils 9.12); the other rows remain from the original host.
 Startup timings use `--version`. Throughput uses multi-MiB text inputs.
 Outputs were checked against GNU and uutils before timing, except `shuf`, whose output order is random. `shuf` is checked by sorting both outputs and comparing them with the input.
 
@@ -21,7 +21,7 @@ Outputs were checked against GNU and uutils before timing, except `shuf`, whose 
 | comm | 39440 | 16501 |
 | join | 51760 | 54088 |
 | fmt | 39432 | 67457 |
-| shuf | 47624 | 10679 |
+| shuf | 47624 | 10929 |
 
 uutils `coreutils` multi-call binary: 13681760 bytes.
 
@@ -105,9 +105,10 @@ Each command is the utility invoked with `--version`.
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 544.1 ± 231.8 |  |  |
-| `ZeroLang` | 117.9 ± 76.3 | -78.3% | (4.6x faster) |
-| `uutils` | 1087.6 ± 324.2 | +99.9% | (2.0x slower) |
+| `GNU` | 293.4 ± 49.6 |  |  |
+| `ZeroLang` | 118.8 ± 27.0 | -59.5% | (2.5x faster) |
+| `uutils` | 462.5 ± 93.1 | +57.7% | (1.6x slower) |
+
 
 ## Throughput
 
@@ -189,7 +190,6 @@ Each command is the utility invoked with `--version`.
 
 | Command | Mean Wall Time [ms] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 15.5 ± 3.8 |  |  |
-| `ZeroLang` | 65.8 ± 3.5 | +325.2% | (4.3x slower) |
-| `uutils` | 23.1 ± 3.9 | +49.1% | (1.5x slower) |
-
+| `GNU` | 6.8 ± 1.3 |  |  |
+| `ZeroLang` | 41.4 ± 2.7 | +511.9% | (6.1x slower) |
+| `uutils` | 8.7 ± 1.6 | +29.4% |  |

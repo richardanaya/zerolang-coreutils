@@ -2,7 +2,7 @@
 
 Benchmarks for `env`, `nice`, `nohup`, `timeout`, `truncate`, `ln`, `mkfifo`, `mknod`, `split`, and `od`.
 
-ZeroLang binaries were compared with GNU coreutils 9.4 and Rust `uutils/coreutils` 0.13.0.
+ZeroLang binaries were compared with GNU coreutils 9.4 and Rust `uutils/coreutils` 0.13.0. The `env` startup and `env-run` rows were re-measured after the final fixes on the second benchmark host (Linux 7.3 x86_64, AMD Ryzen, GNU coreutils 9.12); the other rows remain from the original host.
 Startup timings use `--version`. Realistic workloads are listed with each utility.
 `mkfifo` and `mknod` cannot create special files in a verified ZeroLang image, because the verifier syscall table has no `mknod` or `mknodat`. Those timings measure the failing create path against GNU and uutils success.
 `nice` cannot change niceness, because the verifier syscall table has no `setpriority`. The nice workload runs `nice true` after a requested adjustment is diagnosed.
@@ -15,7 +15,7 @@ Startup timings use `--version`. Realistic workloads are listed with each utilit
 
 | Utility | GNU bytes | ZeroLang bytes |
 | --- | ---: | ---: |
-| env | 48072 | 14071 |
+| env | 48072 | 18268 |
 | nice | 35336 | 7889 |
 | nohup | 35240 | 7014 |
 | timeout | 39880 | 11388 |
@@ -32,9 +32,9 @@ uutils `coreutils` multi-call binary: 13681760 bytes.
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 439.2 ± 146.3 |  |  |
-| `ZeroLang` | 112.1 ± 38.2 | -74.5% | (3.9x faster) |
-| `uutils` | 1115.4 ± 157.7 | +154.0% | (2.5x slower) |
+| `GNU` | 297.5 ± 51.7 |  |  |
+| `ZeroLang` | 120.3 ± 24.6 | -59.6% | (2.5x faster) |
+| `uutils` | 506.6 ± 93.7 | +70.2% | (1.7x slower) |
 
 ## nice-startup
 
@@ -112,9 +112,9 @@ uutils `coreutils` multi-call binary: 13681760 bytes.
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 740.1 ± 105.7 |  |  |
-| `ZeroLang` | 483.3 ± 95.6 | -34.7% | (1.5x faster) |
-| `uutils` | 1512.0 ± 117.8 | +104.3% | (2.0x slower) |
+| `GNU` | 411.7 ± 81.6 |  |  |
+| `ZeroLang` | 266.9 ± 59.7 | -35.2% | (1.5x faster) |
+| `uutils` | 687.9 ± 144.5 | +67.1% | (1.7x slower) |
 
 ## nice-run
 
