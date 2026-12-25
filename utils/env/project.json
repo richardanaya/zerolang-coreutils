@@ -6,8 +6,8 @@
     {
       "range_id": "env_main",
       "file_offset": 4096,
-      "capacity": 9975,
-      "used_length": 9975,
+      "capacity": 14172,
+      "used_length": 14172,
       "allowed_edges": []
     }
   ],
@@ -15,6 +15,7 @@
     "chdir",
     "execve",
     "exit_group",
+    "rt_sigaction",
     "rt_sigprocmask",
     "write"
   ]

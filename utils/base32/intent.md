@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Standalone Linux x86-64 `base32` for zerolang-coreutils.
+Standalone Linux x86-64 `base32` in ZeroLang for zerolang-coreutils.
 
 ## Behavior
 

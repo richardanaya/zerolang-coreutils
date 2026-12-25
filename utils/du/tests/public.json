@@ -1,4 +1,33 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "bytes_dev_null",
+      "args": [
+        "-b",
+        "/dev/null"
+      ],
+      "stdin_hex": "",
+      "stdout": "0\t/dev/null\n",
+      "exit": 0
+    },
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "du (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    },
+    {
+      "name": "invalid_option",
+      "args": [
+        "--invalid-opt"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
 }

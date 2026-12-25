@@ -1,4 +1,50 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "string_equal_true",
+      "args": [
+        "abc",
+        "=",
+        "abc",
+        "]"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 0
+    },
+    {
+      "name": "string_equal_false",
+      "args": [
+        "abc",
+        "=",
+        "def",
+        "]"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    },
+    {
+      "name": "int_lt_true",
+      "args": [
+        "7",
+        "-lt",
+        "12",
+        "]"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 0
+    },
+    {
+      "name": "missing_closing_bracket",
+      "args": [
+        "abc"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 2
+    }
+  ]
 }

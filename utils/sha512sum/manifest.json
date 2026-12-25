@@ -4,11 +4,11 @@
   "id": "utils/sha512sum",
   "version": "0.0.0",
   "files": {
-    "intent.md": "sha256:4d94bdadab3210b421c4c8e456acaba17c08bbb213df350097f427cdd4b73ca1",
+    "intent.md": "sha256:7b8c2904b43c59c21496d7623a430af5648962445ff8ff308d32e50cd18ed635",
     "project.json": "sha256:16ddba481a3064160ad09c8876ecaa6955fbea9b529d322d4301f1214eee351a",
-    "src/x86_64/sha512sum.hex": "sha256:766fac0af67967755e7c1272b0110707d44418b167d4c2b55924680dbbca4364",
-    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+    "src/x86_64/sha512sum.hex": "sha256:22b891aa596ec29f8ea2858935adae0b1c0e20cd66fe45df7c96198cb20dfaa5",
+    "tests/public.json": "sha256:30d41fe1cf2e2ba75aa8ec11d7fcd5c7013461ac4269fda3fa2675c65b75c023"
   },
-  "bundle_digest": "sha256:125c09a9d66023d8aa90e94c94cb9f2768a1d86e6f3ef4fd50316e295c3ca891",
-  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+  "bundle_digest": "sha256:071a7fc5759d0bab6fdb32d632ea395633582d189e6077e6df2faeffb68d53c7",
+  "tests_digest": "sha256:2f8427b139896deb2509fb1a575104f2e76340173c417df23a89634af69bf9da"
 }

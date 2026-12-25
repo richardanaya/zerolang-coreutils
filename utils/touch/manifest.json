@@ -4,11 +4,11 @@
   "id": "utils/touch",
   "version": "0.0.0",
   "files": {
-    "intent.md": "sha256:4b3c5b35c910c4bce2ef52c865e7e5c9ab53f3f8c580e791e71885c9bf0fa441",
+    "intent.md": "sha256:fdd60ad9df36c0c02beec14b50944a790557de1aa000cbd685e23b8016ae14c8",
     "project.json": "sha256:cd4574db7a553630681c59de582b9cbad7185b1416feec9834a3a5ebaaff6540",
-    "src/x86_64/touch.hex": "sha256:1d74ff2f84d08ce71fee2918523e7186644d74145101e08a3b3fe7d5917d9e37",
-    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+    "src/x86_64/touch.hex": "sha256:e292c6218e98fc91c53f74d979a0450eb96f5a214e99e1c64503e95ede01f65c",
+    "tests/public.json": "sha256:0da4937e065f59bb938dde826005204d4705a36a768983101938a783cdac823d"
   },
-  "bundle_digest": "sha256:5751ce10239592fe39006bd56e672f8185c6779d6056ffc341ee713f26401e37",
-  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+  "bundle_digest": "sha256:d9dc4645cb5a9625777ade159ebde4a8ef04d7b4878a8f130141f177216c03bc",
+  "tests_digest": "sha256:15806ecad4ec1392b157e2ad2d53ddf6a2497f452c95eb461e9b2ef6eb67ba27"
 }

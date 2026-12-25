@@ -1,4 +1,43 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "default_tab8",
+      "args": [],
+      "stdin_hex": "6109620a",
+      "stdout": "a       b\n",
+      "exit": 0
+    },
+    {
+      "name": "tab4",
+      "args": [
+        "-t",
+        "4"
+      ],
+      "stdin_hex": "6109620a",
+      "stdout": "a   b\n",
+      "exit": 0
+    },
+    {
+      "name": "initial_only",
+      "args": [
+        "-i",
+        "-t",
+        "4"
+      ],
+      "stdin_hex": "096109620a",
+      "stdout": "    a\tb\n",
+      "exit": 0
+    },
+    {
+      "name": "invalid_tab_zero",
+      "args": [
+        "-t",
+        "0"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
 }

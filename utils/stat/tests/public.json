@@ -1,4 +1,42 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "root_name_and_type",
+      "args": [
+        "-c",
+        "%n:%F",
+        "/"
+      ],
+      "stdin_hex": "",
+      "stdout": "/:directory\n",
+      "exit": 0
+    },
+    {
+      "name": "dot_printf_type",
+      "args": [
+        "--printf=%n (%F)\\n",
+        "."
+      ],
+      "stdin_hex": "",
+      "stdout": ". (directory)\n",
+      "exit": 0
+    },
+    {
+      "name": "missing_operand",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    },
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "stat (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    }
+  ]
 }

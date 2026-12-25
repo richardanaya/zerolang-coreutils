@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Standalone Linux x86-64 `cat` for zerolang-coreutils. The complete ELF64 image is the instruction-framed hex file `src/x86_64/cat.hex`. It is packed with `zero pack --file` and checked with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
+Standalone Linux x86-64 `cat` in ZeroLang for zerolang-coreutils. The complete ELF64 image is the instruction-framed hex file `src/x86_64/cat.hex`. It is packed with `zero pack --file` and checked with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
 
 ## Behavior
 

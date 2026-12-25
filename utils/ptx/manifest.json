@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/ptx",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:615369b024ca6a64b3dbec806da78087038e8e502a85034422c7e6b31ca8ef89",
+    "project.json": "sha256:bcb2673721e2ecbad9a0221ae54a6d99d0dd57096c4b072c2fa2ab40741548de",
+    "src/x86_64/ptx.hex": "sha256:64cb0367ca0a8de425dbaab538b4da008e8686c62c642014f585ca9ae0af185f",
+    "tests/public.json": "sha256:2e96e9778eb0722bf9cdae762b34cd68ab96f000b5572253320a8cf5a2cef00c"
+  },
+  "bundle_digest": "sha256:cb491e310ec8038baf5eb7f161883e167df3eff4fee865e5a63860cdbbad7eb8",
+  "tests_digest": "sha256:0d264564873c04d0f9e59e8addbd7d56f11ba0839f2c6f80672c8538d0d72ddc"
+}

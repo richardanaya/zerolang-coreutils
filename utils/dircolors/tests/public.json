@@ -1,4 +1,35 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "bourne_empty",
+      "args": [
+        "-b",
+        "/dev/null"
+      ],
+      "stdin_hex": "",
+      "stdout": "LS_COLORS='';\nexport LS_COLORS\n",
+      "exit": 0
+    },
+    {
+      "name": "csh_empty",
+      "args": [
+        "-c",
+        "/dev/null"
+      ],
+      "stdin_hex": "",
+      "stdout": "setenv LS_COLORS ''\n",
+      "exit": 0
+    },
+    {
+      "name": "mutually_exclusive",
+      "args": [
+        "-p",
+        "-b"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
 }

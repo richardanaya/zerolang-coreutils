@@ -1,4 +1,41 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "printenv (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    },
+    {
+      "name": "help",
+      "args": [
+        "--help"
+      ],
+      "stdin_hex": "",
+      "stdout": "Usage: printenv [OPTION]... [VARIABLE]...\nPrint the values of the specified environment VARIABLE(s).\nIf no VARIABLE is specified, print name and value pairs for them all.\n\n  -0, --null     end each output line with NUL, not newline\n      --help        display this help and exit\n      --version     output version information and exit\n",
+      "exit": 0
+    },
+    {
+      "name": "missing_variable",
+      "args": [
+        "__ZEROLANG_MISSING_ENV_VAR__"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    },
+    {
+      "name": "name_with_equals_unmatched",
+      "args": [
+        "A=B"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
 }

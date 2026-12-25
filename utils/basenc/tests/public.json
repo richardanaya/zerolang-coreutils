@@ -1,4 +1,41 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "base64url",
+      "args": [
+        "--base64url"
+      ],
+      "stdin_hex": "fbfef0",
+      "stdout": "-_7w\n",
+      "exit": 0
+    },
+    {
+      "name": "base16",
+      "args": [
+        "--base16"
+      ],
+      "stdin_hex": "4869",
+      "stdout": "4869\n",
+      "exit": 0
+    },
+    {
+      "name": "z85",
+      "args": [
+        "--z85"
+      ],
+      "stdin_hex": "864fd26fb559f75b",
+      "stdout": "HelloWorld\n",
+      "exit": 0
+    },
+    {
+      "name": "invalid_option",
+      "args": [
+        "--invalid-opt"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
 }

@@ -4,11 +4,11 @@
   "id": "utils/readlink",
   "version": "0.0.0",
   "files": {
-    "intent.md": "sha256:e09ccd4e8737753a3c518f69ec9c9c422ed9dcec56ac90b8fbd0927b24841af7",
+    "intent.md": "sha256:26e93e58f4a31cad5ddfeace5eeb506cd0a54e26db2a06eb23e42feb1e485cc0",
     "project.json": "sha256:aa5c324ce135b85b6137b7d7e32ff983dcc0f0653f97e97827e4a69f76989a38",
-    "src/x86_64/readlink.hex": "sha256:f4494cc0962cd5f499b74f5d232b19fc5d26996487e687452e5dccec9d87c9d8",
-    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+    "src/x86_64/readlink.hex": "sha256:4e79ac8a0e4977fa5848d276f39b59ffa037ed3002d793e9653dbc1fd7426316",
+    "tests/public.json": "sha256:d39514570d43548a9e6a4490a697396de62859f5e8b6a62ddbf102888f0ab52a"
   },
-  "bundle_digest": "sha256:bd5f47c52a7dfb66c17a989d672d42f8d32f4a64e6347d991d56925ed63789d1",
-  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+  "bundle_digest": "sha256:6efd52ae1aa120fc809ea92e532150b3e3de4f639a98b24750cba82e8dcf268c",
+  "tests_digest": "sha256:da1d9379183c3a05081426a7d9b138a71ad2e8665c88261af90df9d90c6de235"
 }

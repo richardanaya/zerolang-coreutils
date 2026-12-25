@@ -1,4 +1,30 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "default_arch",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "x86_64\n",
+      "exit": 0
+    },
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "arch (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    },
+    {
+      "name": "extra_operand",
+      "args": [
+        "extra"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
 }

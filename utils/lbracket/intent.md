@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Standalone Linux x86-64 `[` for zerolang-coreutils. The program is a static PIE ELF64 image authored as one instruction-framed hex file `src/x86_64/[.hex` (ELF headers, read-only strings, and `[_main`). It is packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
+Standalone Linux x86-64 `[` for zerolang-coreutils. The program is a static PIE ELF64 image authored as one instruction-framed hex file `src/x86_64/lbracket.hex` (ELF headers, read-only strings, and `lbracket_main`). It is packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
 
 ## Users
 

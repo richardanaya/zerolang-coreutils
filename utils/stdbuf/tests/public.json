@@ -1,4 +1,40 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "stdbuf (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    },
+    {
+      "name": "help",
+      "args": [
+        "--help"
+      ],
+      "stdin_hex": "",
+      "stdout": "Usage: stdbuf OPTION... COMMAND\nRun COMMAND with modified buffering of its standard streams.\n\n  -i, --input=MODE   adjust standard input stream buffering\n  -o, --output=MODE  adjust standard output stream buffering\n  -e, --error=MODE   adjust standard error stream buffering\n      --help         display this help and exit\n      --version      output version information and exit\n",
+      "exit": 0
+    },
+    {
+      "name": "missing_operand",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 125
+    },
+    {
+      "name": "invalid_mode",
+      "args": [
+        "-oXYZ",
+        "true"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 125
+    }
+  ]
 }

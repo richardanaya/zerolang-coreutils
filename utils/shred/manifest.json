@@ -4,11 +4,11 @@
   "id": "utils/shred",
   "version": "0.0.0",
   "files": {
-    "intent.md": "sha256:bb7bd005cea244c46fc141d187a83a4dc1deea14f6dcdbc10135ac6694480c30",
+    "intent.md": "sha256:2bd80d0ffde5f201c53381df0ef09f6c71bf0b93b133fd1e583d2e4f4ca3f7c9",
     "project.json": "sha256:748770cc1c8508b71faea822772e13053497e06acb96da1c74e0603662ad48ef",
-    "src/x86_64/shred.hex": "sha256:9f88e38c8bd65e15cc00627241c660ae0e59a487811bbf1f2584e1f493bdbdbc",
-    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+    "src/x86_64/shred.hex": "sha256:75cb8e949a972404cb89f979ddbe54bbb90952e7d3cb40e02dcbe70304a71dff",
+    "tests/public.json": "sha256:807a3d71ede691ddd2c679060c56f86db3e0a0ba584f46bf445a9193fc61e805"
   },
-  "bundle_digest": "sha256:86d1d59cf15469a2a48b86aa7fc7c144a07bcc7e11e1cd85d381f896e31095e8",
-  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+  "bundle_digest": "sha256:a97c3cdba7c5c0f9739cfda3e50850526341b775d180e4e153fca1fc80c7b064",
+  "tests_digest": "sha256:a12d46b36562de334649d9cc12f9701aed1bcc2dfd46212b9c791101ac192dbe"
 }

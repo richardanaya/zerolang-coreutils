@@ -1,4 +1,40 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "touch (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    },
+    {
+      "name": "help",
+      "args": [
+        "--help"
+      ],
+      "stdin_hex": "",
+      "stdout": "Usage: touch [OPTION]... FILE...\nUpdate the access and modification times of each FILE to the current time.\n\nA FILE that does not exist is created empty, unless -c or -h is supplied.\n\n  -a                     change only the access time\n  -c, --no-create        do not create any files\n  -d, --date=STRING      parse STRING and use it instead of current time\n  -f                     ignored\n  -h, --no-dereference   affect symbolic links instead of referenced files\n  -m                     change only the modification time\n  -r, --reference=FILE   use FILE's times instead of current time\n  -t STAMP               use [[CC]YY]MMDDhhmm[.ss] instead of current time\n      --time=WORD        access, atime, use, modify, or mtime\n      --help             display this help and exit\n      --version          output version information and exit\n",
+      "exit": 0
+    },
+    {
+      "name": "missing_operand",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    },
+    {
+      "name": "no_create_nonexistent",
+      "args": [
+        "-c",
+        "/__no_such_zerolang_touch_file__"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 0
+    }
+  ]
 }

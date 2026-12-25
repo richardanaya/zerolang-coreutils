@@ -4,11 +4,11 @@
   "id": "utils/rmdir",
   "version": "0.0.0",
   "files": {
-    "intent.md": "sha256:8f56baf0eea4536291cdb62e1d5f7db6d1aed3f3fed64dc00313b2177743d7e6",
+    "intent.md": "sha256:a800bdde6f58bc945263e737590987cac958de9fc32bf7abe1d6922248d77e87",
     "project.json": "sha256:170816cc000b3e73ebb3331be1c52f39f68141d0bac564b4782dfbecc96f69fd",
-    "src/x86_64/rmdir.hex": "sha256:aa7593ab138cdff551500d626b08e26febd30ae3110e2301886a9a8274a5dcdc",
-    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+    "src/x86_64/rmdir.hex": "sha256:009a00ae53f98fb1b1fc806ee45ec6c342f685cbb99eb87e52a2fc45378bb984",
+    "tests/public.json": "sha256:f35bff50bad8c64bbb169c20e1f9ef582fc1ff6bb905c7d8c5a4de0412cad597"
   },
-  "bundle_digest": "sha256:74aa84eec47a85b6e9ef6715e6dfa0879e5586122ba317000926f8aa87a5af2e",
-  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+  "bundle_digest": "sha256:b4230533ee26c1a482394058544c281bb203f03d06688d32db4380f3811eab71",
+  "tests_digest": "sha256:82e9dc70f4a77de80afc769fc571860be49030384df987f3a60bd10558752bc2"
 }

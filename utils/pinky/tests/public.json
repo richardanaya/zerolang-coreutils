@@ -1,0 +1,41 @@
+{
+  "schema": "zerolang-tests-v1",
+  "cases": [
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "pinky (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    },
+    {
+      "name": "help",
+      "args": [
+        "--help"
+      ],
+      "stdin_hex": "",
+      "stdout": "Usage: pinky [OPTION]... [USER]...\n\n  -l     produce long format output for the specified USERs\n  -b     omit the user's home directory and shell in long format\n  -h     omit the user's project file in long format\n  -p     omit the user's plan file in long format\n  -s     do short format output, this is the default\n  -f     omit the line of column headings in short format\n  -w     omit the user's full name in short format\n  -i     omit the user's full name and remote host in short format\n  -q     omit the user's full name, remote host and idle time in short format\n      --lookup      attempt to canonicalize hostnames via DNS\n      --help        display this help and exit\n      --version     output version information and exit\n",
+      "exit": 0
+    },
+    {
+      "name": "long_requires_user",
+      "args": [
+        "-l"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    },
+    {
+      "name": "invalid_option",
+      "args": [
+        "--invalid-option"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
+}

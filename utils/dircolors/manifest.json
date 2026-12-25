@@ -4,11 +4,11 @@
   "id": "utils/dircolors",
   "version": "0.0.0",
   "files": {
-    "intent.md": "sha256:e9acafb8efecdf82aca0c4bd5e14809ed79f50ffbd86280722fd04ad3b1133cd",
-    "project.json": "sha256:4be5b492d45a1bbc39146c8030688667643460c5f657a72ac8aacacf99cafae0",
-    "src/x86_64/dircolors.hex": "sha256:0feffdfafcea7008c8ce02e82b0654d9cfec5a11c22a36b316f1ed422a31bb0f",
-    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+    "intent.md": "sha256:938159af8d1f446b53defd55db196691ea6f82b0b5af84e4cc49568a46f8e526",
+    "project.json": "sha256:4220f0b16ee07dd66b594031b2e0dff948726e4ae5546810636c02c43ce72e6c",
+    "src/x86_64/dircolors.hex": "sha256:c042d91dc875821b061edb0d0be7956bc7155c94655ea8eb08ed173a0364c19b",
+    "tests/public.json": "sha256:e6fd44d622a15880af2659a5a7005fa2acbf038e14666673a6820115d449fb17"
   },
-  "bundle_digest": "sha256:dd000055bd4698f5819ecd2609ca8cdec825dc9becd8fcd78ff5912de820956c",
-  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+  "bundle_digest": "sha256:f2fc86259004799098277c015327d94cbffea7c525206a2793ac1e0b28f24830",
+  "tests_digest": "sha256:f4a8328f5e20768b4987cc4ac5ad73703c99ad55e6a829fe5d73b78acfb58b6d"
 }

@@ -1,4 +1,43 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "empty_false",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    },
+    {
+      "name": "nonempty_string_true",
+      "args": [
+        "hello"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 0
+    },
+    {
+      "name": "int_equal_true",
+      "args": [
+        "42",
+        "-eq",
+        "42"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 0
+    },
+    {
+      "name": "string_not_equal_false",
+      "args": [
+        "abc",
+        "=",
+        "def"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
 }

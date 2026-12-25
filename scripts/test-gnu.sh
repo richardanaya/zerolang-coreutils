@@ -13,7 +13,7 @@ SRC="$DEPS/coreutils-$VERSION"
 if [ ! -f "$SRC/tests/init.sh" ]; then
   mkdir -p "$DEPS"
   if [ ! -f "$DEPS/$TARBALL" ]; then
-    curl -fsSL --max-time 60 "$URL" -o "$DEPS/$TARBALL"
+    curl -fsSL --max-time 180 "$URL" -o "$DEPS/$TARBALL.tmp" && mv "$DEPS/$TARBALL.tmp" "$DEPS/$TARBALL"
   fi
   tar -xJf "$DEPS/$TARBALL" -C "$DEPS"
 fi
@@ -105,6 +105,16 @@ tests_for() {
     stdbuf) echo "misc/stdbuf.sh" ;;
     chcon) echo "chcon/chcon-fail.sh chcon/chcon.sh" ;;
     runcon) echo "runcon/runcon-compute.sh runcon/runcon-no-reorder.sh" ;;
+    csplit) echo "csplit/csplit.sh csplit/csplit-1000.sh csplit/csplit-heap.sh csplit/csplit-io-err.sh csplit/csplit-suppress-matched.pl" ;;
+    date) echo "date/date.pl date/date-next-dow.pl date/date-debug.sh date/date-sec.sh date/date-tz.sh" ;;
+    dd) echo "dd/ascii.sh dd/bytes.sh dd/direct.sh dd/misc.sh dd/no-allocate.sh dd/nocache.sh dd/nocache_eof.sh dd/not-rewound.sh dd/reblock.sh dd/skip-seek.pl dd/skip-seek2.sh dd/skip-seek-past-dev.sh dd/skip-seek-past-file.sh dd/sparse.sh dd/stats.sh dd/stderr.sh dd/unblock.pl dd/unblock-sync.sh" ;;
+    kill) echo "misc/kill.sh" ;;
+    pinky) echo "" ;;
+    pr) echo "pr/pr-tests.pl" ;;
+    ptx) echo "ptx/ptx.pl ptx/ptx-overrun.sh" ;;
+    sort) echo "sort/sort.pl sort/sort-benchmark-random.sh sort/sort-compress.sh sort/sort-compress-hang.sh sort/sort-compress-proc.sh sort/sort-continue.sh sort/sort-debug-keys.sh sort/sort-debug-warn.sh sort/sort-discrim.sh sort/sort-exit-early.sh sort/sort-files0-from.pl sort/sort-float.sh sort/sort-h-thousands-sep.sh sort/sort-merge.pl sort/sort-merge-fdlimit.sh sort/sort-month.sh sort/sort-NaN-infloop.sh sort/sort-rand.sh sort/sort-spinlock-abuse.sh sort/sort-stale-thread-mem.sh sort/sort-u-FMR.sh sort/sort-unique.sh sort/sort-unique-segv.sh sort/sort-version.sh" ;;
+    stty) echo "stty/stty.sh stty/stty-invalid.sh stty/stty-pairs.sh stty/stty-row-col.sh" ;;
+    who) echo "" ;;
     *) echo "" ;;
   esac
 }
@@ -165,11 +175,14 @@ cases = {
     "lbracket": [["x", "]"], ["", "]"], ["!", "x", "]"], ["3", "-eq", "3", "]"], ["x"]],
     "dir": [[], ["-1"], ["--version"]],
     "vdir": [[], ["--version"]],
+    "pinky": [[], ["-s"], ["-f"], ["-h"], ["-b"], ["-q"], ["-w"], ["-i"], ["-l", "root"], ["-lb", "root"], ["-lh", "root"], ["-lp", "root"], ["root"], ["-l"]],
+    "who": [[], ["-b"], ["-H"], ["-l"], ["-m"], ["-p"], ["-q"], ["-r"], ["-s"], ["-t"], ["-T"], ["-u"], ["am", "i"], ["a", "b", "c"]],
 }
 fail = 0
+extra_env = {"LC_ALL": "C.UTF-8", "TZ": "UTC0"} if util in ("pinky", "who") else None
 for args in cases.get(util, []):
-    z = run(zl, args)
-    g = run(gnu, args)
+    z = run(zl, args, extra=extra_env)
+    g = run(gnu, args, extra=extra_env)
     if z != g and util == "uptime":
         # Clock, uptime minutes, and load averages can move between the two runs.
         z = run(zl, args)
@@ -274,6 +287,9 @@ run_util() {
   rm -rf "$suite"
   mkdir -p "$suite/src" "$suite/tests"
   cp "$SRC/tests/init.sh" "$SRC/tests/Coreutils.pm" "$SRC/tests/CuSkip.pm" "$suite/tests/"
+  if [ -f "$SRC/tests/CuTmpdir.pm" ]; then
+    cp "$SRC/tests/CuTmpdir.pm" "$suite/tests/"
+  fi
   cp "$SRC/init.cfg" "$suite/init.cfg"
   if [ -f "$SRC/tests/other-fs-tmpdir" ]; then
     cp "$SRC/tests/other-fs-tmpdir" "$suite/tests/other-fs-tmpdir"
@@ -524,9 +540,85 @@ run_util() {
       link_helper "$suite" id
       built_programs="runcon id printf getlimits"
       ;;
+    csplit)
+      for helper in seq yes head wc mkfifo dd timeout sleep; do
+        helper_path=$(command -v "$helper" 2>/dev/null || true)
+        case $helper_path in
+          /*) ln -sf "$helper_path" "$suite/src/$helper" ;;
+        esac
+      done
+      built_programs="csplit seq yes head wc mkfifo dd timeout sleep printf getlimits true false"
+      ;;
+    date)
+      for helper in sleep tr touch stat; do
+        helper_path=$(command -v "$helper" 2>/dev/null || true)
+        case $helper_path in
+          /*) ln -sf "$helper_path" "$suite/src/$helper" ;;
+        esac
+      done
+      built_programs="date sleep tr touch stat printf getlimits true false"
+      ;;
+    dd)
+      for helper in test truncate od mkfifo sleep wc seq stat timeout; do
+        helper_path=$(command -v "$helper" 2>/dev/null || true)
+        case $helper_path in
+          /*) ln -sf "$helper_path" "$suite/src/$helper" ;;
+        esac
+      done
+      built_programs="dd test truncate od mkfifo sleep wc seq stat timeout printf getlimits true false"
+      ;;
+    kill)
+      for helper in env expr tail uniq sleep timeout; do
+        helper_path=$(command -v "$helper" 2>/dev/null || true)
+        case $helper_path in
+          /*) ln -sf "$helper_path" "$suite/src/$helper" ;;
+        esac
+      done
+      built_programs="kill env expr tail uniq sleep timeout printf getlimits true false"
+      ;;
+    pr)
+      mkdir -p "$suite/tests/pr"
+      cp "$SRC"/tests/pr/* "$suite/tests/pr/"
+      built_programs="pr printf getlimits true false"
+      ;;
+    ptx)
+      built_programs="ptx printf getlimits true false"
+      ;;
+    sort)
+      for helper in seq tac shuf nl cut tr head yes timeout sleep mkfifo chmod wc; do
+        helper_path=$(command -v "$helper" 2>/dev/null || true)
+        case $helper_path in
+          /*) ln -sf "$helper_path" "$suite/src/$helper" ;;
+        esac
+      done
+      built_programs="sort seq tac shuf nl cut tr head yes timeout sleep mkfifo chmod wc printf getlimits true false"
+      ;;
+    stty)
+      for helper in tty tr cut wc seq; do
+        helper_path=$(command -v "$helper" 2>/dev/null || true)
+        case $helper_path in
+          /*) ln -sf "$helper_path" "$suite/src/$helper" ;;
+        esac
+      done
+      built_programs="stty tty tr cut wc seq printf getlimits true false"
+      ;;
   esac
   cat > "$suite/src/getlimits" << 'EOF'
 #!/bin/sh
+echo 'CHAR_MAX=127'
+echo 'CHAR_OFLOW=128'
+echo 'CHAR_MIN=-128'
+echo 'CHAR_UFLOW=-129'
+echo 'SCHAR_MAX=127'
+echo 'SCHAR_OFLOW=128'
+echo 'SCHAR_MIN=-128'
+echo 'SCHAR_UFLOW=-129'
+echo 'UCHAR_MAX=255'
+echo 'UCHAR_OFLOW=256'
+echo 'SHRT_MAX=32767'
+echo 'SHRT_OFLOW=32768'
+echo 'SHRT_MIN=-32768'
+echo 'SHRT_UFLOW=-32769'
 echo 'UINTMAX_MAX=18446744073709551615'
 echo 'SIZE_MAX=18446744073709551615'
 echo 'INT_MAX=2147483647'
@@ -536,31 +628,46 @@ echo 'INT_OFLOW=2147483648'
 echo 'UINT_MAX=4294967295'
 echo 'OFF_T_MAX=9223372036854775807'
 echo 'OFF_T_OFLOW=9223372036854775808'
+echo 'OFF_T_MIN=-9223372036854775808'
+echo 'OFF_T_UFLOW=-9223372036854775809'
 echo 'TIME_T_MAX=9223372036854775807'
 echo 'TIME_T_OFLOW=9223372036854775808'
+echo 'TIME_T_MIN=-9223372036854775808'
+echo 'TIME_T_UFLOW=-9223372036854775809'
 echo 'INTMAX_MAX=9223372036854775807'
+echo 'INTMAX_MIN=-9223372036854775808'
 echo 'INTMAX_OFLOW=9223372036854775808'
+echo 'INTMAX_UFLOW=-9223372036854775809'
 echo 'UINTMAX_OFLOW=18446744073709551616'
 echo 'SIZE_OFLOW=18446744073709551616'
 echo 'UINT_OFLOW=4294967296'
+echo 'FLT_MIN=1.17549435e-38'
+echo 'FLT_MAX=3.40282347e+38'
+echo 'DBL_MIN=2.2250738585072014e-308'
+echo 'DBL_MAX=1.7976931348623157e+308'
+echo 'LDBL_MIN=3.36210314311209350626e-4932'
 echo 'LDBL_MAX=1.189731495357231765021e+4932'
-echo 'INTMAX_MAX=9223372036854775807'
-echo 'INTMAX_MIN=-9223372036854775808'
-echo 'UINTMAX_OFLOW=18446744073709551616'
-echo 'INTMAX_OFLOW=9223372036854775808'
-echo 'INTMAX_UFLOW=-9223372036854775809'
-echo 'SIZE_OFLOW=18446744073709551616'
 echo 'SSIZE_MAX=9223372036854775807'
+echo 'SSIZE_OFLOW=9223372036854775808'
+echo 'SSIZE_MIN=-9223372036854775808'
+echo 'SSIZE_UFLOW=-9223372036854775809'
 echo 'ULONG_MAX=18446744073709551615'
+echo 'ULONG_OFLOW=18446744073709551616'
 echo 'LONG_MAX=9223372036854775807'
 echo 'LONG_MIN=-9223372036854775808'
 echo 'LONG_OFLOW=9223372036854775808'
+echo 'LONG_UFLOW=-9223372036854775809'
 echo 'UID_MAX=4294967295'
+echo 'UID_T_MAX=4294967295'
+echo 'UID_T_OFLOW=4294967296'
 echo 'GID_MAX=4294967295'
+echo 'GID_T_MAX=4294967295'
+echo 'GID_T_OFLOW=4294967296'
 echo 'PID_MAX=4194304'
-echo 'PID_T_MAX=4194304'
-echo 'OFF_T_MAX=9223372036854775807'
-echo 'OFF_T_MIN=-9223372036854775808'
+echo 'PID_T_MAX=2147483647'
+echo 'PID_T_OFLOW=2147483648'
+echo 'PID_T_MIN=-2147483648'
+echo 'PID_T_UFLOW=-2147483649'
 EOF
   chmod +x "$suite/src/getlimits"
 

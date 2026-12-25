@@ -95,6 +95,46 @@ TEST_COUNTS = {
     "join": (1, 0, 0),
     "fmt": (4, 0, 0),
     "shuf": (1, 0, 1),
+    # PR #10: disk-perms-sys
+    "du": (1, 0, 0),
+    "df": (1, 0, 0),
+    "chmod": (1, 0, 0),
+    "chown": (0, 1, 0),
+    "chgrp": (0, 1, 0),
+    "chroot": (0, 1, 0),
+    "stdbuf": (1, 0, 0),
+    "chcon": (0, 1, 0),
+    "runcon": (0, 0, 1),
+    # PR #11: file-dir
+    "ls": (1, 0, 0),
+    "dir": (1, 0, 0),
+    "vdir": (1, 0, 0),
+    "cp": (1, 2, 0),
+    "mv": (1, 0, 0),
+    "rm": (1, 0, 0),
+    "install": (1, 0, 0),
+    "stat": (1, 0, 0),
+    "shred": (1, 0, 0),
+    # PR #12: expr-math
+    "test": (1, 0, 0),
+    "[": (1, 0, 0),
+    "expr": (1, 0, 0),
+    "printf": (1, 0, 0),
+    "factor": (1, 0, 0),
+    "numfmt": (1, 0, 0),
+    "tsort": (1, 0, 0),
+    "dircolors": (1, 0, 0),
+    # Final ten
+    "csplit": (1, 0, 0),
+    "date": (1, 0, 0),
+    "dd": (1, 0, 0),
+    "kill": (1, 0, 0),
+    "pinky": (1, 0, 0),
+    "pr": (1, 0, 0),
+    "ptx": (1, 0, 0),
+    "sort": (1, 0, 0),
+    "stty": (1, 0, 0),
+    "who": (1, 0, 0),
 }
 
 # Light card that stays readable on GitHub light and dark pages.
@@ -158,14 +198,17 @@ def parse_unit_to_us(cell: str) -> float:
     raise ValueError(f"unknown unit in {cell!r}")
 
 
-def hyperfine_block(block: str) -> dict[str, tuple[float, str]]:
-    rows = {}
+def hyperfine_block(block: str) -> dict[str, tuple[float, str] | None]:
+    rows: dict[str, tuple[float, str] | None] = {}
     for name in ("GNU", "ZeroLang", "uutils"):
         match = re.search(
             rf"\| `{name}` \| ([^|]+) \|",
             block,
         )
         if not match:
+            if name == "uutils":
+                rows[name] = None
+                continue
             raise ValueError(f"missing {name} row")
         cell = match.group(1).strip()
         rows[name] = (parse_mean(cell), cell)
@@ -199,7 +242,7 @@ def parse_startup() -> list[dict]:
                     "util": util,
                     "gnu_us": parsed["GNU"][0],
                     "zl_us": parsed["ZeroLang"][0],
-                    "uu_us": parsed["uutils"][0],
+                    "uu_us": parsed["uutils"][0] if parsed["uutils"] else None,
                     "source": path.name,
                 }
             )
@@ -213,6 +256,13 @@ def parse_startup() -> list[dict]:
         r"\n## ",
         lambda t: t.endswith("-startup"),
     )
+    add_from_sections(
+        BENCH / "disk-perms-sys.md",
+        r"\n## ",
+        lambda t: t.endswith("-startup"),
+    )
+    add_from_sections(BENCH / "file-dir.md", r"\n### ", lambda t: t and not t.startswith("#"))
+    add_from_sections(BENCH / "final-ten.md", r"\n### ", lambda t: t and not t.startswith("#"))
     rows.sort(key=lambda r: r["zl_us"])
     return rows
 
@@ -220,7 +270,7 @@ def parse_startup() -> list[dict]:
 def parse_size_table(path: Path) -> dict[str, tuple[int, int]]:
     sizes = {}
     for match in re.finditer(
-        r"^\| ([a-z0-9]+) \| ([0-9,]+) \| ([0-9,]+) \|",
+        r"^\| ([a-z0-9\[]+) \| ([0-9,]+) \| ([0-9,]+) \|",
         path.read_text(),
         re.M,
     ):
@@ -266,6 +316,10 @@ def collect_sizes() -> list[dict]:
         "checksum-encoding.md",
         "file-proc.md",
         "text-format.md",
+        "disk-perms-sys.md",
+        "file-dir.md",
+        "expr-math.md",
+        "final-ten.md",
     ):
         recorded.update(parse_size_table(BENCH / name))
     # text-stream.md records ZeroLang size only.
@@ -280,9 +334,10 @@ def collect_sizes() -> list[dict]:
     for util_dir in sorted((ROOT / "utils").iterdir()):
         if not util_dir.is_dir():
             continue
-        util = util_dir.name
+        dir_name = util_dir.name
+        util = "[" if dir_name == "lbracket" else dir_name
         packed = ROOT / "build" / util
-        zl = packed.stat().st_size if packed.is_file() else hex_packed_size(util)
+        zl = packed.stat().st_size if packed.is_file() else hex_packed_size(dir_name)
         gnu = gnu_size(util, recorded)
         rows.append({"util": util, "zl": zl, "gnu": gnu})
     rows.sort(key=lambda r: r["zl"])
@@ -356,16 +411,17 @@ def parse_throughput() -> list[dict]:
         for part in parts[1:]:
             util = part.split("\n", 1)[0].strip()
             parsed = hyperfine_block(part)
-            gnu_cell = parsed["GNU"][1]
-            zl_cell = parsed["ZeroLang"][1]
-            uu_cell = parsed["uutils"][1]
-            scale = 1000.0 if "ms" in gnu_cell else 1.0
+            scale = 1.0
+            if "[s]" in part:
+                scale = 1_000_000.0
+            elif "[ms]" in part:
+                scale = 1000.0
             add(
                 util,
                 workload_for(util),
                 parsed["GNU"][0] * scale,
                 parsed["ZeroLang"][0] * scale,
-                parsed["uutils"][0] * scale,
+                parsed["uutils"][0] * scale if parsed["uutils"] else 0.0,
                 path.name,
                 parsed.get("_factor"),
             )
@@ -385,31 +441,87 @@ def parse_throughput() -> list[dict]:
             "shuf": "shuffle 8 MiB",
         }.get(util, "8 MiB"),
     )
+    add_named_sections(
+        BENCH / "expr-math.md",
+        "## Throughput",
+        lambda util: {
+            "test": "3000 checks",
+            "[": "3000 checks",
+            "expr": "2000 exprs",
+            "printf": "4000 ints",
+            "factor": "400 ints",
+            "numfmt": "20k ints",
+            "tsort": "4000 nodes",
+            "dircolors": "default db",
+        }.get(util, util),
+    )
+    add_named_sections(
+        BENCH / "final-ten.md",
+        "## Throughput",
+        lambda util: {
+            "sort": "100k lines",
+            "dd": "16 MiB",
+            "csplit": "40k lines",
+            "pr": "10k lines",
+            "ptx": "1k lines",
+        }.get(util, util),
+    )
 
-    file_proc = (BENCH / "file-proc.md").read_text()
-    selected = {
-        "env-run": ("env", "env true"),
-        "truncate-run": ("truncate", "truncate -s 0"),
-        "ln-symlink": ("ln", "ln -sfn"),
-        "split-8MiB": ("split", "8 MiB by 1 MiB"),
-        "od-1MiB": ("od", "hex dump 1 MiB"),
-        "timeout-run": ("timeout", "timeout 1 true"),
-    }
-    for section, (util, workload) in selected.items():
-        block = file_proc.split(f"## {section}", 1)[1]
-        block = block.split("\n## ", 1)[0]
-        parsed = hyperfine_block(block)
-        gnu_cell = parsed["GNU"][1]
-        scale = 1000.0 if "ms" in gnu_cell else 1.0
-        add(
-            util,
-            workload,
-            parsed["GNU"][0] * scale,
-            parsed["ZeroLang"][0] * scale,
-            parsed["uutils"][0] * scale,
-            "file-proc.md",
-            parsed.get("_factor"),
-        )
+    def add_selected_sections(path: Path, selected: dict[str, tuple[str, str]]) -> None:
+        text = path.read_text()
+        for section, (util, workload) in selected.items():
+            block = text.split(f"## {section}", 1)[1]
+            block = block.split("\n## ", 1)[0]
+            parsed = hyperfine_block(block)
+            scale = 1.0
+            if "[s]" in block:
+                scale = 1_000_000.0
+            elif "[ms]" in block:
+                scale = 1000.0
+            add(
+                util,
+                workload,
+                parsed["GNU"][0] * scale,
+                parsed["ZeroLang"][0] * scale,
+                parsed["uutils"][0] * scale if parsed["uutils"] else 0.0,
+                path.name,
+                parsed.get("_factor"),
+            )
+
+    add_selected_sections(
+        BENCH / "file-proc.md",
+        {
+            "env-run": ("env", "env true"),
+            "truncate-run": ("truncate", "truncate -s 0"),
+            "ln-symlink": ("ln", "ln -sfn"),
+            "split-8MiB": ("split", "8 MiB by 1 MiB"),
+            "od-1MiB": ("od", "hex dump 1 MiB"),
+            "timeout-run": ("timeout", "timeout 1 true"),
+        },
+    )
+    add_selected_sections(
+        BENCH / "disk-perms-sys.md",
+        {
+            "du-tree": ("du", "dir tree"),
+            "df-root": ("df", "df /"),
+            "chmod-mode": ("chmod", "chmod mode"),
+            "stdbuf-true": ("stdbuf", "stdbuf true"),
+        },
+    )
+    add_selected_sections(
+        BENCH / "file-dir.md",
+        {
+            "ls-list": ("ls", "200 files"),
+            "dir-list": ("dir", "200 files"),
+            "vdir-list": ("vdir", "200 files"),
+            "stat-file": ("stat", "64 KiB file"),
+            "cp-64k": ("cp", "64 KiB file"),
+            "install-64k": ("install", "64 KiB file"),
+            "mv-file": ("mv", "rename file"),
+            "rm-file": ("rm", "remove file"),
+            "shred-64k": ("shred", "64 KiB file"),
+        },
+    )
 
     # wc bulk means were published in the original README table from
     # `scripts/bench.sh wc`. That batch has no benchmarks/*.md file.
@@ -433,9 +545,9 @@ def chart_startup(rows: list[dict]) -> str:
 
     zl = [r["zl_us"] for r in rows]
     gnu = [r["gnu_us"] for r in rows]
-    uu = [r["uu_us"] for r in rows]
+    uu_rows = [r for r in rows if r["uu_us"] is not None]
     geo_gnu = math.exp(sum(math.log(r["gnu_us"] / r["zl_us"]) for r in rows) / len(rows))
-    geo_uu = math.exp(sum(math.log(r["uu_us"] / r["zl_us"]) for r in rows) / len(rows))
+    geo_uu = math.exp(sum(math.log(r["uu_us"] / r["zl_us"]) for r in uu_rows) / len(uu_rows))
 
     out = svg_header(width, height, "Startup latency comparison")
     out.append(text(28, 36, "Startup latency: --version to /dev/null", 22, 700))
@@ -475,6 +587,8 @@ def chart_startup(rows: list[dict]) -> str:
             )
         out.append(text(left - 10, y + 4, row["util"], 11, 600, "end"))
         for key, color, r in (("uu_us", UU, 3.4), ("gnu_us", GNU, 3.6), ("zl_us", ZL, 4.0)):
+            if row[key] is None:
+                continue
             out.append(
                 f'<circle cx="{x_of(row[key]):.1f}" cy="{y:.1f}" r="{r}" fill="{color}"/>'
             )
@@ -483,7 +597,7 @@ def chart_startup(rows: list[dict]) -> str:
         text(
             28,
             height - 38,
-            "Source: benchmarks/tiny.md, sys-identity.md, checksum-encoding.md, file-proc.md, text-format.md.",
+            "Source: benchmarks/tiny.md, sys-identity.md, checksum-encoding.md, file-proc.md, text-format.md, disk-perms-sys.md, file-dir.md, final-ten.md.",
             11,
             400,
             fill=MUTED,
@@ -493,7 +607,7 @@ def chart_startup(rows: list[dict]) -> str:
         text(
             28,
             height - 20,
-            "wc, cat, and the file-sys batch used different startup workloads and are omitted from this chart.",
+            "wc, file-sys, text-stream, and expr-math used different or shell-wrapped startup workloads and are omitted from this chart.",
             11,
             400,
             fill=MUTED,
@@ -506,7 +620,7 @@ def chart_startup(rows: list[dict]) -> str:
 def chart_size(rows: list[dict]) -> str:
     width, height = 1080, 148 + len(rows) * 16 + 72
     left, right, top = 118, 900, 128
-    axis_max = 110000
+    axis_max = 150000
     plot_w = right - left
 
     def x_of(n: float) -> float:
@@ -542,7 +656,7 @@ def chart_size(rows: list[dict]) -> str:
         )
     )
 
-    for tick in (0, 20000, 40000, 60000, 80000, 100000):
+    for tick in (0, 25000, 50000, 75000, 100000, 125000, 150000):
         x = x_of(tick)
         out.append(
             f'<line x1="{x:.1f}" y1="{top - 8}" x2="{x:.1f}" y2="{top + len(rows) * 16}" '
@@ -743,10 +857,10 @@ def main() -> None:
     startup = parse_startup()
     sizes = collect_sizes()
     throughput = parse_throughput()
-    if len(startup) != 53:
-        raise SystemExit(f"expected 53 --version rows, got {len(startup)}")
-    if len(sizes) != 71:
-        raise SystemExit(f"expected 71 size rows, got {len(sizes)}")
+    if len(startup) != 81:
+        raise SystemExit(f"expected 81 --version rows, got {len(startup)}")
+    if len(sizes) != 107:
+        raise SystemExit(f"expected 107 size rows, got {len(sizes)}")
     (OUT / "startup-latency.svg").write_text(chart_startup(startup))
     (OUT / "binary-size.svg").write_text(chart_size(sizes))
     (OUT / "throughput-ratio.svg").write_text(chart_throughput(throughput))

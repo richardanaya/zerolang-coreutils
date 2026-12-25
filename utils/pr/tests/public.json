@@ -1,0 +1,38 @@
+{
+  "schema": "zerolang-tests-v1",
+  "cases": [
+    {
+      "name": "two_columns_across",
+      "args": [
+        "-t",
+        "-2",
+        "-a",
+        "-w",
+        "20"
+      ],
+      "stdin_hex": "610a620a630a640a",
+      "stdout": "a\t  b\nc\t  d\n",
+      "exit": 0
+    },
+    {
+      "name": "numbered_lines",
+      "args": [
+        "-t",
+        "-n"
+      ],
+      "stdin_hex": "66697273740a7365636f6e640a",
+      "stdout": "    1\tfirst\n    2\tsecond\n",
+      "exit": 0
+    },
+    {
+      "name": "double_space",
+      "args": [
+        "-t",
+        "-d"
+      ],
+      "stdin_hex": "6f6e650a74776f0a",
+      "stdout": "one\n\ntwo\n\n",
+      "exit": 0
+    }
+  ]
+}

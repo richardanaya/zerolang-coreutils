@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/who",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:6ed9df9eac4d746645b2a7fdf613fb6313f34792cd5ac421150fdbf07d1778a5",
+    "project.json": "sha256:d37d921648e3dae3da6b93f1e50b3707e529c5a4f229d7f525d7277431bed9e8",
+    "src/x86_64/who.hex": "sha256:cf8d4be646ad6aa33f1eafb2a53b06a3fb9b078d10d7a20c2519c564f5ab2713",
+    "tests/public.json": "sha256:f94cc60087ed94c0756bd3d725c86b65acf27c394831d37de0b058706ce5013c"
+  },
+  "bundle_digest": "sha256:384f036dacd773a1e1540384c9ca9efd275e486498ec18a96de6a2fa0e0e13a7",
+  "tests_digest": "sha256:03e28e7dfee69d355943d55daeb80d9a1b2f9de844dd355091a3ff59070cc9b8"
+}

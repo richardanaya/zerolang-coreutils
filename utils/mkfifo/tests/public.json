@@ -1,4 +1,39 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "mkfifo (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    },
+    {
+      "name": "help",
+      "args": [
+        "--help"
+      ],
+      "stdin_hex": "",
+      "stdout": "Usage: mkfifo [OPTION]... NAME...\nCreate named pipes (FIFOs).\n\n  -m, --mode=MODE  set permission mode\n      --help       display this help and exit\n      --version    output version information and exit\n",
+      "exit": 0
+    },
+    {
+      "name": "missing_operand",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    },
+    {
+      "name": "invalid_option",
+      "args": [
+        "--no-such-option"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
 }

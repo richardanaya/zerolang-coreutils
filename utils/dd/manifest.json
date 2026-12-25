@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/dd",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:8c0b8626c612810a3d2b19ad5e660f8e346f3566bd887b725df0f09d02a458f2",
+    "project.json": "sha256:a15682a04fbbcb92042a7940403607c11b21472009f7ee841919a4dd66b267b6",
+    "src/x86_64/dd.hex": "sha256:6be032faa596bd8a27d954d052c69abda3fe4c54cb576024b4b6049d8c20f1c6",
+    "tests/public.json": "sha256:2b0fd01cc636dcecf2150db8408c78dc95019fa2be37e4c0fd635609a15a4157"
+  },
+  "bundle_digest": "sha256:853aaae5a45611ec7a2ca5756702ac8d7a6f526de7c4f76957b91af28f595050",
+  "tests_digest": "sha256:dc95e2dcc07ff7b91822d0df23e7256c7f71df2b75edd3347c9aa7a4c0b4bc96"
+}

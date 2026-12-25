@@ -1,4 +1,37 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "bsd_empty",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "00000     0\n",
+      "exit": 0
+    },
+    {
+      "name": "bsd_hello",
+      "args": [],
+      "stdin_hex": "68656c6c6f0a",
+      "stdout": "36979     1\n",
+      "exit": 0
+    },
+    {
+      "name": "sysv_hello",
+      "args": [
+        "-s"
+      ],
+      "stdin_hex": "68656c6c6f0a",
+      "stdout": "542 1\n",
+      "exit": 0
+    },
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "sum (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    }
+  ]
 }

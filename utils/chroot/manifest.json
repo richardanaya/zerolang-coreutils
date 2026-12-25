@@ -4,11 +4,11 @@
   "id": "utils/chroot",
   "version": "0.0.0",
   "files": {
-    "intent.md": "sha256:9a3b4f33ac756ac037aac19954c4128808e10f32897a44775ead8d887c77e617",
+    "intent.md": "sha256:d59cef1866ebae4f7eeaab25b2e5256d8b35a5bb79e3ef4e9b68cc63c2e473e5",
     "project.json": "sha256:d1554a32670595e495ac2e06a58ed8d694d7f8d49640b1864d7340d46c38e4c8",
-    "src/x86_64/chroot.hex": "sha256:f0e085417b9725bd2d326a5cb07c860f9252cfd2ea3a1036f0f696e370ba2322",
-    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+    "src/x86_64/chroot.hex": "sha256:4b1925a1a36b363566964c2e24c2e7546c268f3dbf8d1fce9fcdff6390937036",
+    "tests/public.json": "sha256:d08097a748d6fe4be1ab37c6fc33178b8651c62ed6f5d507b45cf1688bbf41c4"
   },
-  "bundle_digest": "sha256:4b806ed75d2f71455650fbba81ddc5fd6c23b8cf4c80a33a2285898a61ec04d6",
-  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+  "bundle_digest": "sha256:ddcee110f7e883a0eb4f9591300c26a27643c5913f668aa3a2723ce17727cf52",
+  "tests_digest": "sha256:96ae521e2c20bd91a488f29dccdc65902b9989d9c7c2a23edb5afc55e4aac0eb"
 }

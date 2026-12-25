@@ -4,11 +4,11 @@
   "id": "utils/install",
   "version": "0.0.0",
   "files": {
-    "intent.md": "sha256:91593284b84b49cfb993a237dc228d0d57886cdc539ce0f3c861c12046b9f6ff",
+    "intent.md": "sha256:b5215e36c25a7864cdb815c8f5dc9fa99bf8bbb0002b29e4a9cfed06580b7e1a",
     "project.json": "sha256:fa69d097cba31861308da4cfd3e2422b529d8f5e237e2a972b3b61afadfaf913",
-    "src/x86_64/install.hex": "sha256:0d3bbe4a6e52f095f095ff4dd724338aa3804fdb3e888da562bb3499f108d3ed",
-    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+    "src/x86_64/install.hex": "sha256:e7b831081ce74cbc23f25a5b2bd982a0261b18a9cd557444bda2732e6144b361",
+    "tests/public.json": "sha256:c92ee26594aad9a440931ece5eae7bb9158c73786844952fba93f85848400c1d"
   },
-  "bundle_digest": "sha256:46a510499818a9f2e670ada4e11d52e8a0578595db43a567cb292bb1163bc79c",
-  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+  "bundle_digest": "sha256:38db147377161fc8884e3a9287fdcb15ab2546b9cd7a0cb4df411d3a746dd543",
+  "tests_digest": "sha256:9ba19ac1bb351c9462bee2f4c327e0dbbb2c77fbf8778b1176352adc9d84521b"
 }

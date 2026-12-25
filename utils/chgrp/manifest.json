@@ -4,11 +4,11 @@
   "id": "utils/chgrp",
   "version": "0.0.0",
   "files": {
-    "intent.md": "sha256:1f8e9a5dd85675a8c0d976f4d6076a0544b8baaec535d78d89c985120fcef90b",
+    "intent.md": "sha256:6ee5c8b8c3bac983573e317a97276ef41fe31ce4e47f24371e8467fe0cbfd02d",
     "project.json": "sha256:b4bb28b24449eaf2a5715a72078bd3ae47c0e732db1da87cf487c0605e5242a7",
-    "src/x86_64/chgrp.hex": "sha256:881094f258558427975c78b43196acdbf00611ea75ad47ffcc13502d41f3654d",
-    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+    "src/x86_64/chgrp.hex": "sha256:3904e3409fe0f989b4e19618d46805cdd1986a04f66abdf712ae6e0131971c27",
+    "tests/public.json": "sha256:409b411f98f148b18b1712c1d3564efc67565ba1ff49ba20a8e38e5965e90b3a"
   },
-  "bundle_digest": "sha256:e454669a4d43c72ae225652166008d42b472b0c12636b0b41c44879aeb05a74f",
-  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+  "bundle_digest": "sha256:64b39f8b4aed9f958f4f45b2f95f2654ad16b202c86b9db75c0368426baedbf5",
+  "tests_digest": "sha256:99229e9854d623219a154403cebebc63ada0dee6941a91d9f7722505313b0f14"
 }

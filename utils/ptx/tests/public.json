@@ -1,0 +1,31 @@
+{
+  "schema": "zerolang-tests-v1",
+  "cases": [
+    {
+      "name": "basic_kwic",
+      "args": [
+        "-w",
+        "40"
+      ],
+      "stdin_hex": "74686520717569636b2062726f776e0a",
+      "stdout": "           the quick   brown\n                 the   quick brown\n                       the quick brown\n",
+      "exit": 0
+    },
+    {
+      "name": "roff_output",
+      "args": [
+        "-O"
+      ],
+      "stdin_hex": "616c70686120626574610a",
+      "stdout": ".xx \"\" \"\" \"alpha beta\" \"\"\n.xx \"\" \"alpha\" \"beta\" \"\"\n",
+      "exit": 0
+    },
+    {
+      "name": "empty_input",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 0
+    }
+  ]
+}

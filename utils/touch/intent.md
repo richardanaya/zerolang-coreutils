@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Standalone Linux x86-64 `touch` for zerolang-coreutils. The program is a static PIE ELF64 image authored as one instruction-framed hex file, `src/x86_64/touch.hex`.
+Standalone Linux x86-64 `touch` in ZeroLang (`zerolang-coreutils`). The program is a static PIE ELF64 image authored in `src/x86_64/touch.hex` and verified with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
 
 ## Behavior and priorities
 

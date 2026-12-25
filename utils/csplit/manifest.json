@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/csplit",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:1cc0a1e3930d233ccd20fde72b828dd3c53e88b71f2ef8d2b6e8975436e7b983",
+    "project.json": "sha256:9eba6847e84d332e15997bce6870864700303125a8753870726a1ab326da94fb",
+    "src/x86_64/csplit.hex": "sha256:2abb242c90a24907ef2fe3415d1e5ddfc58a1d077d9792b81c8340cf8c2e6f4f",
+    "tests/public.json": "sha256:e0fedb5778407ac7b1e288650dcda523333491e240328ee5f676cf1e2094a9ac"
+  },
+  "bundle_digest": "sha256:5a427531e108b0ab8fc6fde4b469b883fa0c3a744548aabc4f33136089a396e9",
+  "tests_digest": "sha256:337db82ad9f56b69ee1137c57ddf56a09059d2cdad5c6af0414d2fe291f3c45f"
+}

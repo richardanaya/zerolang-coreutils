@@ -1,4 +1,43 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "unpaired_stdin_vs_devnull",
+      "args": [
+        "-a",
+        "1",
+        "-",
+        "/dev/null"
+      ],
+      "stdin_hex": "3120616c7068610a3220626574610a",
+      "stdout": "1 alpha\n2 beta\n",
+      "exit": 0
+    },
+    {
+      "name": "empty_stdin_vs_devnull",
+      "args": [
+        "-",
+        "/dev/null"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 0
+    },
+    {
+      "name": "missing_operand",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    },
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "join (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    }
+  ]
 }

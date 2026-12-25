@@ -1,4 +1,30 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "force_without_operands",
+      "args": [
+        "-f"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 0
+    },
+    {
+      "name": "missing_operand",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    },
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "rm (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    }
+  ]
 }

@@ -1,4 +1,44 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "simple_path",
+      "args": [
+        "/usr/bin/sort"
+      ],
+      "stdin_hex": "",
+      "stdout": "sort\n",
+      "exit": 0
+    },
+    {
+      "name": "strip_suffix",
+      "args": [
+        "include/stdio.h",
+        ".h"
+      ],
+      "stdin_hex": "",
+      "stdout": "stdio\n",
+      "exit": 0
+    },
+    {
+      "name": "multiple_opt_s",
+      "args": [
+        "-a",
+        "-s",
+        ".c",
+        "src/a.c",
+        "src/b.c"
+      ],
+      "stdin_hex": "",
+      "stdout": "a\nb\n",
+      "exit": 0
+    },
+    {
+      "name": "missing_operand",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
 }

@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/stty",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:245c08c8eb9f7564240480d7eff94f2459ca8a1a9044ff0cb06d27822cdf62ad",
+    "project.json": "sha256:705b677513df1e8b9488c9fad8548d68a036790c11432e6e944b4c4cdb47c46f",
+    "src/x86_64/stty.hex": "sha256:97e76fda73950440ddddaac23e1057cc0699e2c7253c92ae586e78135b349754",
+    "tests/public.json": "sha256:df4dcfe737fb76c01f6106998321c486ca06283111bb49817abf0855e860657b"
+  },
+  "bundle_digest": "sha256:4ffa6b7356e7e371f07401c404594756eb922abd2d38d6261d6529c31e89504c",
+  "tests_digest": "sha256:4755e380989bd196b3f38408b035b2888f92f5e273ad16fba09199143c501763"
+}

@@ -1,4 +1,39 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "kernel_name_default",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "Linux\n",
+      "exit": 0
+    },
+    {
+      "name": "kernel_name_s",
+      "args": [
+        "-s"
+      ],
+      "stdin_hex": "",
+      "stdout": "Linux\n",
+      "exit": 0
+    },
+    {
+      "name": "machine_m",
+      "args": [
+        "-m"
+      ],
+      "stdin_hex": "",
+      "stdout": "x86_64\n",
+      "exit": 0
+    },
+    {
+      "name": "extra_operand",
+      "args": [
+        "extra"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
 }

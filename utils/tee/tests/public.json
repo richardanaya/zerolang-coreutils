@@ -1,4 +1,40 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "passthrough_stdin",
+      "args": [],
+      "stdin_hex": "68656c6c6f207465650a",
+      "stdout": "hello tee\n",
+      "exit": 0
+    },
+    {
+      "name": "write_devnull",
+      "args": [
+        "/dev/null"
+      ],
+      "stdin_hex": "6c696e65310a6c696e65320a",
+      "stdout": "line1\nline2\n",
+      "exit": 0
+    },
+    {
+      "name": "append_devnull",
+      "args": [
+        "-a",
+        "/dev/null"
+      ],
+      "stdin_hex": "617070656e640a",
+      "stdout": "append\n",
+      "exit": 0
+    },
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "tee (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    }
+  ]
 }

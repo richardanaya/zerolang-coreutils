@@ -4,11 +4,11 @@
   "id": "utils/chmod",
   "version": "0.0.0",
   "files": {
-    "intent.md": "sha256:2b355fcaaae257df622789a0b35bbbbd2510590247efecbcd8729c2267b6857d",
+    "intent.md": "sha256:46e1462e040cad13a9d5d13f4fae0b9345423220cccd0a404bff4c5e783c4b2f",
     "project.json": "sha256:01a620970095a1a0ec2df067114f05fb9d8b62142348c77f6b7ed045ee4d1ab7",
-    "src/x86_64/chmod.hex": "sha256:b2b3ce330c34ed83d0a36c3e186bc42939174f8675775c844f92b244a6ad3bc3",
-    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+    "src/x86_64/chmod.hex": "sha256:8c10db1f1ff7a4d0d38068c1cabcf0950b0c96ef58bbc5f18ee98d9e67bff039",
+    "tests/public.json": "sha256:f3145e30f2a0300e21a4d751f217c8095cce629f7f10e9858114479ce218d78e"
   },
-  "bundle_digest": "sha256:cd7bce4cc4990bff6a88ab3fb7b7d09e150887d1314b1a371c1cf3da88a9a4e1",
-  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+  "bundle_digest": "sha256:c7b9b7030abd3595264bdfb6fcea512d6b2abe45d3d58762e8513a01197452a4",
+  "tests_digest": "sha256:6dcd005b944a9af5609350af00c9f8c5ffd998e906ae5dcb44134ee8c60b3b5b"
 }

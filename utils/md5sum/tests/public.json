@@ -1,4 +1,37 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "empty_stdin",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "d41d8cd98f00b204e9800998ecf8427e  -\n",
+      "exit": 0
+    },
+    {
+      "name": "abc_stdin",
+      "args": [],
+      "stdin_hex": "616263",
+      "stdout": "900150983cd24fb0d6963f7d28e17f72  -\n",
+      "exit": 0
+    },
+    {
+      "name": "tag_stdin",
+      "args": [
+        "--tag"
+      ],
+      "stdin_hex": "68656c6c6f0a",
+      "stdout": "MD5 (-) = b1946ac92492d2347c6235b4d2611184\n",
+      "exit": 0
+    },
+    {
+      "name": "check_devnull",
+      "args": [
+        "--check"
+      ],
+      "stdin_hex": "643431643863643938663030623230346539383030393938656366383432376520202f6465762f6e756c6c0a",
+      "stdout": "/dev/null: OK\n",
+      "exit": 0
+    }
+  ]
 }

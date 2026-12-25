@@ -1,4 +1,41 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "df (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    },
+    {
+      "name": "help",
+      "args": [
+        "--help"
+      ],
+      "stdin_hex": "",
+      "stdout": "Usage: df [OPTION]... [FILE]...\nShow file system disk space usage.\n\n  -a             include dummy file systems\n  -B, --block-size=SIZE\n  -h             human-readable sizes\n  -i             list inode information\n  -P             POSIX output format\n  -T             print file system type\n      --total    produce a grand total\n      --output[=FIELD_LIST]  use the output format defined by FIELD_LIST\n      --help     display this help and exit\n      --version  output version information and exit\n",
+      "exit": 0
+    },
+    {
+      "name": "nonexistent_path",
+      "args": [
+        "/nonexistent_zerolang_path_xyz"
+      ],
+      "stdin_hex": "",
+      "stdout": "Filesystem 1K-blocks Used Available Use% Mounted on\n",
+      "exit": 1
+    },
+    {
+      "name": "invalid_option",
+      "args": [
+        "--invalid-opt"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
 }

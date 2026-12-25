@@ -4,11 +4,11 @@
   "id": "utils/pathchk",
   "version": "0.0.0",
   "files": {
-    "intent.md": "sha256:4dbb0bc5f71f916ba3c17f124ddefcde3921dd35531da7881180c18c5ba2ae09",
+    "intent.md": "sha256:43d76f7242531d6382abf24aa8d215d38a6f1488725a49a31097087bde00260f",
     "project.json": "sha256:52fe56c4d6acfdc4d3583ef43fa253ee381a3db88e28c98d29db3f0a3d8a1af7",
-    "src/x86_64/pathchk.hex": "sha256:a958ddbd6400fcc61bb6be15dddaaf4189883f2b91c4f1f5f8e60becc837c457",
-    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+    "src/x86_64/pathchk.hex": "sha256:b4af563780a2cf6e9c756f5ec145e4c6017fa8f665bfa01e9b6c38f755993747",
+    "tests/public.json": "sha256:62dded43c5e558a2b895aa103bbed8d900492291871e03e523543556af285f01"
   },
-  "bundle_digest": "sha256:cd2da58bd4f03262ad106e14299ad8ee22c8a59df2c0233cf131fbcc210dfb95",
-  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+  "bundle_digest": "sha256:cf32ac438c9d1c6e22bce5711c2d786ec40e907cec447721be13dbf8e2a60d45",
+  "tests_digest": "sha256:baf71d30aa373add74194f93e39281ce9f021feac8402b1443f06ccaff494354"
 }

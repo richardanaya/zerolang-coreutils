@@ -1,4 +1,35 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "serial_tabs",
+      "args": [
+        "-s"
+      ],
+      "stdin_hex": "616c7068610a626574610a67616d6d610a",
+      "stdout": "alpha\tbeta\tgamma\n",
+      "exit": 0
+    },
+    {
+      "name": "serial_delims",
+      "args": [
+        "-s",
+        "-d",
+        ",:"
+      ],
+      "stdin_hex": "310a320a330a340a",
+      "stdout": "1,2:3,4\n",
+      "exit": 0
+    },
+    {
+      "name": "paired_stdin",
+      "args": [
+        "-",
+        "-"
+      ],
+      "stdin_hex": "610a620a630a640a",
+      "stdout": "a\t\nb\t\nc\t\nd\t\n",
+      "exit": 0
+    }
+  ]
 }

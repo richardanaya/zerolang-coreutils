@@ -1,0 +1,30 @@
+{
+  "schema": "zerolang-project-v1",
+  "target": "linux-x86_64",
+  "abi": "zerolang-module-v1",
+  "ranges": [
+    {
+      "range_id": "dd_main",
+      "file_offset": 4096,
+      "capacity": 63141,
+      "used_length": 63141,
+      "allowed_edges": []
+    }
+  ],
+  "allowed_syscalls": [
+    "clock_gettime",
+    "close",
+    "exit_group",
+    "fcntl",
+    "fdatasync",
+    "fstat",
+    "fsync",
+    "ftruncate",
+    "lseek",
+    "mmap",
+    "openat",
+    "read",
+    "rt_sigprocmask",
+    "write"
+  ]
+}

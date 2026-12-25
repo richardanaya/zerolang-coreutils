@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/kill",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:e4770fa37b0e3299c0049cafa76ec2fdbde1bf44d0f7d4a8318ac344dd740e8a",
+    "project.json": "sha256:b82ae2f78be68218b23467d97dd97a852f0f14a6c1e04c02707e2328cff09c97",
+    "src/x86_64/kill.hex": "sha256:3ded3f578bb86981065c0902da45e01dff86f2457f021480cc6f15ffe1f3dee8",
+    "tests/public.json": "sha256:57575d22066f9716997b0ca94947318d9bf2e2a81cb1d7347a7769d0247869aa"
+  },
+  "bundle_digest": "sha256:34b4c661122f6a2f9a4c15487b59a21ec09cd4196f930f025f8024144ca3bf2d",
+  "tests_digest": "sha256:80401e14000fe9d6cdff26abdd0a3a6d02f888a2942cd467e30c5d9b538d45bc"
+}

@@ -6,8 +6,8 @@
     {
       "range_id": "tsort_main",
       "file_offset": 4096,
-      "capacity": 19392,
-      "used_length": 19392,
+      "capacity": 19419,
+      "used_length": 19419,
       "allowed_edges": []
     }
   ],

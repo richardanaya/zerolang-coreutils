@@ -1,4 +1,40 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "timeout (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    },
+    {
+      "name": "help",
+      "args": [
+        "--help"
+      ],
+      "stdin_hex": "",
+      "stdout": "Usage: timeout [OPTION] DURATION COMMAND [ARG]...\nStart COMMAND and kill it if it runs longer than DURATION.\n\n  -k, --kill-after=DURATION  send KILL after a second delay\n  -s, --signal=SIGNAL        signal to send on timeout\n      --preserve-status      exit with the command status\n  -v, --verbose              diagnose signals sent\n      --foreground           do not create a separate process group\n      --help                 display this help and exit\n      --version              output version information and exit\n",
+      "exit": 0
+    },
+    {
+      "name": "missing_operand",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 125
+    },
+    {
+      "name": "invalid_duration",
+      "args": [
+        "not_a_number",
+        "true"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 125
+    }
+  ]
 }

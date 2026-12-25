@@ -1,4 +1,44 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "root_directory",
+      "args": [
+        "/"
+      ],
+      "stdin_hex": "",
+      "stdout": "/\n",
+      "exit": 0
+    },
+    {
+      "name": "logical_no_symlinks",
+      "args": [
+        "-m",
+        "-s",
+        "/alpha/beta/../gamma/./delta"
+      ],
+      "stdin_hex": "",
+      "stdout": "/alpha/gamma/delta\n",
+      "exit": 0
+    },
+    {
+      "name": "relative_to_logical",
+      "args": [
+        "-m",
+        "-s",
+        "--relative-to=/a/b",
+        "/a/c/d"
+      ],
+      "stdin_hex": "",
+      "stdout": "../c/d\n",
+      "exit": 0
+    },
+    {
+      "name": "missing_operand",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
 }

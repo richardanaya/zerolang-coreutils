@@ -1,4 +1,47 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "to_si",
+      "args": [
+        "--to=si",
+        "1000",
+        "2500000"
+      ],
+      "stdin_hex": "",
+      "stdout": "1.0K\n2.5M\n",
+      "exit": 0
+    },
+    {
+      "name": "from_iec",
+      "args": [
+        "--from=iec",
+        "1K",
+        "2M"
+      ],
+      "stdin_hex": "",
+      "stdout": "1024\n2097152\n",
+      "exit": 0
+    },
+    {
+      "name": "stdin_to_iec",
+      "args": [
+        "--to=iec"
+      ],
+      "stdin_hex": "313032340a313034383537360a",
+      "stdout": "1.0K\n1.0M\n",
+      "exit": 0
+    },
+    {
+      "name": "padding_suffix",
+      "args": [
+        "--to=si",
+        "--suffix=B",
+        "4000"
+      ],
+      "stdin_hex": "",
+      "stdout": "4.0KB\n",
+      "exit": 0
+    }
+  ]
 }

@@ -1,4 +1,42 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "id (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    },
+    {
+      "name": "help",
+      "args": [
+        "--help"
+      ],
+      "stdin_hex": "",
+      "stdout": "Usage: id [OPTION]... [USER]...\nPrint user and group information for each specified USER,\nor for the current process when USER is omitted.\n\n  -a             ignore, for compatibility\n  -g, --group    print only the effective group ID\n  -G, --groups   print all group IDs\n  -n, --name     print a name instead of a number, for -ugG\n  -r, --real     print the real ID instead of the effective ID\n  -u, --user     print only the effective user ID\n  -z, --zero     delimit entries with NUL characters\n      --help        display this help and exit\n      --version     output version information and exit\n",
+      "exit": 0
+    },
+    {
+      "name": "conflicting_flags",
+      "args": [
+        "-u",
+        "-g"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    },
+    {
+      "name": "nonexistent_user",
+      "args": [
+        "__no_such_zerolang_user__"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
 }

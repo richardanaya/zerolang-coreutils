@@ -1,4 +1,31 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "simple_path",
+      "args": [
+        "/usr/bin/sort"
+      ],
+      "stdin_hex": "",
+      "stdout": "/usr/bin\n",
+      "exit": 0
+    },
+    {
+      "name": "dot_and_root",
+      "args": [
+        "stdio.h",
+        "/"
+      ],
+      "stdin_hex": "",
+      "stdout": ".\n/\n",
+      "exit": 0
+    },
+    {
+      "name": "missing_operand",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
 }

@@ -1,4 +1,35 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "words",
+      "args": [
+        "hello",
+        "world"
+      ],
+      "stdin_hex": "",
+      "stdout": "hello world\n",
+      "exit": 0
+    },
+    {
+      "name": "no_newline",
+      "args": [
+        "-n",
+        "no-newline"
+      ],
+      "stdin_hex": "",
+      "stdout": "no-newline",
+      "exit": 0
+    },
+    {
+      "name": "escapes",
+      "args": [
+        "-e",
+        "a\\tb\\nc"
+      ],
+      "stdin_hex": "",
+      "stdout": "a\tb\nc\n",
+      "exit": 0
+    }
+  ]
 }

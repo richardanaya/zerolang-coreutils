@@ -1,0 +1,41 @@
+{
+  "schema": "zerolang-tests-v1",
+  "cases": [
+    {
+      "name": "sig_num_to_name",
+      "args": [
+        "-l",
+        "15"
+      ],
+      "stdin_hex": "",
+      "stdout": "TERM\n",
+      "exit": 0
+    },
+    {
+      "name": "sig_name_to_num",
+      "args": [
+        "-l",
+        "HUP"
+      ],
+      "stdin_hex": "",
+      "stdout": "1\n",
+      "exit": 0
+    },
+    {
+      "name": "missing_operand",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    },
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "kill (zerolang-coreutils) 0.1\n",
+      "exit": 0
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Standalone Linux x86-64 `mkdir` for zerolang-coreutils. The program is a static PIE ELF64 image authored as one instruction-framed hex file, `src/x86_64/mkdir.hex`.
+Standalone Linux x86-64 `mkdir` in ZeroLang (`zerolang-coreutils`). The program is a static PIE ELF64 image authored as one instruction-framed hex file, `src/x86_64/mkdir.hex`.
 
 ## Behavior and priorities
 

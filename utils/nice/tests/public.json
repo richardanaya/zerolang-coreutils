@@ -1,4 +1,43 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "nice (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    },
+    {
+      "name": "help",
+      "args": [
+        "--help"
+      ],
+      "stdin_hex": "",
+      "stdout": "Usage: nice [OPTION] [COMMAND [ARG]...]\nRun COMMAND with an adjusted niceness.\n\n  -n, --adjustment=N  add N to the niceness (default 10)\n      --help          display this help and exit\n      --version       output version information and exit\n",
+      "exit": 0
+    },
+    {
+      "name": "invalid_adjustment",
+      "args": [
+        "-n",
+        "abc",
+        "true"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 125
+    },
+    {
+      "name": "invalid_option",
+      "args": [
+        "--no-such-option"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 125
+    }
+  ]
 }

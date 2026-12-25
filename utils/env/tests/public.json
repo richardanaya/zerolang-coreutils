@@ -1,4 +1,37 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "clean_env_vars",
+      "args": [
+        "-i",
+        "FOO=bar",
+        "BAZ=1"
+      ],
+      "stdin_hex": "",
+      "stdout": "FOO=bar\nBAZ=1\n",
+      "exit": 0
+    },
+    {
+      "name": "clean_env_nul",
+      "args": [
+        "-i",
+        "-0",
+        "A=1",
+        "B=2"
+      ],
+      "stdin_hex": "",
+      "stdout": "A=1\u0000B=2\u0000",
+      "exit": 0
+    },
+    {
+      "name": "invalid_option",
+      "args": [
+        "--invalid-opt"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 125
+    }
+  ]
 }

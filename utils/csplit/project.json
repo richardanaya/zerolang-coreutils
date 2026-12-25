@@ -1,0 +1,23 @@
+{
+  "schema": "zerolang-project-v1",
+  "target": "linux-x86_64",
+  "abi": "zerolang-module-v1",
+  "ranges": [
+    {
+      "range_id": "csplit_main",
+      "file_offset": 4096,
+      "capacity": 45787,
+      "used_length": 45787,
+      "allowed_edges": []
+    }
+  ],
+  "allowed_syscalls": [
+    "close",
+    "exit_group",
+    "mmap",
+    "openat",
+    "read",
+    "unlinkat",
+    "write"
+  ]
+}

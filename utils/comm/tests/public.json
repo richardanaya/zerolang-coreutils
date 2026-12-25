@@ -1,4 +1,33 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "stdin_vs_devnull",
+      "args": [
+        "-",
+        "/dev/null"
+      ],
+      "stdin_hex": "610a620a",
+      "stdout": "a\nb\n",
+      "exit": 0
+    },
+    {
+      "name": "both_devnull_total",
+      "args": [
+        "--total",
+        "/dev/null",
+        "/dev/null"
+      ],
+      "stdin_hex": "",
+      "stdout": "0\t0\t0\ttotal\n",
+      "exit": 0
+    },
+    {
+      "name": "missing_operand",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
 }

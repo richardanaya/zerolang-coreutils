@@ -1,4 +1,32 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "runcon (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    },
+    {
+      "name": "help",
+      "args": [
+        "--help"
+      ],
+      "stdin_hex": "",
+      "stdout": "Usage: runcon [CONTEXT COMMAND [ARG]...]\nRun a program in a different SELinux security context.\n\n  -c, --compute          compute process transition context\n      --help             display this help and exit\n      --version          output version information and exit\n",
+      "exit": 0
+    },
+    {
+      "name": "invalid_option",
+      "args": [
+        "--invalid-option"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 125
+    }
+  ]
 }

@@ -15,10 +15,9 @@ Standalone Linux x86-64 `chcon` for zerolang-coreutils. The program is a static 
 2. Match GNU coreutils 9.4 on the official tests when a dedicated suite exists, including `--help`, `--version`, operand checks, and error exits.
 3. Static PIE layout: read-only `PT_LOAD` for headers and strings, a 4 KiB virtual guard gap, executable code at file offset 4096 / vaddr 8192, and a non-executable `PT_GNU_STACK`. Inline syscalls are limited to `exit_group`, `write`.
 
-## ZeroLang 0.17.0 limit
+## ZeroLang verifier syscall limit
 
-The ZeroLang 0.17.0 verifier syscall table does not include `setxattr`, `lsetxattr`, `fsetxattr`, or the other xattr syscalls. A verified image cannot change SELinux contexts. `chcon` parses its command line and then reports that the context change is not supported.
-
+The ZeroLang verifier syscall table does not include `setxattr`, `lsetxattr`, `fsetxattr`, or the other xattr syscalls. A verified image cannot change SELinux contexts. `chcon` parses its command line and then reports that the context change is not supported.
 
 ## Out of scope
 

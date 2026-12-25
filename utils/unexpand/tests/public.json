@@ -1,4 +1,39 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "leading_eight_spaces",
+      "args": [],
+      "stdin_hex": "2020202020202020696e64656e7465640a",
+      "stdout": "\tindented\n",
+      "exit": 0
+    },
+    {
+      "name": "all_tabstop_four",
+      "args": [
+        "-a",
+        "-t",
+        "4"
+      ],
+      "stdin_hex": "20202020636f6c3120202020636f6c320a",
+      "stdout": "\tcol1\tcol2\n",
+      "exit": 0
+    },
+    {
+      "name": "below_tabstop",
+      "args": [],
+      "stdin_hex": "20202074687265650a",
+      "stdout": "   three\n",
+      "exit": 0
+    },
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "unexpand (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    }
+  ]
 }

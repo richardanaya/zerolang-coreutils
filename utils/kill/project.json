@@ -1,0 +1,19 @@
+{
+  "schema": "zerolang-project-v1",
+  "target": "linux-x86_64",
+  "abi": "zerolang-module-v1",
+  "ranges": [
+    {
+      "range_id": "kill_main",
+      "file_offset": 4096,
+      "capacity": 42510,
+      "used_length": 42510,
+      "allowed_edges": []
+    }
+  ],
+  "allowed_syscalls": [
+    "exit_group",
+    "kill",
+    "write"
+  ]
+}

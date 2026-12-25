@@ -4,11 +4,11 @@
   "id": "utils/wc",
   "version": "0.0.0",
   "files": {
-    "intent.md": "sha256:e8e172affaa1c24bf2accb1df3d6adb5404102e2384fa44bbc59436cdc0a0bcc",
+    "intent.md": "sha256:a42e42bc1d971d8ec621b3a7ce775f7f8f0f9cee1a334bb2edcf4268930b98f7",
     "project.json": "sha256:d5cbd6f2ceb19c34705569aada895316ec6db3475d9cef6d789d3c575f2a8795",
-    "src/x86_64/wc.hex": "sha256:8548930bf3ad4bdd2d2df6ce3d9cf0a1a0871023ead8f12a0b7f9f852118ba7a",
-    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+    "src/x86_64/wc.hex": "sha256:2221ddb41be1472421c091a967969da1d9e996ac9490634fdde7844068b91419",
+    "tests/public.json": "sha256:d14c3ab2886cad44d7f51afe85894f9cdc30d1b65d74d1a9dd2bfd801399bd34"
   },
-  "bundle_digest": "sha256:7fd92847fe53b8b9bb351fe94f174d1af0c691de4a12c14561e41b1a5dd6a8a8",
-  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+  "bundle_digest": "sha256:904c5deb052fe27472216cd247e3f35a4999bd6bbc42f7885106dc4e62b9cbd6",
+  "tests_digest": "sha256:51e5633f7d22a68602198415c60223218a941626c18b60c23c903db211b0f4ea"
 }

@@ -1,4 +1,31 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "hex_no_addr",
+      "args": [
+        "-An",
+        "-tx1"
+      ],
+      "stdin_hex": "4142430a",
+      "stdout": " 41 42 43 0a\n",
+      "exit": 0
+    },
+    {
+      "name": "octal_bytes",
+      "args": [
+        "-b"
+      ],
+      "stdin_hex": "68690a",
+      "stdout": "0000000 064550 000012\n0000003\n",
+      "exit": 0
+    },
+    {
+      "name": "empty_stdin",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "0000000\n",
+      "exit": 0
+    }
+  ]
 }

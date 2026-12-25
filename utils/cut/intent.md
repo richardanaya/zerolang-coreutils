@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Standalone Linux x86-64 `cut` for zerolang-coreutils.
+Standalone Linux x86-64 `cut` in ZeroLang for zerolang-coreutils.
 
 ## Behavior
 

@@ -1,4 +1,46 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "addition",
+      "args": [
+        "14",
+        "+",
+        "28"
+      ],
+      "stdin_hex": "",
+      "stdout": "42\n",
+      "exit": 0
+    },
+    {
+      "name": "multiply_zero",
+      "args": [
+        "6",
+        "*",
+        "0"
+      ],
+      "stdin_hex": "",
+      "stdout": "0\n",
+      "exit": 1
+    },
+    {
+      "name": "string_length",
+      "args": [
+        "length",
+        "zerolang"
+      ],
+      "stdin_hex": "",
+      "stdout": "8\n",
+      "exit": 0
+    },
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "expr (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    }
+  ]
 }

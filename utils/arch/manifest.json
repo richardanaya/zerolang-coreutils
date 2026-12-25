@@ -4,11 +4,11 @@
   "id": "utils/arch",
   "version": "0.0.0",
   "files": {
-    "intent.md": "sha256:86f3c153adc503d7a01f0c1b12f267369de9901de3a0d0b4816a751589c489fa",
+    "intent.md": "sha256:5afd17f50d28071132129e9b48f9eda1f45ae39fa6b639668edda2ffbbbdfcd5",
     "project.json": "sha256:ea9fae5153fe8fca4d98c6f89b9364e087bf41b2db9c1b82f2584c2bf06336ba",
-    "src/x86_64/arch.hex": "sha256:9aeed8ce81c724c70cf83892fe13595b60667a1d7e512d008a6dcc6701f546d1",
-    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+    "src/x86_64/arch.hex": "sha256:5b3f345419f5a08794d2a771201752bc807f453825723c9da15213c643c3355a",
+    "tests/public.json": "sha256:a357ba96745f30ba502791df1d0e7b521dc4b441fe05b480e9bc1af53ffdbb96"
   },
-  "bundle_digest": "sha256:9a7464594d7d15afe0012e91cf184d46c01955e9fffb983f281401ff8a70fb8e",
-  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+  "bundle_digest": "sha256:1148bd20a83b53bb07f19df8eabe60d079f6a99df79a192c25bafbc471038e71",
+  "tests_digest": "sha256:ab7cfc69649ec0ec153538b6b8ce7cc44ec5ef9db28a8f9fd349620e93ba04c0"
 }

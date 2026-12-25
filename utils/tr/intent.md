@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Standalone Linux x86-64 `tr` for zerolang-coreutils. The complete ELF64 image is the instruction-framed hex file `src/x86_64/tr.hex`.
+Standalone Linux x86-64 `tr` in ZeroLang (`zerolang-coreutils`). The complete static PIE ELF64 image is authored in `src/x86_64/tr.hex` and verified with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
 
 ## Behavior
 
@@ -10,4 +10,4 @@ Translate, squeeze, and delete bytes from standard input. Options: `-c`, `-C`, `
 
 ## Layout
 
-Standalone W^X static PIE. Syscalls: `read`, `write`, `exit_group`.
+Standalone W^X static PIE with a 4 KiB virtual guard gap and non-executable stack. Syscalls: `read`, `write`, `exit_group`.

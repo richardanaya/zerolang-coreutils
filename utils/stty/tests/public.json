@@ -1,0 +1,43 @@
+{
+  "schema": "zerolang-tests-v1",
+  "cases": [
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "stty (zerolang-coreutils) 0.1\n",
+      "exit": 0
+    },
+    {
+      "name": "help",
+      "args": [
+        "--help"
+      ],
+      "stdin_hex": "",
+      "stdout": "Usage: stty [-F DEVICE | --file=DEVICE] [SETTING]...\n  or:  stty [-F DEVICE | --file=DEVICE] [-a|--all]\n  or:  stty [-F DEVICE | --file=DEVICE] [-g|--save]\nPrint or change terminal characteristics.\n\n  -a, --all          print all current settings in human-readable form\n  -g, --save         print all current settings in a stty-readable form\n  -F, --file=DEVICE  open and use DEVICE instead of standard input\n      --help         display this help and exit\n      --version      output version information and exit\n",
+      "exit": 0
+    },
+    {
+      "name": "conflicting_options",
+      "args": [
+        "-a",
+        "-g"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    },
+    {
+      "name": "not_a_tty_devnull",
+      "args": [
+        "-F",
+        "/dev/null"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
+}

@@ -1,4 +1,44 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "chunk_first_half_stdout",
+      "args": [
+        "-n",
+        "1/2"
+      ],
+      "stdin_hex": "616263646566",
+      "stdout": "abc",
+      "exit": 0
+    },
+    {
+      "name": "chunk_second_half_stdout",
+      "args": [
+        "-n",
+        "2/2"
+      ],
+      "stdin_hex": "616263646566",
+      "stdout": "def",
+      "exit": 0
+    },
+    {
+      "name": "invalid_zero_lines",
+      "args": [
+        "-l",
+        "0"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    },
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "split (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    }
+  ]
 }

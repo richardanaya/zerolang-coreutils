@@ -1,4 +1,42 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "field_colon",
+      "args": [
+        "-d:",
+        "-f2"
+      ],
+      "stdin_hex": "613a623a630a783a793a7a0a",
+      "stdout": "b\ny\n",
+      "exit": 0
+    },
+    {
+      "name": "bytes_range",
+      "args": [
+        "-b1-3"
+      ],
+      "stdin_hex": "6162636465660a",
+      "stdout": "abc\n",
+      "exit": 0
+    },
+    {
+      "name": "output_delim",
+      "args": [
+        "-d,",
+        "-f1,3",
+        "--output-delimiter=|"
+      ],
+      "stdin_hex": "312c322c330a",
+      "stdout": "1|3\n",
+      "exit": 0
+    },
+    {
+      "name": "missing_mode",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
 }

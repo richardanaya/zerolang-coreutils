@@ -4,11 +4,11 @@
   "id": "utils/chown",
   "version": "0.0.0",
   "files": {
-    "intent.md": "sha256:758ad4f00a3e6d8bcc95ce1ede65919de67f6790df9a39f7015d882df181be3e",
+    "intent.md": "sha256:54d77131aa81707c4881e6bd5562119d10edd9ee96fe7cba9e88f4d6314c6dfd",
     "project.json": "sha256:b2f53fef6904c70ac67f7dea10518103e04ab28792f417cc05974b7cf98bb46f",
-    "src/x86_64/chown.hex": "sha256:8c09b7dc729f7d8107ce1e8a99a436def50068a6dbe12df4ab79f52e721580ac",
-    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
+    "src/x86_64/chown.hex": "sha256:496192b959989b0446ccb6179a1ae5d534911bf04ad97b5daf18948eaad7270a",
+    "tests/public.json": "sha256:8d794d4077091c635902c118eb20ab00beb459cfeec8f6f50b215ee9a16ea6ed"
   },
-  "bundle_digest": "sha256:1c65aaf6a335aac3868265f39b97b64928ffeb6d183926ade9c8499b5fb715b4",
-  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
+  "bundle_digest": "sha256:1c2df1ed7b30d92812a31a128577ff700f33b6636946d4b5b679b2bf5b3c139e",
+  "tests_digest": "sha256:3cb88ec664e879c3ea6431da8e502b76cd18d428e46bae432cc25ed5ad921039"
 }

@@ -1,0 +1,14 @@
+{
+  "schema": "zerolang-manifest-v2",
+  "kind": "program",
+  "id": "utils/pinky",
+  "version": "0.0.0",
+  "files": {
+    "intent.md": "sha256:2188604f0f1c2249765cacc36c23d3cbbfca4e863b78d7ae3fe16f213439f7e0",
+    "project.json": "sha256:13bff56de9ff814de9df7545cdae651dcf351edc00e344566f2eceb1731bb1a6",
+    "src/x86_64/pinky.hex": "sha256:8a3a72c64c098f60f0713405605ec9ef431bb89e381d473cef0ad6f01bc896e6",
+    "tests/public.json": "sha256:db210ab3d7de179ac128ffb8982171d6fb2809e62136b6203f562729114c0988"
+  },
+  "bundle_digest": "sha256:f81db22e6aacbc528079319daa82800db36c30ec6a9bae3437cd7f5ad032fec9",
+  "tests_digest": "sha256:e4113cf93f4c80e28b66be9f86f319712c2363f56545bcaabba232899d8e9dd1"
+}

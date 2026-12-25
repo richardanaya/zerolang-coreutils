@@ -1,4 +1,35 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": []
+  "cases": [
+    {
+      "name": "linear_chain",
+      "args": [],
+      "stdin_hex": "6120620a6220630a6320640a",
+      "stdout": "a\nb\nc\nd\n",
+      "exit": 0
+    },
+    {
+      "name": "self_pair",
+      "args": [],
+      "stdin_hex": "6e6f6465206e6f64650a",
+      "stdout": "node\n",
+      "exit": 0
+    },
+    {
+      "name": "empty_input",
+      "args": [],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 0
+    },
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "stdin_hex": "",
+      "stdout": "tsort (zerolang-coreutils) 0.1.0\n",
+      "exit": 0
+    }
+  ]
 }

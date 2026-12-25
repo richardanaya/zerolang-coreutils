@@ -1,0 +1,45 @@
+{
+  "schema": "zerolang-tests-v1",
+  "cases": [
+    {
+      "name": "passthrough_quiet",
+      "args": [
+        "status=none"
+      ],
+      "stdin_hex": "68656c6c6f0a",
+      "stdout": "hello\n",
+      "exit": 0
+    },
+    {
+      "name": "conv_ucase",
+      "args": [
+        "conv=ucase",
+        "status=none"
+      ],
+      "stdin_hex": "68656c6c6f20776f726c640a",
+      "stdout": "HELLO WORLD\n",
+      "exit": 0
+    },
+    {
+      "name": "skip_count",
+      "args": [
+        "bs=2",
+        "skip=1",
+        "count=2",
+        "status=none"
+      ],
+      "stdin_hex": "616263646566",
+      "stdout": "cdef",
+      "exit": 0
+    },
+    {
+      "name": "unrecognized_operand",
+      "args": [
+        "--invalid-opt"
+      ],
+      "stdin_hex": "",
+      "stdout": "",
+      "exit": 1
+    }
+  ]
+}

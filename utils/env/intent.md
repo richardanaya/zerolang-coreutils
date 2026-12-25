@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Standalone Linux x86-64 `env` for zerolang-coreutils. The program is a static PIE ELF64 image authored as one instruction-framed hex file `src/x86_64/env.hex` (ELF headers, read-only strings, and `env_main`). It is packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
+Standalone Linux x86-64 `env` in ZeroLang for zerolang-coreutils. The program is a static PIE ELF64 image authored as one instruction-framed hex file `src/x86_64/env.hex` (ELF headers, read-only strings, and `env_main`). It is packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
 
 ## Users
 
@@ -11,11 +11,11 @@ Standalone Linux x86-64 `env` for zerolang-coreutils. The program is a static PI
 
 ## Behavior and priorities
 
-1. Print or modify the environment and run a command. Support `-i`, `-u`, `-0`, `-C`, `-S`, and assignments.
+1. Print or modify the environment and run a command. Support `-i`, `-u`, `-0`, `-C`, `-S`, `--default-signal`, `--ignore-signal`, `--block-signal`, `--list-signal-handling`, and assignments.
 2. Match GNU coreutils 9.4 on the official tests when a dedicated suite exists, including `--help`, `--version`, operand checks, and error exits.
-3. Static PIE layout: read-only `PT_LOAD` for headers and strings, a 4 KiB virtual guard gap, executable code at file offset 4096 / vaddr 8192, and a non-executable `PT_GNU_STACK`. Inline syscalls are limited to `chdir`, `execve`, `exit_group`, `rt_sigprocmask`, `write`.
+3. Static PIE layout: read-only `PT_LOAD` for headers and strings, a 4 KiB virtual guard gap, executable code at file offset 4096 / vaddr 8192, and a non-executable `PT_GNU_STACK`. Inline syscalls are limited to `chdir`, `execve`, `exit_group`, `rt_sigaction`, `rt_sigprocmask`, `write`.
 
-Signal dispositions cannot be changed: the ZeroLang verifier rejects `rt_sigaction`. `--block-signal` and `--ignore-signal` block signals with `rt_sigprocmask`. `--default-signal` is accepted and leaves dispositions unchanged.
+`--default-signal` and `--ignore-signal` set signal dispositions to `SIG_DFL` or `SIG_IGN` with `rt_sigaction` (and `--default-signal` also unblocks the target signals with `rt_sigprocmask`). `--block-signal` updates the signal mask with `rt_sigprocmask`, and `--list-signal-handling` queries active dispositions and the signal mask before executing the command.
 
 ## Out of scope
 
