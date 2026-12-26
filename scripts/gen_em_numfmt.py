@@ -93,76 +93,16 @@ N_NOTEOL = 0x25460
 N_SUFMUL = 0x25468
 N_FIELDSET = 0x25470
 N_FSTOP = 0x25478
+N_WBUFP = 0x25480
+N_WBUFN = 0x25488
+N_FAST = 0x25490
 LINECAP = 1 << 20
 OUTCAP = 1 << 18
-
-
-def emit_compact_dispatch(g: EM) -> None:
-    """Return dispatch with one shared flag restore.
-
-    The default linear dispatch repeats flag restoration at every call site.
-    numfmt has enough sites that the repeated restore passes the 65536-byte
-    code slot. One shared restore, then a second binary search to the return
-    label, stays inside the slot and uses only direct jumps.
-    """
-    a = g.a
-
-    # Same ZF/SF rebuild the shared software-return path leaves behind.
-    # That path ends in TEST, so CF and OF are clear. The sequence clobbers
-    # RAX, which is still saved on the dispatch stack. Hardware RET is not
-    # used: verify-elf reports it as an uncontrolled return.
-    restore = (
-        "41 0f b6 87 29 70 02 00 "  # movzx eax, zf
-        "85 c0 75 15 "
-        "41 0f b6 87 2a 70 02 00 "  # movzx eax, sf
-        "85 c0 75 0f "
-        "b8 01 00 00 00 85 c0 eb 0d "
-        "31 c0 85 c0 eb 07 "
-        "b8 ff ff ff ff 85 c0"
-    )
-
-    a.label("vdispatch")
-    a.push(RAX)
-    a.push(RCX)
-    a.load64(RCX, R15, 0x27020)  # F_VID; EM relocates the software-call frame fields
-
-    def emit_range(lo: int, hi: int, prefix: str, leaf) -> None:
-        if lo == hi:
-            leaf(lo)
-            return
-        mid = (lo + hi) // 2
-        left = f"{prefix}_le_{lo}_{hi}"
-        a.cmp_ri(RCX, mid)
-        a.jle(left)
-        emit_range(mid + 1, hi, prefix, leaf)
-        a.label(left)
-        emit_range(lo, mid, prefix, leaf)
-
-    def first_leaf(_rid: int) -> None:
-        a.jmp("vd_restore")
-
-    emit_range(1, g.soft.n, "vd1", first_leaf)
-    a.label("vd_bad")
-    a.jmp("vd_bad")
-
-    # Restore once. The return id stays in the frame because the pops put
-    # the caller's RCX back.
-    a.label("vd_restore")
-    a.raw(restore, "restore zf/sf")
-    a.pop(RCX)
-    a.pop(RAX)
-    a.load64(RCX, R15, 0x27020)
-
-    def second_leaf(rid: int) -> None:
-        _rid, ret = g.soft.sites[rid - 1]
-        a.jmp(ret)
-
-    emit_range(1, g.soft.n, "vd2", second_leaf)
+WBUFCAP = 65536
 
 
 def emit() -> None:
     g = EM("numfmt")
-    g.soft.emit_dispatch = lambda: emit_compact_dispatch(g)
     help_txt, ver = help_ver(
         "numfmt",
         "[OPTION]... [NUMBER]...\n"
@@ -258,6 +198,7 @@ def emit() -> None:
     for k, v in strings.items():
         g.addz(k, v)
     g.add("units_raw", b"KMGTPEZYRQ")
+    g.add("dec2_tbl", b"".join(f"{i:02d}".encode() for i in range(100)))
 
     g.startup_heap()
     a = g.a
@@ -266,6 +207,7 @@ def emit() -> None:
     a.call("nf_parse_opts")
     a.call("nf_check_opts")
     a.call("nf_run")
+    a.call("nf_wbuf_flush")
     a.load64(RAX, R15, N_DEBUG)
     a.test_rr(RAX, RAX)
     a.jz("nf_exit")
@@ -315,13 +257,19 @@ def emit_helpers(g: EM) -> None:
     a.store64(R15, RAX, N_TOU)
     a.mov_ri(RAX, -1)
     a.store64(R15, RAX, N_DELIM)
-    # line and output buffers
+    # line, output, and 64 KiB stdout buffers
     a.mov_ri(RCX, LINECAP)
     a.call("rt_alloc")
     a.store64(R15, RAX, N_LINE)
     a.mov_ri(RCX, OUTCAP)
     a.call("rt_alloc")
     a.store64(R15, RAX, N_OUTP)
+    a.mov_ri(RCX, WBUFCAP)
+    a.call("rt_alloc")
+    a.store64(R15, RAX, N_WBUFP)
+    a.xor32(RAX)
+    a.store64(R15, RAX, N_WBUFN)
+    a.store64(R15, RAX, N_FAST)
     a.ret()
 
     # ---- option parsing ----
@@ -1260,6 +1208,46 @@ def emit_helpers(g: EM) -> None:
     a.lea_rip(RSI, "e_grp")
     a.call("rt_eputs")
     a.label("nf_ck_ret")
+    # Compute N_FAST = 1 for pure --to=si/iec/iec-i default stdin integer fast path
+    a.xor32(RAX)
+    a.store64(R15, RAX, N_FAST)
+    a.load64(RCX, R15, N_TO)
+    a.cmp_ri(RCX, 2)
+    a.jl("nf_ck_f_no")
+    a.cmp_ri(RCX, 4)
+    a.jg("nf_ck_f_no")
+    a.load64(RCX, R15, N_FROM)
+    a.load64(RDX, R15, N_FIELDS)
+    a.or_rr(RCX, RDX)
+    a.load64(RDX, R15, N_DELSET)
+    a.or_rr(RCX, RDX)
+    a.load64(RDX, R15, N_FORMAT)
+    a.or_rr(RCX, RDX)
+    a.load64(RDX, R15, N_SUFFIX)
+    a.or_rr(RCX, RDX)
+    a.load64(RDX, R15, N_PADSET)
+    a.or_rr(RCX, RDX)
+    a.load64(RDX, R15, N_GROUP)
+    a.or_rr(RCX, RDX)
+    a.load64(RDX, R15, N_DEBUG)
+    a.or_rr(RCX, RDX)
+    a.load64(RDX, R15, N_ZERO)
+    a.or_rr(RCX, RDX)
+    a.load64(RDX, R15, N_HEADER)
+    a.or_rr(RCX, RDX)
+    a.load64(RDX, R15, N_ROUND)
+    a.or_rr(RCX, RDX)
+    a.test_rr(RCX, RCX)
+    a.jnz("nf_ck_f_no")
+    a.load64(RCX, R15, N_FROMU)
+    a.cmp_ri(RCX, 1)
+    a.jne("nf_ck_f_no")
+    a.load64(RCX, R15, N_TOU)
+    a.cmp_ri(RCX, 1)
+    a.jne("nf_ck_f_no")
+    a.mov_ri(RAX, 1)
+    a.store64(R15, RAX, N_FAST)
+    a.label("nf_ck_f_no")
     a.ret()
 
     # format parser: %[0]['][-][N][.][N]f with optional prefix/suffix text and %%
@@ -1553,6 +1541,9 @@ def emit_run(g: EM) -> None:
     a.xor32(RAX)
     a.store64(R15, RAX, N_BUFN)
     a.store64(R15, RAX, N_HAVE)
+    a.load64(RAX, R15, N_FAST)
+    a.test_rr(RAX, RAX)
+    a.jnz("nf_fast_stdin")
     a.label("nf_rs_l")
     a.call("nf_read_rec")
     a.load64(RAX, R15, N_HAVE)
@@ -1565,8 +1556,7 @@ def emit_run(g: EM) -> None:
     a.store64(R15, RAX, N_HDRLEFT)
     a.load64(RSI, R15, N_LINE)
     a.load64(RDX, R15, N_LINEN)
-    a.mov_ri(RDI, 1)
-    a.call("rt_write")
+    a.call("nf_wbuf_write")
     a.call("nf_write_eol")
     a.jmp("nf_rs_l")
     a.label("nf_rs_conv")
@@ -1585,23 +1575,317 @@ def emit_run(g: EM) -> None:
     a.label("nf_rs_done")
     a.ret()
 
+    # ---- Fast zero-vcall stdin loop for pure --to=si/iec/iec-i integers ----
+    a.label("nf_fast_stdin")
+    a.mov_ri(R12, 1000)
+    a.load64(RAX, R15, N_TO)
+    a.cmp_ri(RAX, 2)
+    a.je("nf_fs_baseok")
+    a.mov_ri(R12, 1024)
+    a.label("nf_fs_baseok")
+    a.load64(R8, R15, N_BUFP)
+    a.load64(R9, R15, N_BUFN)
+    a.load64(R13, R15, N_WBUFP)
+    a.load64(R14, R15, N_WBUFN)
+
+    a.label("nf_fs_loop")
+    a.test_rr(R9, R9)
+    a.jnz("nf_fs_chkfl")
+    a.store64(R15, R14, N_WBUFN)
+    a.call("nf_fill")
+    a.load64(R8, R15, N_BUFP)
+    a.load64(R9, R15, N_BUFN)
+    a.load64(R13, R15, N_WBUFP)
+    a.load64(R14, R15, N_WBUFN)
+    a.test_rr(R9, R9)
+    a.jz("nf_fs_eof")
+
+    a.label("nf_fs_chkfl")
+    a.cmp_ri(R14, WBUFCAP - 32)
+    a.jb("nf_fs_parse")
+    a.store64(R15, R8, N_BUFP)
+    a.store64(R15, R9, N_BUFN)
+    a.store64(R15, R14, N_WBUFN)
+    a.call("nf_wbuf_flush")
+    a.load64(R8, R15, N_BUFP)
+    a.load64(R9, R15, N_BUFN)
+    a.load64(R13, R15, N_WBUFP)
+    a.load64(R14, R15, N_WBUFN)
+
+    # Try scanning 1..18 ASCII digits followed immediately by '\n'
+    a.label("nf_fs_parse")
+    a.mov_rr(RSI, R8)
+    a.mov_rr(RCX, R9)
+    a.xor32(RAX)
+    a.xor32(R10)  # digit count
+    a.label("nf_fs_dig")
+    a.test_rr(RCX, RCX)
+    a.jz("nf_fs_fallback")
+    a.load8(RDX, RSI)
+    a.cmp_ri(RDX, 10)
+    a.je("nf_fs_nl")
+    a.sub_ri(RDX, 0x30)
+    a.cmp_ri(RDX, 9)
+    a.ja("nf_fs_fallback")
+    a.inc(R10)
+    a.cmp_ri(R10, 18)
+    a.ja("nf_fs_fallback")
+    a.imul_ri(RAX, 10)
+    a.add_rr(RAX, RDX)
+    a.inc(RSI)
+    a.dec(RCX)
+    a.jmp("nf_fs_dig")
+
+    a.label("nf_fs_nl")
+    a.test_rr(R10, R10)
+    a.jz("nf_fs_fallback")
+    # Valid fast integer in RAX (0 <= RAX < 10^18); consume line in R8/R9
+    a.lea_base_disp(R8, RSI, 1)
+    a.dec(RCX)
+    a.mov_rr(R9, RCX)
+    a.lea_idx(RDI, R13, R14)
+
+    # Check if unscaled (< base)
+    a.cmp_rr(RAX, R12)
+    a.jb("nf_fs_unscaled")
+
+    # Find unit (RBX = 1..5) and scale (R10 = base^unit)
+    a.mov_rr(R10, R12)
+    a.mov_ri(RBX, 1)
+    a.label("nf_fs_sc")
+    a.mov_rr(RCX, R10)
+    a.imul_rr(RCX, R12)
+    a.cmp_rr(RAX, RCX)
+    a.jb("nf_fs_sc_done")
+    a.mov_rr(R10, RCX)
+    a.inc(RBX)
+    a.cmp_ri(RBX, 6)
+    a.jb("nf_fs_sc")
+
+    a.label("nf_fs_sc_done")
+    a.xor32(RDX)
+    a.div(R10)  # RAX = q (1..base-1), RDX = r (0..scale-1)
+    a.cmp_ri(RAX, 10)
+    a.jae("nf_fs_ge10")
+
+    # Case 1: q < 10 -> 1 decimal place, round from-zero (ceil)
+    a.mov_rr(RSI, RAX)  # save q
+    a.mov_rr(RAX, RDX)
+    a.imul_ri(RAX, 10)
+    a.xor32(RDX)
+    a.div(R10)  # RAX = tenths, RDX = rem
+    a.test_rr(RDX, RDX)
+    a.jz("nf_fs_t_ok")
+    a.inc(RAX)
+    a.label("nf_fs_t_ok")
+    a.cmp_ri(RAX, 10)
+    a.jb("nf_fs_t_emit")
+    a.xor32(RAX)
+    a.inc(RSI)
+    a.cmp_ri(RSI, 10)
+    a.jb("nf_fs_t_emit")
+    # 9.9x rounded to 10.0 -> drop decimal: "10" + unit
+    a.store8_ri(RDI, 0x31)
+    a.store8_ri(RDI, 0x30, 1)
+    a.add_ri(RDI, 2)
+    a.jmp("nf_fs_emit_unit")
+
+    a.label("nf_fs_t_emit")
+    a.add_ri(RSI, 0x30)
+    a.store8_r(RDI, RSI)
+    a.store8_ri(RDI, 0x2E, 1)
+    a.add_ri(RAX, 0x30)
+    a.store8_r(RDI, RAX, 2)
+    a.add_ri(RDI, 3)
+    a.jmp("nf_fs_emit_unit")
+
+    # Case 2: q >= 10 -> 0 decimal places, round from-zero (ceil)
+    a.label("nf_fs_ge10")
+    a.test_rr(RDX, RDX)
+    a.jz("nf_fs_q_ok")
+    a.inc(RAX)
+    a.label("nf_fs_q_ok")
+    a.cmp_rr(RAX, R12)
+    a.jb("nf_fs_fmt_q")
+    # Rollover q == base -> "1.0" + next unit
+    a.inc(RBX)
+    a.store8_ri(RDI, 0x31)
+    a.store8_ri(RDI, 0x2E, 1)
+    a.store8_ri(RDI, 0x30, 2)
+    a.add_ri(RDI, 3)
+    a.jmp("nf_fs_emit_unit")
+
+    # Format 10 <= RAX < 1024 into [RDI], then jump to nf_fs_emit_unit
+    a.label("nf_fs_fmt_q")
+    a.lea_rip(R11, "dec2_tbl")
+    a.cmp_ri(RAX, 100)
+    a.jae("nf_fs_q3")
+    a.load16_idx(RCX, R11, RAX, 2)
+    a.store16(RDI, RCX)
+    a.add_ri(RDI, 2)
+    a.jmp("nf_fs_emit_unit")
+    a.label("nf_fs_q3")
+    a.cmp_ri(RAX, 1000)
+    a.jae("nf_fs_q4")
+    a.mov_ri(RCX, 100)
+    a.xor32(RDX)
+    a.div(RCX)
+    a.add_ri(RAX, 0x30)
+    a.store8_r(RDI, RAX)
+    a.load16_idx(RCX, R11, RDX, 2)
+    a.store16(RDI, RCX, 1)
+    a.add_ri(RDI, 3)
+    a.jmp("nf_fs_emit_unit")
+    a.label("nf_fs_q4")
+    # 1000..1023 (only for IEC)
+    a.sub_ri(RAX, 1000)
+    a.store8_ri(RDI, 0x31)
+    a.store8_ri(RDI, 0x30, 1)
+    a.load16_idx(RCX, R11, RAX, 2)
+    a.store16(RDI, RCX, 2)
+    a.add_ri(RDI, 4)
+
+    a.label("nf_fs_emit_unit")
+    a.dec(RBX)
+    a.lea_rip(RSI, "units_raw")
+    a.load8_idx(RAX, RSI, RBX)
+    a.store8_r(RDI, RAX)
+    a.inc(RDI)
+    a.load64(RAX, R15, N_TO)
+    a.cmp_ri(RAX, 4)
+    a.jne("nf_fs_emit_nl")
+    a.store8_ri(RDI, 0x69)
+    a.inc(RDI)
+    a.jmp("nf_fs_emit_nl")
+
+    # Format unscaled 0 <= RAX < 1024 into [RDI], then '\n'
+    a.label("nf_fs_unscaled")
+    a.cmp_ri(RAX, 10)
+    a.jae("nf_fs_u2")
+    a.add_ri(RAX, 0x30)
+    a.store8_r(RDI, RAX)
+    a.inc(RDI)
+    a.jmp("nf_fs_emit_nl")
+    a.label("nf_fs_u2")
+    a.lea_rip(R11, "dec2_tbl")
+    a.cmp_ri(RAX, 100)
+    a.jae("nf_fs_u3")
+    a.load16_idx(RCX, R11, RAX, 2)
+    a.store16(RDI, RCX)
+    a.add_ri(RDI, 2)
+    a.jmp("nf_fs_emit_nl")
+    a.label("nf_fs_u3")
+    a.cmp_ri(RAX, 1000)
+    a.jae("nf_fs_u4")
+    a.mov_ri(RCX, 100)
+    a.xor32(RDX)
+    a.div(RCX)
+    a.add_ri(RAX, 0x30)
+    a.store8_r(RDI, RAX)
+    a.load16_idx(RCX, R11, RDX, 2)
+    a.store16(RDI, RCX, 1)
+    a.add_ri(RDI, 3)
+    a.jmp("nf_fs_emit_nl")
+    a.label("nf_fs_u4")
+    a.sub_ri(RAX, 1000)
+    a.store8_ri(RDI, 0x31)
+    a.store8_ri(RDI, 0x30, 1)
+    a.load16_idx(RCX, R11, RAX, 2)
+    a.store16(RDI, RCX, 2)
+    a.add_ri(RDI, 4)
+
+    a.label("nf_fs_emit_nl")
+    a.store8_ri(RDI, 10)
+    a.inc(RDI)
+    a.mov_rr(R14, RDI)
+    a.sub_rr(R14, R13)
+    a.jmp("nf_fs_loop")
+
+    # Fallback for boundary-spanning or non-simple line: handle 1 line via general path
+    a.label("nf_fs_fallback")
+    a.store64(R15, R8, N_BUFP)
+    a.store64(R15, R9, N_BUFN)
+    a.store64(R15, R14, N_WBUFN)
+    a.call("nf_read_rec")
+    a.load64(RAX, R15, N_HAVE)
+    a.test_rr(RAX, RAX)
+    a.jz("nf_rs_done")
+    a.load64(RAX, R15, N_LINE)
+    a.store64(R15, RAX, N_TOK)
+    a.load64(RAX, R15, N_LINEN)
+    a.store64(R15, RAX, N_TOKN)
+    a.call("nf_process_line")
+    a.load64(RAX, R15, N_ESTAT)
+    a.test_rr(RAX, RAX)
+    a.jz("nf_fs_resume")
+    a.load64(RAX, R15, N_INVALID)
+    a.test_rr(RAX, RAX)
+    a.jz("nf_rs_done")
+    a.label("nf_fs_resume")
+    a.jmp("nf_fast_stdin")
+
+    a.label("nf_fs_eof")
+    a.store64(R15, R14, N_WBUFN)
+    a.ret()
+
+    # Buffered stdout helpers
+    a.label("nf_wbuf_flush")
+    a.load64(RDX, R15, N_WBUFN)
+    a.test_rr(RDX, RDX)
+    a.jz("nf_wbf_d")
+    a.load64(RSI, R15, N_WBUFP)
+    a.mov_ri(RDI, 1)
+    a.call("rt_write")
+    a.xor32(RAX)
+    a.store64(R15, RAX, N_WBUFN)
+    a.label("nf_wbf_d")
+    a.ret()
+
+    # Append RDX bytes from RSI to 64 KiB stdout buffer
+    a.label("nf_wbuf_write")
+    a.test_rr(RDX, RDX)
+    a.jz("nf_wbw_d")
+    a.load64(RCX, R15, N_WBUFN)
+    a.mov_rr(RAX, RCX)
+    a.add_rr(RAX, RDX)
+    a.cmp_ri(RAX, WBUFCAP)
+    a.jbe("nf_wbw_cp")
+    a.push(RSI)
+    a.push(RDX)
+    a.call("nf_wbuf_flush")
+    a.pop(RDX)
+    a.pop(RSI)
+    a.cmp_ri(RDX, WBUFCAP)
+    a.jb("nf_wbw_cp0")
+    a.mov_ri(RDI, 1)
+    a.call("rt_write")
+    a.ret()
+    a.label("nf_wbw_cp0")
+    a.xor32(RCX)
+    a.label("nf_wbw_cp")
+    a.load64(RDI, R15, N_WBUFP)
+    a.add_rr(RDI, RCX)
+    a.add_rr(RCX, RDX)
+    a.store64(R15, RCX, N_WBUFN)
+    a.mov_rr(RCX, RDX)
+    a.call("rt_memcpy")
+    a.label("nf_wbw_d")
+    a.ret()
+
     a.label("nf_write_eol")
     a.load64(RAX, R15, N_ZERO)
     a.test_rr(RAX, RAX)
     a.jz("nf_we_nl")
-    # write NUL
     a.xor32(RAX)
     a.store8_r(R15, RAX, N_EOL)
     a.lea_base_disp(RSI, R15, N_EOL)
     a.mov_ri(RDX, 1)
-    a.mov_ri(RDI, 1)
-    a.call("rt_write")
+    a.call("nf_wbuf_write")
     a.ret()
     a.label("nf_we_nl")
     a.lea_rip(RSI, "nlz")
     a.mov_ri(RDX, 1)
-    a.mov_ri(RDI, 1)
-    a.call("rt_write")
+    a.call("nf_wbuf_write")
     a.ret()
 
     # read one record into N_LINE. N_HAVE=0 at EOF with no data.
@@ -1729,8 +2013,7 @@ def emit_run(g: EM) -> None:
     # if a requested field was missing, GNU prints the line unchanged and succeeds
     a.load64(RSI, R15, N_OUTP)
     a.load64(RDX, R15, N_OUTN)
-    a.mov_ri(RDI, 1)
-    a.call("rt_write")
+    a.call("nf_wbuf_write")
     a.load64(RAX, R15, N_CMDLINE)
     a.test_rr(RAX, RAX)
     a.jz("nf_pl_eol")
@@ -1763,8 +2046,8 @@ def emit_run(g: EM) -> None:
     # abort: print the fields converted before the error, without a newline
     a.load64(RSI, R15, N_OUTP)
     a.load64(RDX, R15, N_OUTN)
-    a.mov_ri(RDI, 1)
-    a.call("rt_write")
+    a.call("nf_wbuf_write")
+    a.call("nf_wbuf_flush")
     a.mov_ri(RAX, 2)
     a.store64(R15, RAX, N_ESTAT)
     a.ret()
@@ -1777,8 +2060,7 @@ def emit_run(g: EM) -> None:
     # print original line
     a.load64(RSI, R15, N_TOK)
     a.load64(RDX, R15, N_TOKN)
-    a.mov_ri(RDI, 1)
-    a.call("rt_write")
+    a.call("nf_wbuf_write")
     a.load64(RAX, R15, N_NOTEOL)
     a.test_rr(RAX, RAX)
     a.jnz("nf_he_noeol")
@@ -1787,6 +2069,7 @@ def emit_run(g: EM) -> None:
     a.ret()
 
     a.label("nf_print_err")
+    a.call("nf_wbuf_flush")
     a.call("rt_err_prog")
     a.load64(RAX, R15, N_ERR)
     a.cmp_ri(RAX, 1)
@@ -2290,6 +2573,7 @@ def emit_convert(g: EM) -> None:
     a.load64(RAX, R15, N_DIGITS)
     a.cmp_ri(RAX, 18)
     a.jle("nf_cf_units")
+    a.call("nf_wbuf_flush")
     a.call("rt_err_prog")
     a.lea_rip(RSI, "e_loss")
     a.call("rt_eputs")

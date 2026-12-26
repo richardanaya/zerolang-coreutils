@@ -12,6 +12,8 @@ from pathlib import Path
 # Register numbers
 RAX, RCX, RDX, RBX, RSP, RBP, RSI, RDI = range(8)
 R8, R9, R10, R11, R12, R13, R14, R15 = range(8, 16)
+XMM0, XMM1, XMM2, XMM3, XMM4, XMM5, XMM6, XMM7 = range(8)
+XMM8, XMM9, XMM10, XMM11, XMM12, XMM13, XMM14, XMM15 = range(8, 16)
 
 # Syscall numbers (x86-64 Linux)
 SYS_READ = 0
@@ -27,17 +29,23 @@ SYS_MMAP = 9
 SYS_MUNMAP = 11
 SYS_RT_SIGACTION = 13
 SYS_RT_SIGPROCMASK = 14
+SYS_IOCTL = 16
+SYS_PREAD64 = 17
+SYS_READV = 19
+SYS_WRITEV = 20
+SYS_MADVISE = 28
 SYS_NANOSLEEP = 35
 SYS_GETPID = 39
+SYS_SENDFILE = 40
 SYS_EXIT = 60
 SYS_KILL = 62
 SYS_UNAME = 63
 SYS_FCNTL = 72
 SYS_FSYNC = 74
 SYS_FDATASYNC = 75
+SYS_FTRUNCATE = 77
 SYS_GETCWD = 79
 SYS_CHDIR = 80
-SYS_IOCTL = 16
 SYS_GETUID = 102
 SYS_GETGID = 104
 SYS_GETEUID = 107
@@ -53,6 +61,7 @@ SYS_UNLINKAT = 263
 SYS_LINKAT = 265
 SYS_SYNCFS = 306
 SYS_GETRANDOM = 318
+SYS_COPY_FILE_RANGE = 326
 
 AT_FDCWD = -100
 O_RDONLY = 0
@@ -764,6 +773,309 @@ class Asm:
 
     def xor32_mem(self, base, src, disp=0, comment=""):
         self._emit_mem(b"\x31", src, base, disp, w=0, comment=comment or f"xor [r{base}+{disp}], e{src}")
+
+    def _emit_mem_pfx(self, legacy_pfx: bytes, opcode: bytes, reg, base, disp=0, index=None, scale=1, w=0, comment=""):
+        r = 1 if reg >= 8 else 0
+        x = 1 if index is not None and index >= 8 else 0
+        b = 1 if base >= 8 else 0
+        rex = bytes([0x40 | (w << 3) | (r << 2) | (x << 1) | b]) if (w or r or x or b) else b""
+        rm = base & 7
+        use_sib = index is not None or rm == 4
+        if use_sib:
+            idx = 4 if index is None else (index & 7)
+            sc = {1: 0, 2: 1, 4: 2, 8: 3}[scale]
+            sib = bytes([(sc << 6) | (idx << 3) | rm])
+        else:
+            sib = b""
+        if disp == 0 and (base & 7) != 5:
+            mod = 0
+            extra = b""
+        elif -128 <= disp <= 127:
+            mod = 1
+            extra = struct.pack("<b", disp)
+        else:
+            mod = 2
+            extra = struct.pack("<i", disp)
+        modrm_rm = 4 if use_sib else rm
+        self._emit(legacy_pfx + rex + opcode + _modrm(mod, reg, modrm_rm) + sib + extra, comment)
+
+    def load16_idx(self, dst, base, index, scale=1, disp=0, comment=""):
+        self._emit_mem(b"\x0F\xB7", dst, base, disp, index, scale, w=1,
+                       comment=comment or f"movzx r{dst}, word [r{base}+r{index}*{scale}+{disp}]")
+
+    def store16(self, base, src, disp=0, comment=""):
+        self._emit_mem_pfx(b"\x66", b"\x89", src, base, disp, w=0,
+                           comment=comment or f"mov word [r{base}+{disp}], r{src}w")
+
+    def store16_idx(self, base, index, src, scale=1, disp=0, comment=""):
+        self._emit_mem_pfx(b"\x66", b"\x89", src, base, disp, index, scale, w=0,
+                           comment=comment or f"mov word [r{base}+r{index}*{scale}+{disp}], r{src}w")
+
+    # --- bit-scan, variable rotates/shifts, and branchless helpers ---
+    def bsf32(self, dst, src, comment=""):
+        self._emit(self._rex_rb(dst, src, w=0) + b"\x0F\xBC" + _modrm(3, dst, src),
+                   comment or f"bsf e{dst}, e{src}")
+
+    def bsf64(self, dst, src, comment=""):
+        self._emit(self._rex_rb(dst, src, w=1) + b"\x0F\xBC" + _modrm(3, dst, src),
+                   comment or f"bsf r{dst}, r{src}")
+
+    def bsr32(self, dst, src, comment=""):
+        self._emit(self._rex_rb(dst, src, w=0) + b"\x0F\xBD" + _modrm(3, dst, src),
+                   comment or f"bsr e{dst}, e{src}")
+
+    def bsr64(self, dst, src, comment=""):
+        self._emit(self._rex_rb(dst, src, w=1) + b"\x0F\xBD" + _modrm(3, dst, src),
+                   comment or f"bsr r{dst}, r{src}")
+
+    def rol32_cl(self, dst, comment=""):
+        self._emit(self._rex_rb(0, dst, w=0) + b"\xD3" + _modrm(3, 0, dst),
+                   comment or f"rol e{dst}, cl")
+
+    def ror32_cl(self, dst, comment=""):
+        self._emit(self._rex_rb(0, dst, w=0) + b"\xD3" + _modrm(3, 1, dst),
+                   comment or f"ror e{dst}, cl")
+
+    def rol64_cl(self, dst, comment=""):
+        self._emit(self._rex_rb(0, dst, w=1) + b"\xD3" + _modrm(3, 0, dst),
+                   comment or f"rol r{dst}, cl")
+
+    def ror64_cl(self, dst, comment=""):
+        self._emit(self._rex_rb(0, dst, w=1) + b"\xD3" + _modrm(3, 1, dst),
+                   comment or f"ror r{dst}, cl")
+
+    def shl32_cl(self, dst, comment=""):
+        self._emit(self._rex_rb(0, dst, w=0) + b"\xD3" + _modrm(3, 4, dst),
+                   comment or f"shl e{dst}, cl")
+
+    def shr32_cl(self, dst, comment=""):
+        self._emit(self._rex_rb(0, dst, w=0) + b"\xD3" + _modrm(3, 5, dst),
+                   comment or f"shr e{dst}, cl")
+
+    def cmovcc(self, cc, dst, src, comment=""):
+        self._emit(self._rex_rb(dst, src, w=1) + bytes([0x0F, cc]) + _modrm(3, dst, src),
+                   comment or f"cmovcc_{cc:02x} r{dst}, r{src}")
+
+    def cmove(self, dst, src, comment=""):
+        self.cmovcc(0x44, dst, src, comment or f"cmove r{dst}, r{src}")
+
+    def cmovne(self, dst, src, comment=""):
+        self.cmovcc(0x45, dst, src, comment or f"cmovne r{dst}, r{src}")
+
+    def cmovb(self, dst, src, comment=""):
+        self.cmovcc(0x42, dst, src, comment or f"cmovb r{dst}, r{src}")
+
+    def cmovae(self, dst, src, comment=""):
+        self.cmovcc(0x43, dst, src, comment or f"cmovae r{dst}, r{src}")
+
+    def cmovbe(self, dst, src, comment=""):
+        self.cmovcc(0x46, dst, src, comment or f"cmovbe r{dst}, r{src}")
+
+    def cmova(self, dst, src, comment=""):
+        self.cmovcc(0x47, dst, src, comment or f"cmova r{dst}, r{src}")
+
+    def cmovl(self, dst, src, comment=""):
+        self.cmovcc(0x4C, dst, src, comment or f"cmovl r{dst}, r{src}")
+
+    def cmovge(self, dst, src, comment=""):
+        self.cmovcc(0x4D, dst, src, comment or f"cmovge r{dst}, r{src}")
+
+    def cmovle(self, dst, src, comment=""):
+        self.cmovcc(0x4E, dst, src, comment or f"cmovle r{dst}, r{src}")
+
+    def cmovg(self, dst, src, comment=""):
+        self.cmovcc(0x4F, dst, src, comment or f"cmovg r{dst}, r{src}")
+
+    def setcc(self, cc, dst, comment=""):
+        rex = bytes([0x40 | (1 if dst >= 8 else 0)]) if (dst >= 4) else b""
+        self._emit(rex + bytes([0x0F, cc]) + _modrm(3, 0, dst),
+                   comment or f"setcc_{cc:02x} r{dst}b")
+
+    # --- SSE2 (baseline x86-64-v1) helpers ---
+    def _emit_sse_rr(self, legacy_pfx: bytes, opcode: bytes, reg, rm, w=0, imm8=None, comment=""):
+        rex = self._rex_rb(reg, rm, w=w)
+        tail = bytes([imm8 & 0xFF]) if imm8 is not None else b""
+        self._emit(legacy_pfx + rex + opcode + _modrm(3, reg, rm) + tail, comment)
+
+    def movdqu_load(self, xmm, base, disp=0, comment=""):
+        self._emit_mem_pfx(b"\xF3", b"\x0F\x6F", xmm, base, disp, w=0,
+                           comment=comment or f"movdqu xmm{xmm}, [r{base}+{disp}]")
+
+    def movdqu_load_idx(self, xmm, base, index, scale=1, disp=0, comment=""):
+        self._emit_mem_pfx(b"\xF3", b"\x0F\x6F", xmm, base, disp, index, scale, w=0,
+                           comment=comment or f"movdqu xmm{xmm}, [r{base}+r{index}*{scale}+{disp}]")
+
+    def movdqu_load_rip(self, xmm, str_name, comment=""):
+        r = 1 if xmm >= 8 else 0
+        rex = bytes([0x40 | (r << 2)]) if r else b""
+        pfx = b"\xF3" + rex + b"\x0F\x6F" + _modrm(0, xmm, 5)
+        off = len(self.code)
+        self._emit(pfx + b"\x00\x00\x00\x00", comment or f"movdqu xmm{xmm}, [rip+{str_name}]")
+        self.fixups.append(("rip", off + len(pfx), off + len(pfx) + 4, str_name))
+
+    def movdqu_store(self, base, xmm, disp=0, comment=""):
+        self._emit_mem_pfx(b"\xF3", b"\x0F\x7F", xmm, base, disp, w=0,
+                           comment=comment or f"movdqu [r{base}+{disp}], xmm{xmm}")
+
+    def movdqu_store_idx(self, base, index, xmm, scale=1, disp=0, comment=""):
+        self._emit_mem_pfx(b"\xF3", b"\x0F\x7F", xmm, base, disp, index, scale, w=0,
+                           comment=comment or f"movdqu [r{base}+r{index}*{scale}+{disp}], xmm{xmm}")
+
+    def movdqa_rr(self, dst_xmm, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\x6F", dst_xmm, src_xmm,
+                          comment=comment or f"movdqa xmm{dst_xmm}, xmm{src_xmm}")
+
+    def movd_to_xmm(self, dst_xmm, src_gpr, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\x6E", dst_xmm, src_gpr, w=0,
+                          comment=comment or f"movd xmm{dst_xmm}, e{src_gpr}")
+
+    def movq_to_xmm(self, dst_xmm, src_gpr, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\x6E", dst_xmm, src_gpr, w=1,
+                          comment=comment or f"movq xmm{dst_xmm}, r{src_gpr}")
+
+    def movd_from_xmm(self, dst_gpr, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\x7E", src_xmm, dst_gpr, w=0,
+                          comment=comment or f"movd e{dst_gpr}, xmm{src_xmm}")
+
+    def movq_from_xmm(self, dst_gpr, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\x7E", src_xmm, dst_gpr, w=1,
+                          comment=comment or f"movq r{dst_gpr}, xmm{src_xmm}")
+
+    def punpcklbw(self, dst_xmm, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\x60", dst_xmm, src_xmm,
+                          comment=comment or f"punpcklbw xmm{dst_xmm}, xmm{src_xmm}")
+
+    def punpcklwd(self, dst_xmm, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\x61", dst_xmm, src_xmm,
+                          comment=comment or f"punpcklwd xmm{dst_xmm}, xmm{src_xmm}")
+
+    def pshufd(self, dst_xmm, src_xmm, imm8, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\x70", dst_xmm, src_xmm, imm8=imm8,
+                          comment=comment or f"pshufd xmm{dst_xmm}, xmm{src_xmm}, {imm8}")
+
+    def broadcast_byte_xmm(self, dst_xmm, src_gpr, comment=""):
+        self.movd_to_xmm(dst_xmm, src_gpr, comment or f"broadcast r{src_gpr}b -> xmm{dst_xmm}")
+        self.punpcklbw(dst_xmm, dst_xmm)
+        self.punpcklwd(dst_xmm, dst_xmm)
+        self.pshufd(dst_xmm, dst_xmm, 0)
+
+    def pxor(self, dst_xmm, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\xEF", dst_xmm, src_xmm,
+                          comment=comment or f"pxor xmm{dst_xmm}, xmm{src_xmm}")
+
+    def por(self, dst_xmm, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\xEB", dst_xmm, src_xmm,
+                          comment=comment or f"por xmm{dst_xmm}, xmm{src_xmm}")
+
+    def pand(self, dst_xmm, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\xDB", dst_xmm, src_xmm,
+                          comment=comment or f"pand xmm{dst_xmm}, xmm{src_xmm}")
+
+    def pandn(self, dst_xmm, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\xDF", dst_xmm, src_xmm,
+                          comment=comment or f"pandn xmm{dst_xmm}, xmm{src_xmm}")
+
+    def pcmpeqb(self, dst_xmm, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\x74", dst_xmm, src_xmm,
+                          comment=comment or f"pcmpeqb xmm{dst_xmm}, xmm{src_xmm}")
+
+    def pcmpgtb(self, dst_xmm, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\x64", dst_xmm, src_xmm,
+                          comment=comment or f"pcmpgtb xmm{dst_xmm}, xmm{src_xmm}")
+
+    def paddb(self, dst_xmm, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\xFC", dst_xmm, src_xmm,
+                          comment=comment or f"paddb xmm{dst_xmm}, xmm{src_xmm}")
+
+    def psubb(self, dst_xmm, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\xF8", dst_xmm, src_xmm,
+                          comment=comment or f"psubb xmm{dst_xmm}, xmm{src_xmm}")
+
+    def pminub(self, dst_xmm, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\xDA", dst_xmm, src_xmm,
+                          comment=comment or f"pminub xmm{dst_xmm}, xmm{src_xmm}")
+
+    def pmaxub(self, dst_xmm, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\xDE", dst_xmm, src_xmm,
+                          comment=comment or f"pmaxub xmm{dst_xmm}, xmm{src_xmm}")
+
+    def pmovmskb(self, dst_gpr, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\xD7", dst_gpr, src_xmm, w=0,
+                          comment=comment or f"pmovmskb e{dst_gpr}, xmm{src_xmm}")
+
+    def psadbw(self, dst_xmm, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\xF6", dst_xmm, src_xmm,
+                          comment=comment or f"psadbw xmm{dst_xmm}, xmm{src_xmm}")
+
+    def paddq(self, dst_xmm, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\xD4", dst_xmm, src_xmm,
+                          comment=comment or f"paddq xmm{dst_xmm}, xmm{src_xmm}")
+
+    def psrldq(self, dst_xmm, imm8, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\x73", 3, dst_xmm, imm8=imm8,
+                          comment=comment or f"psrldq xmm{dst_xmm}, {imm8}")
+
+    def punpckhqdq(self, dst_xmm, src_xmm, comment=""):
+        self._emit_sse_rr(b"\x66", b"\x0F\x6D", dst_xmm, src_xmm,
+                          comment=comment or f"punpckhqdq xmm{dst_xmm}, xmm{src_xmm}")
+
+    def ror16_1(self, dst, comment=""):
+        rex = bytes([0x41]) if dst >= 8 else b""
+        self._emit(b"\x66" + rex + b"\xD1" + _modrm(3, 1, dst),
+                   comment or f"ror r{dst}w, 1")
+
+    def emit_memcpy_sse2(self, dst_reg, src_reg, len_reg, tmp_gpr=RAX, xmm0=0, xmm1=1, tag="mcpy"):
+        """Inline non-overlapping forward copy of `len_reg` bytes from `src_reg` to `dst_reg`.
+        Advances `dst_reg` and `src_reg` by `len_reg` and leaves `len_reg = 0`.
+        Clobbers `tmp_gpr`, `xmm0`, `xmm1`."""
+        l64 = f"_{tag}_64"
+        l16 = f"_{tag}_16"
+        l8 = f"_{tag}_8"
+        l1 = f"_{tag}_1"
+        ldone = f"_{tag}_done"
+        self.cmp_ri(len_reg, 64)
+        self.jb(l16)
+        self.label(l64)
+        self.movdqu_load(xmm0, src_reg, 0)
+        self.movdqu_load(xmm1, src_reg, 16)
+        self.movdqu_store(dst_reg, xmm0, 0)
+        self.movdqu_store(dst_reg, xmm1, 16)
+        self.movdqu_load(xmm0, src_reg, 32)
+        self.movdqu_load(xmm1, src_reg, 48)
+        self.movdqu_store(dst_reg, xmm0, 32)
+        self.movdqu_store(dst_reg, xmm1, 48)
+        self.add_ri(src_reg, 64)
+        self.add_ri(dst_reg, 64)
+        self.sub_ri(len_reg, 64)
+        self.cmp_ri(len_reg, 64)
+        self.jae(l64)
+        self.label(l16)
+        self.cmp_ri(len_reg, 16)
+        self.jb(l8)
+        self.movdqu_load(xmm0, src_reg, 0)
+        self.movdqu_store(dst_reg, xmm0, 0)
+        self.add_ri(src_reg, 16)
+        self.add_ri(dst_reg, 16)
+        self.sub_ri(len_reg, 16)
+        self.jmp(l16)
+        self.label(l8)
+        self.cmp_ri(len_reg, 8)
+        self.jb(l1)
+        self.load64(tmp_gpr, src_reg, 0)
+        self.store64(dst_reg, tmp_gpr, 0)
+        self.add_ri(src_reg, 8)
+        self.add_ri(dst_reg, 8)
+        self.sub_ri(len_reg, 8)
+        self.label(l1)
+        self.test_rr(len_reg, len_reg)
+        self.jz(ldone)
+        self.load8(tmp_gpr, src_reg, 0)
+        self.store8_r(dst_reg, tmp_gpr, 0)
+        self.inc(src_reg)
+        self.inc(dst_reg)
+        self.dec(len_reg)
+        self.jmp(l1)
+        self.label(ldone)
 
     def resolve(self):
         for kind, at, end, target in self.fixups:

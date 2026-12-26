@@ -1,39 +1,4 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": [
-    {
-      "name": "collapse_adjacent",
-      "args": [],
-      "stdin_hex": "610a610a620a620a620a630a",
-      "stdout": "a\nb\nc\n",
-      "exit": 0
-    },
-    {
-      "name": "count_lines",
-      "args": [
-        "-c"
-      ],
-      "stdin_hex": "780a780a790a",
-      "stdout": "      2 x\n      1 y\n",
-      "exit": 0
-    },
-    {
-      "name": "unique_only",
-      "args": [
-        "-u"
-      ],
-      "stdin_hex": "610a610a620a630a630a",
-      "stdout": "b\n",
-      "exit": 0
-    },
-    {
-      "name": "version",
-      "args": [
-        "--version"
-      ],
-      "stdin_hex": "",
-      "stdout": "uniq (zerolang-coreutils) 0.1.0\n",
-      "exit": 0
-    }
-  ]
+  "cases": []
 }

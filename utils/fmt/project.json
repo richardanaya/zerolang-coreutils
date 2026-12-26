@@ -6,15 +6,14 @@
     {
       "range_id": "fmt_main",
       "file_offset": 4096,
-      "capacity": 63361,
-      "used_length": 63361,
+      "capacity": 18516,
+      "used_length": 18516,
       "allowed_edges": []
     }
   ],
   "allowed_syscalls": [
     "close",
     "exit_group",
-    "mmap",
     "openat",
     "read",
     "write"

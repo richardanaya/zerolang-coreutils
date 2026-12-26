@@ -6,8 +6,8 @@
     {
       "range_id": "split_main",
       "file_offset": 4096,
-      "capacity": 26113,
-      "used_length": 26113,
+      "capacity": 26807,
+      "used_length": 26807,
       "allowed_edges": []
     }
   ],

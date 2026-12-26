@@ -6,14 +6,17 @@
     {
       "range_id": "comm_main",
       "file_offset": 4096,
-      "capacity": 12405,
-      "used_length": 12405,
+      "capacity": 22928,
+      "used_length": 22928,
       "allowed_edges": []
     }
   ],
   "allowed_syscalls": [
+    "close",
     "exit_group",
+    "fstat",
     "mmap",
+    "munmap",
     "openat",
     "read",
     "write"

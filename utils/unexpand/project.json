@@ -6,8 +6,8 @@
     {
       "range_id": "unexpand_main",
       "file_offset": 4096,
-      "capacity": 7305,
-      "used_length": 7305,
+      "capacity": 9995,
+      "used_length": 9995,
       "allowed_edges": []
     }
   ],

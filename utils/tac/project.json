@@ -6,18 +6,20 @@
     {
       "range_id": "tac_main",
       "file_offset": 4096,
-      "capacity": 5214,
-      "used_length": 5214,
+      "capacity": 14575,
+      "used_length": 14575,
       "allowed_edges": []
     }
   ],
   "allowed_syscalls": [
-    "read",
-    "write",
     "close",
+    "exit_group",
+    "fstat",
+    "lseek",
     "mmap",
     "munmap",
     "openat",
-    "exit_group"
+    "read",
+    "write"
   ]
 }

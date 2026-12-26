@@ -6,15 +6,18 @@
     {
       "range_id": "shuf_main",
       "file_offset": 4096,
-      "capacity": 6833,
-      "used_length": 6833,
+      "capacity": 8719,
+      "used_length": 8719,
       "allowed_edges": []
     }
   ],
   "allowed_syscalls": [
+    "close",
     "exit_group",
+    "fstat",
     "getrandom",
     "mmap",
+    "munmap",
     "openat",
     "read",
     "write"

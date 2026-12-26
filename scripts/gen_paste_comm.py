@@ -1,21 +1,178 @@
 #!/usr/bin/env python3
-"""Generate paste and comm."""
+"""Generate paste and comm (SSE2 line scanning, zero-copy mmap/64KiB I/O, 64KiB buffered output)."""
 from __future__ import annotations
 
 from gen_tiny import F_ARGC, F_STATUS, G, intent
 from gen_text import skip_long_prefix, startup_big
 from gen_text_common import (
     F_ARGI, F_COL, F_COUNT, F_DELIM, F_DELIMN, F_FD, F_FD2, F_IDX, F_LEN,
-    F_LEN2, F_LINE, F_N, F_OPT, F_OPT2, F_OPT3, F_OPT4, F_PTR, F_PTR2, F_RET,
-    F_SAVE, F_WORK, close_fd, err_open, help_ver, is_dash, open_path,
-    mmap_anon, mmap_ensure, reader_getc, reader_reset,
+    F_LEN2, F_LINE, F_N, F_OPT, F_OPT2, F_OPT3, F_OPT4, F_OUTBUF, F_OUTLEN,
+    F_PTR, F_PTR2, F_SAVE, F_STATB, F_WORK, OUTBUF_CAP,
+    close_fd, err_open, fstat_fd, help_ver, is_dash, mmap_anon, mmap_ensure,
+    open_path, outbuf_flush, outbuf_putc_reg, outbuf_write,
 )
-from hexasm import O_RDONLY, RAX, RBX, RCX, RDI, RDX, RSI, R8, R9, R13, R14, R15
+from hexasm import (
+    O_RDONLY, RAX, RBX, RCX, RDI, RDX, RSI, R8, R9, R10, R11, R13, R14, R15,
+    SYS_MMAP, SYS_READ,
+)
 
-# Per-file paste state lives in F_WORK: 16 slots of 32 bytes.
-# +0 fd, +8 rpos, +16 rlen, +24 eof
-PASTE_MAX = 16
-PBUF = 0x32000  # 16 * 4096 reader buffers, inside the frame before F_STATB
+PROT_READ = 1
+MAP_PRIVATE = 2
+ST_MODE = 24
+ST_SIZE = 48
+S_IFMT = 0xF000
+S_IFREG = 0x8000
+
+# Per-file paste state lives in F_WORK: 32 slots of 64 bytes (2048 bytes total).
+# +0  fd     (i64, -1 if failed open)
+# +8  cur    (u64 current read pointer)
+# +16 end    (u64 end of valid bytes in buffer)
+# +24 eof    (u64 1 if no more read() calls possible, e.g. EOF or mmapped)
+# +32 buf    (u64 base of 64 KiB read buffer, 0 if mmapped)
+# +40 alias  (u64 pointer to underlying slot struct; aliases first stdin slot if '-' repeated)
+PASTE_MAX = 32
+
+P_TERM = 0x61440       # u64 terminator byte (\n or \0)
+P_STDIN_SLOT = 0x61448 # u64 pointer to first stdin slot (or 0)
+P_LBUF = 0x61450       # u64 dynamic straddle line buffer ptr
+P_LCAP = 0x61458       # u64 dynamic straddle line buffer cap
+P_LLEN = 0x61460       # u64 dynamic straddle line buffer len
+
+
+def fast_outbuf_copy_and_term(g: G, src_reg, len_reg, term_reg=None) -> None:
+    """Copy `len_reg` bytes from `src_reg` to F_OUTBUF, plus optional `term_reg` byte.
+    Uses fast SSE2 overlapping loads for 16..32B and 32B loop for longer slices.
+    Clobbers RAX, RCX, RDX, RSI, RDI, R8, R9, R10, XMM0, XMM1. Preserves XMM7."""
+    a = g.a
+    tag = g.u("foc")
+    slow = f"{tag}_slow"
+    fits = f"{tag}_fits"
+    c_lt16 = f"{tag}_lt16"
+    c_gt32 = f"{tag}_gt32"
+    c_l32 = f"{tag}_l32"
+    c_lt8 = f"{tag}_lt8"
+    c_lt4 = f"{tag}_lt4"
+    c_zero = f"{tag}_zero"
+    c_after = f"{tag}_after"
+    done = f"{tag}_done"
+
+    if src_reg != RSI:
+        a.mov_rr(RSI, src_reg)
+    if len_reg != RDX:
+        a.mov_rr(RDX, len_reg)
+
+    extra = 1 if term_reg is not None else 0
+    # If len >= 16384, delegate to outbuf_write + optional term byte
+    a.cmp_ri(RDX, 16384)
+    a.jae(slow)
+    a.load64(RCX, R15, F_OUTLEN)
+    a.lea_idx(RAX, RCX, RDX, 1, disp=extra)
+    a.cmp_ri(RAX, OUTBUF_CAP)
+    a.jbe(fits)
+    a.push(RSI)
+    a.push(RDX)
+    if term_reg is not None:
+        a.push(term_reg)
+    outbuf_flush(g)
+    if term_reg is not None:
+        a.pop(term_reg)
+    a.pop(RDX)
+    a.pop(RSI)
+    a.xor32(RCX)
+
+    a.label(fits)
+    a.lea_base_disp(RDI, R15, F_OUTBUF)
+    a.add_rr(RDI, RCX)
+    a.lea_idx(R10, RCX, RDX, 1, disp=extra)
+    a.store64(R15, R10, F_OUTLEN)
+
+    a.test_rr(RDX, RDX)
+    a.jz(c_zero)
+    a.cmp_ri(RDX, 16)
+    a.jb(c_lt16)
+    a.cmp_ri(RDX, 32)
+    a.ja(c_gt32)
+    # 16 <= len <= 32: 2 unaligned 16-byte loads + 2 stores!
+    a.movdqu_load(0, RSI, 0)
+    a.movdqu_load_idx(1, RSI, RDX, 1, disp=-16)
+    a.movdqu_store(RDI, 0, 0)
+    a.movdqu_store_idx(RDI, RDX, 1, 1, disp=-16)
+    a.add_rr(RDI, RDX)
+    a.jmp(c_after)
+
+    a.label(c_gt32)
+    a.lea_idx(R8, RSI, RDX, 1)  # src_end
+    a.lea_idx(R9, RDI, RDX, 1)  # dst_end
+    a.label(c_l32)
+    a.movdqu_load(0, RSI, 0)
+    a.movdqu_load(1, RSI, 16)
+    a.movdqu_store(RDI, 0, 0)
+    a.movdqu_store(RDI, 1, 16)
+    a.add_ri(RSI, 32)
+    a.add_ri(RDI, 32)
+    a.sub_ri(RDX, 32)
+    a.cmp_ri(RDX, 32)
+    a.ja(c_l32)
+    # 1 <= RDX <= 32, and original length > 32 so [end-32..end) is completely valid!
+    a.cmp_ri(RDX, 16)
+    a.jbe(f"{tag}_tail16")
+    a.movdqu_load(0, RSI, 0)
+    a.movdqu_store(RDI, 0, 0)
+    a.label(f"{tag}_tail16")
+    a.movdqu_load(1, R8, -16)
+    a.movdqu_store(R9, 1, -16)
+    a.mov_rr(RDI, R9)
+    a.jmp(c_after)
+
+    a.label(c_lt16)
+    a.cmp_ri(RDX, 8)
+    a.jb(c_lt8)
+    # 8 <= len < 16
+    a.load64(RAX, RSI, 0)
+    a.load64_idx(R8, RSI, RDX, 1, disp=-8)
+    a.store64(RDI, RAX, 0)
+    a.store64_idx(RDI, RDX, R8, 1, disp=-8)
+    a.add_rr(RDI, RDX)
+    a.jmp(c_after)
+
+    a.label(c_lt8)
+    a.cmp_ri(RDX, 4)
+    a.jb(c_lt4)
+    # 4 <= len < 8
+    a.load32(RAX, RSI, 0)
+    a.load32_idx(R8, RSI, RDX, 1, disp=-4)
+    a.store32(RDI, RAX, 0)
+    a.store32_idx(RDI, RDX, R8, 1, disp=-4)
+    a.add_rr(RDI, RDX)
+    a.jmp(c_after)
+
+    a.label(c_lt4)
+    # 1 <= len <= 3: branchless 3-point copy [0], [len>>1], [len-1]
+    a.load8(RAX, RSI, 0)
+    a.mov_rr(R8, RDX)
+    a.shr_ri(R8, 1)
+    a.load8_idx(R9, RSI, R8, 1)
+    a.load8_idx(RCX, RSI, RDX, 1, disp=-1)
+    a.store8_r(RDI, RAX, 0)
+    a.store8_idx(RDI, R8, R9, 1)
+    a.store8_idx(RDI, RDX, RCX, 1, disp=-1)
+    a.add_rr(RDI, RDX)
+    a.jmp(c_after)
+
+    a.label(c_zero)
+    a.label(c_after)
+    if term_reg is not None:
+        a.store8_r(RDI, term_reg, 0)
+    a.jmp(done)
+
+    a.label(slow)
+    if term_reg is not None:
+        a.push(term_reg)
+    outbuf_write(g, RSI, RDX)
+    if term_reg is not None:
+        a.pop(RAX)
+        outbuf_putc_reg(g, RAX)
+    a.label(done)
 
 
 def emit_paste() -> None:
@@ -34,18 +191,36 @@ def emit_paste() -> None:
     g.scan_help_version_all()
     a = g.a
     a.xor32(RAX)
-    a.store64(R15, RAX, F_OPT)    # serial
-    a.store64(R15, RAX, F_OPT2)   # zero
+    a.store64(R15, RAX, F_OPT)          # serial
+    a.store64(R15, RAX, F_OPT2)         # zero
+    a.store64(R15, RAX, P_STDIN_SLOT)
+    a.store64(R15, RAX, P_LBUF)
+    a.store64(R15, RAX, P_LCAP)
     a.mov_ri(RAX, 1)
     a.store64(R15, RAX, F_DELIMN)
     a.lea_base_disp(RDI, R15, F_DELIM)
     a.store8_ri(RDI, 9)
+
+    # Pass 1: parse options (respecting '--')
     a.mov_ri(R13, 1)
     a.label("pa_args")
     a.load64(RBX, R15, F_ARGC)
     a.cmp_rr(R13, RBX)
     a.jge("pa_files_init")
     g.argv_i(R13, RDI)
+    a.load8(RAX, RDI)
+    a.cmp_ri(RAX, ord("-"))
+    a.jne("pa_next")
+    a.load8(RAX, RDI, 1)
+    a.test_rr(RAX, RAX)
+    a.jz("pa_next")
+    a.cmp_ri(RAX, ord("-"))
+    a.jne("pa_chk_opts")
+    a.load8(RAX, RDI, 2)
+    a.test_rr(RAX, RAX)
+    a.jz("pa_files_init")  # '--' stops option scan
+
+    a.label("pa_chk_opts")
     g.eq_opt(RDI, "opt_s", "pa_serial", "pa_n1")
     a.label("pa_n1")
     g.eq_opt(RDI, "opt_serial", "pa_serial", "pa_n2")
@@ -60,9 +235,6 @@ def emit_paste() -> None:
     a.label("pa_n6")
     skip_long_prefix(g, RDI, "opt_delims", "pa_deq", "pa_n7")
     a.label("pa_n7")
-    a.load8(RAX, RDI)
-    a.cmp_ri(RAX, ord("-"))
-    a.jne("pa_next")
     a.load8(RAX, RDI, 1)
     a.cmp_ri(RAX, ord("-"))
     a.je("pa_next")
@@ -126,9 +298,11 @@ def emit_paste() -> None:
     a.inc(R13)
     a.jmp("pa_args")
 
+    # Pass 2: collect file operands
     a.label("pa_files_init")
     a.xor32(RAX)
-    a.store64(R15, RAX, F_N)  # file count
+    a.store64(R15, RAX, F_N)       # file count
+    a.store64(R15, RAX, F_OPT3)    # '--' seen flag
     a.mov_ri(R13, 1)
     a.label("pa_collect")
     a.store64(R15, R13, F_ARGI)
@@ -136,27 +310,46 @@ def emit_paste() -> None:
     a.cmp_rr(R13, RBX)
     a.jge("pa_collected")
     g.argv_i(R13, RDI)
+    a.load64(RAX, R15, F_OPT3)
+    a.test_rr(RAX, RAX)
+    a.jnz("pa_add")
     a.load8(RAX, RDI)
     a.cmp_ri(RAX, ord("-"))
     a.jne("pa_add")
     a.load8(RAX, RDI, 1)
     a.test_rr(RAX, RAX)
     a.jz("pa_add")
-    # skip options and delimiter arguments
-    g.eq_opt(RDI, "opt_d", "pa_skip1", "pa_sk2")
-    a.label("pa_sk2")
-    g.eq_opt(RDI, "opt_delims", "pa_skip1", "pa_sk3")
-    a.label("pa_sk3")
-    # -zd consumes the following argument when the delimiter is separate
-    a.load8(RAX, RDI, 1)
-    a.cmp_ri(RAX, ord("z"))
-    a.jne("pa_skip0")
+    a.cmp_ri(RAX, ord("-"))
+    a.jne("pa_cshort")
     a.load8(RAX, RDI, 2)
+    a.test_rr(RAX, RAX)
+    a.jnz("pa_clong")
+    a.mov_ri(RAX, 1)
+    a.store64(R15, RAX, F_OPT3)
+    a.jmp("pa_skip0")
+    a.label("pa_clong")
+    g.eq_opt(RDI, "opt_delims", "pa_skip1", "pa_skip0")
+    a.label("pa_cshort")
+    # walk clustered -[sz]* and see if it ends with 'd' (consuming next arg)
+    a.lea_base_disp(R8, RDI, 1)
+    a.label("pa_csl")
+    a.load8(RAX, R8)
+    a.test_rr(RAX, RAX)
+    a.jz("pa_skip0")
+    a.cmp_ri(RAX, ord("s"))
+    a.je("pa_csn")
+    a.cmp_ri(RAX, ord("z"))
+    a.je("pa_csn")
     a.cmp_ri(RAX, ord("d"))
     a.jne("pa_skip0")
-    a.load8(RAX, RDI, 3)
+    a.load8(RAX, R8, 1)
     a.test_rr(RAX, RAX)
-    a.jnz("pa_skip0")
+    a.jz("pa_skip1")
+    a.jmp("pa_skip0")
+    a.label("pa_csn")
+    a.inc(R8)
+    a.jmp("pa_csl")
+
     a.label("pa_skip1")
     a.load64(R13, R15, F_ARGI)
     a.inc(R13)
@@ -165,51 +358,129 @@ def emit_paste() -> None:
     a.load64(R13, R15, F_ARGI)
     a.inc(R13)
     a.jmp("pa_collect")
+
     a.label("pa_add")
     a.load64(RCX, R15, F_N)
     a.cmp_ri(RCX, PASTE_MAX)
     a.jae("pa_collected")
     paste_slot(g, RCX, R8)
+    a.store64(R15, R8, F_PTR2)
     is_dash(g, RDI, "pa_stdin", "pa_open")
+
     a.label("pa_stdin")
+    a.load64(RAX, R15, P_STDIN_SLOT)
+    a.test_rr(RAX, RAX)
+    a.jz("pa_stdin_first")
+    # Alias existing stdin stream!
+    a.load64(R8, R15, F_PTR2)
+    a.xor32(RCX)
+    a.store64(R8, RCX, 0)
+    a.store64(R8, RAX, 40)
+    a.jmp("pa_inc_n")
+
+    a.label("pa_stdin_first")
+    a.load64(R8, R15, F_PTR2)
+    a.store64(R15, R8, P_STDIN_SLOT)
     a.xor32(RAX)
     a.store64(R8, RAX, 0)
-    a.jmp("pa_added")
+    a.store64(R8, R8, 40)
+    paste_alloc_readbuf(g)
+    a.jmp("pa_inc_n")
+
     a.label("pa_open")
+    a.store64(R15, RDI, F_SAVE)
     open_path(g, RDI, O_RDONLY)
     a.test_rr(RAX, RAX)
     a.js("pa_openfail")
+    a.load64(R8, R15, F_PTR2)
     a.store64(R8, RAX, 0)
-    a.jmp("pa_added")
+    a.store64(R8, R8, 40)
+    # Try fstat + mmap for regular file with st_size > 0
+    fstat_fd(g, RAX, F_STATB)
+    a.test_rr(RAX, RAX)
+    a.jnz("pa_use_rbuf")
+    a.load32(RAX, R15, F_STATB + ST_MODE)
+    a.and32_ri(RAX, S_IFMT)
+    a.cmp32_ri(RAX, S_IFREG)
+    a.jne("pa_use_rbuf")
+    a.load64(RSI, R15, F_STATB + ST_SIZE)
+    a.test_rr(RSI, RSI)
+    a.jle("pa_use_rbuf")
+    # mmap(0, st_size, PROT_READ, MAP_PRIVATE, fd, 0)
+    a.push(RSI)
+    a.load64(R8, R15, F_PTR2)
+    a.load64(R8, R8, 0)  # fd in R8
+    a.mov_ri32(RAX, SYS_MMAP)
+    g.sys.add("mmap")
+    a.xor32(RDI)
+    a.mov_ri32(RDX, PROT_READ)
+    a.mov_ri32(R10, MAP_PRIVATE)
+    a.xor32(R9)
+    a.syscall("mmap")
+    a.pop(RSI)
+    a.test_rr(RAX, RAX)
+    a.js("pa_use_rbuf")
+    a.load64(R8, R15, F_PTR2)
+    a.store64(R8, RAX, 8)   # cur = map_base
+    a.add_rr(RAX, RSI)
+    a.store64(R8, RAX, 16)  # end = map_base + st_size
+    a.mov_ri(RAX, 1)
+    a.store64(R8, RAX, 24)  # eof = 1 (all data mapped)
+    a.xor32(RAX)
+    a.store64(R8, RAX, 32)  # buf = 0
+    a.jmp("pa_inc_n")
+
+    a.label("pa_use_rbuf")
+    paste_alloc_readbuf(g)
+    a.jmp("pa_inc_n")
+
     a.label("pa_openfail")
+    a.load64(RDI, R15, F_SAVE)
     err_open(g, RDI)
+    a.load64(R8, R15, F_PTR2)
     a.mov_ri(RAX, -1)
     a.store64(R8, RAX, 0)
-    a.label("pa_added")
     a.xor32(RAX)
     a.store64(R8, RAX, 8)
     a.store64(R8, RAX, 16)
+    a.mov_ri(RAX, 1)
     a.store64(R8, RAX, 24)
+    a.xor32(RAX)
+    a.store64(R8, RAX, 32)
+    a.store64(R8, R8, 40)
+
+    a.label("pa_inc_n")
     a.load64(RCX, R15, F_N)
     a.inc(RCX)
     a.store64(R15, RCX, F_N)
     a.load64(R13, R15, F_ARGI)
     a.inc(R13)
     a.jmp("pa_collect")
+
     a.label("pa_collected")
     a.load64(RAX, R15, F_N)
     a.test_rr(RAX, RAX)
     a.jnz("pa_have")
-    # no files: stdin
+    # default: stdin
     a.mov_ri(RAX, 1)
     a.store64(R15, RAX, F_N)
     paste_slot(g, None, R8)
+    a.store64(R15, R8, F_PTR2)
     a.xor32(RAX)
     a.store64(R8, RAX, 0)
-    a.store64(R8, RAX, 8)
-    a.store64(R8, RAX, 16)
-    a.store64(R8, RAX, 24)
+    a.store64(R8, R8, 40)
+    paste_alloc_readbuf(g)
+
     a.label("pa_have")
+    # Setup P_TERM and broadcast into XMM7
+    a.mov_ri(RAX, 10)
+    a.xor32(RCX)
+    a.load64(RDX, R15, F_OPT2)
+    a.test_rr(RDX, RDX)
+    a.cmovne(RAX, RCX)
+    a.store64(R15, RAX, P_TERM)
+    a.broadcast_byte_xmm(7, RAX)
+
     a.load64(RAX, R15, F_OPT)
     a.test_rr(RAX, RAX)
     a.jnz("pa_do_serial")
@@ -218,6 +489,7 @@ def emit_paste() -> None:
     a.label("pa_do_serial")
     paste_serial(g)
     a.label("pa_done")
+    outbuf_flush(g)
     g.exit_(None)
     g.finish(intent(
         "paste",
@@ -232,8 +504,21 @@ def paste_slot(g: G, idx_reg, dst) -> None:
     if idx_reg is None:
         return
     a.mov_rr(RAX, idx_reg)
-    a.shl_ri(RAX, 5)
+    a.shl_ri(RAX, 6)
     a.add_rr(dst, RAX)
+
+
+def paste_alloc_readbuf(g: G) -> None:
+    """Allocate a 64 KiB read buffer for slot at F_PTR2."""
+    a = g.a
+    a.mov_ri(RAX, 65536)
+    mmap_anon(g, RAX)
+    a.load64(R8, R15, F_PTR2)
+    a.store64(R8, RAX, 8)   # cur = buf
+    a.store64(R8, RAX, 16)  # end = buf
+    a.store64(R8, RAX, 32)  # buf = buf
+    a.xor32(RAX)
+    a.store64(R8, RAX, 24)  # eof = 0
 
 
 def paste_set_delims(g: G) -> None:
@@ -306,10 +591,6 @@ def paste_set_delims(g: G) -> None:
     a.label("pd_bad")
     g.write_prog_err()
     g.write_label("err_bs", 49, 2)
-    a.load64(RSI, R15, F_PTR)
-    # print the original argument: walk back? F_SAVE holds start if we stored it.
-    # The pointer now sits on the trailing NUL's predecessor which is the backslash.
-    # Print from the argument start saved below.
     a.load64(RSI, R15, F_SAVE)
     g.write_cstr(RSI, 2)
     g.write_label("pnl", 1, 2)
@@ -318,197 +599,374 @@ def paste_set_delims(g: G) -> None:
     a.load64(RAX, R15, F_DELIMN)
     a.test_rr(RAX, RAX)
     a.jnz("pd_ok")
-    # empty list means one empty delimiter
     a.mov_ri(RAX, 1)
     a.store64(R15, RAX, F_DELIMN)
     a.lea_base_disp(RDI, R15, F_DELIM)
-    a.xor32(RAX)
     a.store8_ri(RDI, 0)
     a.label("pd_ok")
 
 
-def paste_getc(g: G, slot, eof: str) -> None:
-    """Read one byte from paste slot pointer into rax."""
+def paste_next_slice(g: G, slot_reg, got: str, none: str) -> None:
+    """Find next line slice from slot `slot_reg` (following +40 alias).
+    On `got`: RSI = line_ptr, RDX = line_len (excluding delimiter).
+    On `none`: stream is at EOF with no bytes left."""
     a = g.a
-    have, take, refill, done = g.u("pg"), g.u("pgt"), g.u("pgr"), g.u("pgd")
-    a.store64(R15, slot, F_PTR2)
-    a.label(have)
-    a.load64(R8, R15, F_PTR2)
-    a.load64(RAX, R8, 8)
-    a.load64(RCX, R8, 16)
-    a.cmp_rr(RAX, RCX)
-    a.jb(take)
-    a.load64(RAX, R8, 24)
+    tag = g.u("pns")
+    have_buf = f"{tag}_hb"
+    l16 = f"{tag}_16"
+    l1 = f"{tag}_1"
+    hit16 = f"{tag}_h16"
+    hit1 = f"{tag}_h1"
+    no_hit = f"{tag}_nh"
+    straddle = f"{tag}_str"
+    str_loop = f"{tag}_sl"
+    str_16 = f"{tag}_s16"
+    str_1 = f"{tag}_s1"
+    str_h16 = f"{tag}_sh16"
+    str_h1 = f"{tag}_sh1"
+    str_nh = f"{tag}_snh"
+    str_eof = f"{tag}_seof"
+    eof_set = f"{tag}_eofs"
+
+    a.load64(R8, slot_reg, 40)  # follow alias
+    a.load64(RSI, R8, 8)        # cur
+    a.load64(R10, R8, 16)       # end
+    a.cmp_rr(RSI, R10)
+    a.jb(have_buf)
+    a.load64(RAX, R8, 24)       # eof
     a.test_rr(RAX, RAX)
-    a.jnz(eof)
-    a.label(refill)
-    a.load64(R8, R15, F_PTR2)
-    a.load64(RDI, R8, 0)
-    a.mov_rr(RAX, R8)
-    a.lea_base_disp(RCX, R15, F_WORK)
-    a.sub_rr(RAX, RCX)
-    a.shr_ri(RAX, 5)
-    a.shl_ri(RAX, 12)
-    a.lea_base_disp(RSI, R15, PBUF)
-    a.add_rr(RSI, RAX)
-    a.mov_ri(RDX, 4096)
-    a.mov_ri32(RAX, 0)
+    a.jnz(none)
+    a.load64(RDI, R8, 0)        # fd
+    a.cmp_ri(RDI, -1)
+    a.je(none)
+    # refill 64 KiB
+    a.store64(R15, R8, F_PTR2)
+    a.load64(RSI, R8, 32)
+    a.mov_ri(RDX, 65536)
+    a.mov_ri32(RAX, SYS_READ)
     g.sys.add("read")
     a.syscall("read")
     a.load64(R8, R15, F_PTR2)
     a.test_rr(RAX, RAX)
-    a.jz(eof + "_set")
-    a.js(eof + "_set")
-    a.store64(R8, RAX, 16)
-    a.xor32(RAX)
-    a.store64(R8, RAX, 8)
-    a.jmp(have)
-    a.label(eof + "_set")
+    a.jle(eof_set)
+    a.load64(RSI, R8, 32)
+    a.store64(R8, RSI, 8)
+    a.lea_idx(R10, RSI, RAX, 1)
+    a.store64(R8, R10, 16)
+    a.jmp(have_buf)
+
+    a.label(eof_set)
+    a.jz(f"{tag}_eof0")
+    a.mov_ri(RCX, 1)
+    a.store64(R15, RCX, F_STATUS)
+    a.label(f"{tag}_eof0")
     a.mov_ri(RAX, 1)
     a.store64(R8, RAX, 24)
-    a.jmp(eof)
-    a.label(take)
-    a.load64(R8, R15, F_PTR2)
-    a.load64(RSI, R8, 8)
-    a.mov_rr(RAX, R8)
-    a.lea_base_disp(RCX, R15, F_WORK)
-    a.sub_rr(RAX, RCX)
-    a.shr_ri(RAX, 5)
-    a.shl_ri(RAX, 12)
-    a.lea_base_disp(RDI, R15, PBUF)
-    a.add_rr(RDI, RAX)
-    a.add_rr(RDI, RSI)
-    a.load8(RAX, RDI)
-    a.inc(RSI)
-    a.store64(R8, RSI, 8)
-    a.label(done)
+    a.jmp(none)
 
+    a.label(have_buf)
+    # Fast zero-copy SSE2 scan in [RSI .. R10)
+    a.mov_rr(R9, RSI)
+    a.mov_rr(RCX, R10)
+    a.sub_rr(RCX, R9)
+    a.cmp_ri(RCX, 16)
+    a.jb(l1)
+    a.lea_base_disp(R11, R10, -16)
+    a.label(l16)
+    a.movdqu_load(2, R9, 0)
+    a.pcmpeqb(2, 7)
+    a.pmovmskb(RAX, 2)
+    a.test_rr(RAX, RAX)
+    a.jnz(hit16)
+    a.add_ri(R9, 16)
+    a.cmp_rr(R9, R11)
+    a.jbe(l16)
 
-def paste_read_line(g: G, slot, dest_off: int, got: str, none: str) -> None:
-    """Read one record into dest. Jump got if a record was read, none if file already exhausted."""
-    a = g.a
-    a.store64(R15, slot, F_PTR2)
-    a.load64(R8, R15, F_PTR2)
+    a.label(l1)
+    a.load64(RCX, R15, P_TERM)
+    a.label(f"{tag}_l1b")
+    a.cmp_rr(R9, R10)
+    a.jae(no_hit)
+    a.load8(RAX, R9, 0)
+    a.cmp_rr(RAX, RCX)
+    a.je(hit1)
+    a.inc(R9)
+    a.jmp(f"{tag}_l1b")
+
+    a.label(hit16)
+    a.bsf32(RAX, RAX)
+    a.add_rr(R9, RAX)
+    a.label(hit1)
+    a.mov_rr(RDX, R9)
+    a.sub_rr(RDX, RSI)
+    a.inc(R9)
+    a.store64(R8, R9, 8)
+    a.jmp(got)
+
+    a.label(no_hit)
+    # Reached end of buffer without delimiter
     a.load64(RAX, R8, 24)
     a.test_rr(RAX, RAX)
-    a.jz("pr_start_" + got)
-    a.load64(RAX, R8, 8)
-    a.load64(RCX, R8, 16)
+    a.jz(straddle)
+    # EOF already reached (e.g. mmapped file lacking final newline): return [RSI..R10) directly!
+    a.mov_rr(RDX, R10)
+    a.sub_rr(RDX, RSI)
+    a.store64(R8, R10, 8)
+    a.jmp(got)
+
+    # Chunk-straddling line on non-mmapped stream: accumulate into P_LBUF
+    a.label(straddle)
+    a.store64(R15, R8, F_PTR2)
+    a.load64(RAX, R15, P_LCAP)
+    a.test_rr(RAX, RAX)
+    a.jnz(f"{tag}_havelbuf")
+    a.mov_ri(RAX, 131072)
+    a.store64(R15, RAX, P_LCAP)
+    mmap_anon(g, RAX)
+    a.store64(R15, RAX, P_LBUF)
+    a.load64(R8, R15, F_PTR2)
+    a.load64(RSI, R8, 8)
+    a.load64(R10, R8, 16)
+    a.label(f"{tag}_havelbuf")
+    a.mov_rr(RDX, R10)
+    a.sub_rr(RDX, RSI)
+    a.store64(R15, RDX, P_LLEN)
+    a.push(RSI)
+    a.push(RDX)
+    mmap_ensure(g, P_LBUF, P_LCAP, RDX)
+    a.pop(RCX)
+    a.pop(RSI)
+    a.load64(RDI, R15, P_LBUF)
+    a.emit_memcpy_sse2(RDI, RSI, RCX, tmp_gpr=RAX, tag=g.u("pscp1"))
+    a.load64(R8, R15, F_PTR2)
+    a.load64(R10, R8, 16)
+    a.store64(R8, R10, 8)
+
+    a.label(str_loop)
+    a.load64(R8, R15, F_PTR2)
+    a.load64(RDI, R8, 0)
+    a.load64(RSI, R8, 32)
+    a.mov_ri(RDX, 65536)
+    a.mov_ri32(RAX, SYS_READ)
+    g.sys.add("read")
+    a.syscall("read")
+    a.load64(R8, R15, F_PTR2)
+    a.test_rr(RAX, RAX)
+    a.jle(str_eof)
+    a.load64(RSI, R8, 32)
+    a.store64(R8, RSI, 8)
+    a.lea_idx(R10, RSI, RAX, 1)
+    a.store64(R8, R10, 16)
+    a.mov_rr(R9, RSI)
+    a.cmp_ri(RAX, 16)
+    a.jb(str_1)
+    a.lea_base_disp(R11, R10, -16)
+    a.label(str_16)
+    a.movdqu_load(2, R9, 0)
+    a.pcmpeqb(2, 7)
+    a.pmovmskb(RAX, 2)
+    a.test_rr(RAX, RAX)
+    a.jnz(str_h16)
+    a.add_ri(R9, 16)
+    a.cmp_rr(R9, R11)
+    a.jbe(str_16)
+    a.label(str_1)
+    a.load64(RCX, R15, P_TERM)
+    a.label(f"{tag}_s1b")
+    a.cmp_rr(R9, R10)
+    a.jae(str_nh)
+    a.load8(RAX, R9, 0)
     a.cmp_rr(RAX, RCX)
-    a.jae(none)
-    a.label("pr_start_" + got)
-    a.xor32(RAX)
-    a.store64(R15, RAX, F_LEN)
-    a.label("pr_ch_" + got)
-    paste_getc(g, slot, "pr_eof_" + got)
-    a.load64(RCX, R15, F_OPT2)
-    a.test_rr(RCX, RCX)
-    a.jz("pr_nl_" + got)
-    a.test_rr(RAX, RAX)
-    a.jz("pr_end_" + got)
-    a.jmp("pr_store_" + got)
-    a.label("pr_nl_" + got)
-    a.cmp_ri(RAX, 10)
-    a.je("pr_end_" + got)
-    a.label("pr_store_" + got)
-    a.load64(RCX, R15, F_LEN)
-    a.cmp_ri(RCX, 65000)
-    a.jae("pr_ch_" + got)
-    a.lea_base_disp(RDI, R15, dest_off)
+    a.je(str_h1)
+    a.inc(R9)
+    a.jmp(f"{tag}_s1b")
+
+    a.label(str_h16)
+    a.bsf32(RAX, RAX)
+    a.add_rr(R9, RAX)
+    a.label(str_h1)
+    # Append [RSI .. R9) to P_LBUF and finish!
+    a.mov_rr(RDX, R9)
+    a.sub_rr(RDX, RSI)
+    a.inc(R9)
+    a.store64(R8, R9, 8)
+    a.load64(RCX, R15, P_LLEN)
+    a.lea_idx(RAX, RCX, RDX, 1)
+    a.push(RSI)
+    a.push(RDX)
+    a.push(RAX)
+    mmap_ensure(g, P_LBUF, P_LCAP, RAX)
+    a.pop(R11)
+    a.pop(RDX)
+    a.pop(RSI)
+    a.load64(RDI, R15, P_LBUF)
+    a.load64(RCX, R15, P_LLEN)
     a.add_rr(RDI, RCX)
-    a.store8_r(RDI, RAX)
-    a.inc(RCX)
-    a.store64(R15, RCX, F_LEN)
-    a.jmp("pr_ch_" + got)
-    a.label("pr_eof_" + got)
-    a.load64(RAX, R15, F_LEN)
-    a.test_rr(RAX, RAX)
-    a.jnz("pr_end_" + got)
-    a.jmp(none)
-    a.label("pr_end_" + got)
+    a.store64(R15, R11, P_LLEN)
+    a.emit_memcpy_sse2(RDI, RSI, RDX, tmp_gpr=RAX, tag=g.u("pscp2"))
+    a.load64(RSI, R15, P_LBUF)
+    a.load64(RDX, R15, P_LLEN)
+    a.jmp(got)
+
+    a.label(str_nh)
+    # Whole chunk had no delimiter: append [RSI .. R10) and keep reading
+    a.mov_rr(RDX, R10)
+    a.sub_rr(RDX, RSI)
+    a.store64(R8, R10, 8)
+    a.load64(RCX, R15, P_LLEN)
+    a.lea_idx(RAX, RCX, RDX, 1)
+    a.push(RSI)
+    a.push(RDX)
+    a.push(RAX)
+    mmap_ensure(g, P_LBUF, P_LCAP, RAX)
+    a.pop(R11)
+    a.pop(RDX)
+    a.pop(RSI)
+    a.load64(RDI, R15, P_LBUF)
+    a.load64(RCX, R15, P_LLEN)
+    a.add_rr(RDI, RCX)
+    a.store64(R15, R11, P_LLEN)
+    a.emit_memcpy_sse2(RDI, RSI, RDX, tmp_gpr=RAX, tag=g.u("pscp3"))
+    a.jmp(str_loop)
+
+    a.label(str_eof)
+    a.jz(f"{tag}_se0")
+    a.mov_ri(RCX, 1)
+    a.store64(R15, RCX, F_STATUS)
+    a.label(f"{tag}_se0")
+    a.mov_ri(RAX, 1)
+    a.store64(R8, RAX, 24)
+    a.load64(RSI, R15, P_LBUF)
+    a.load64(RDX, R15, P_LLEN)
     a.jmp(got)
 
 
-def paste_write_delim(g: G) -> None:
+def paste_emit_delim(g: G) -> None:
+    """Emit next cyclic delimiter byte into F_OUTBUF without div."""
     a = g.a
-    skip = g.u("pwd")
-    a.load64(RAX, R15, F_COL)  # delimiter index
-    a.load64(RCX, R15, F_DELIMN)
-    a.xor32(RDX)
-    a.div(RCX)
+    skip, no_wrap = g.u("ped_s"), g.u("ped_nw")
+    a.load64(RCX, R15, F_COL)
     a.lea_base_disp(RSI, R15, F_DELIM)
-    a.add_rr(RSI, RDX)
-    a.load8(RAX, RSI)
+    a.load8_idx(RAX, RSI, RCX, 1)
+    a.inc(RCX)
+    a.load64(RDX, R15, F_DELIMN)
+    a.cmp_rr(RCX, RDX)
+    a.jb(no_wrap)
+    a.xor32(RCX)
+    a.label(no_wrap)
+    a.store64(R15, RCX, F_COL)
     a.test_rr(RAX, RAX)
     a.jz(skip)
-    a.mov_ri(RDX, 1)
-    g.write_all_rsi_rdx(1)
+    outbuf_putc_reg(g, RAX)
     a.label(skip)
-    a.load64(RAX, R15, F_COL)
-    a.inc(RAX)
-    a.store64(R15, RAX, F_COL)
 
 
 def paste_prime_all(g: G) -> None:
-    """Refill each file and set F_COUNT if any file can still produce a record."""
+    """Ensure every active stream has bytes or EOF; set F_COUNT=1 if any stream has data."""
     a = g.a
-    a.xor32(RAX)
-    a.store64(R15, RAX, F_IDX)
-    a.store64(R15, RAX, F_COUNT)
-    a.label("ppa_loop")
-    a.load64(RAX, R15, F_IDX)
+    tag = g.u("ppa")
+    loop = f"{tag}_loop"
+    done = f"{tag}_done"
+    yes = f"{tag}_yes"
+    nxt = f"{tag}_next"
+    got = f"{tag}_got"
+    eof0 = f"{tag}_eof0"
+    a.xor32(R13)
+    a.store64(R15, R13, F_COUNT)
+    a.label(loop)
     a.load64(RCX, R15, F_N)
-    a.cmp_rr(RAX, RCX)
-    a.jae("ppa_done")
-    a.load64(RCX, R15, F_IDX)
-    paste_slot(g, RCX, R8)
-    a.load64(RAX, R8, 0)
-    a.cmp_ri(RAX, -1)
-    a.je("ppa_next")
-    a.load64(RAX, R8, 24)
-    a.test_rr(RAX, RAX)
-    a.jnz("ppa_next")
+    a.cmp_rr(R13, RCX)
+    a.jae(done)
+    paste_slot(g, R13, R8)
+    a.load64(R8, R8, 40)  # follow alias
     a.load64(RAX, R8, 8)
     a.load64(RCX, R8, 16)
     a.cmp_rr(RAX, RCX)
-    a.jb("ppa_yes")
-    # refill once
-    a.store64(R15, R8, F_PTR2)
+    a.jb(yes)
+    a.load64(RAX, R8, 24)
+    a.test_rr(RAX, RAX)
+    a.jnz(nxt)
     a.load64(RDI, R8, 0)
-    a.mov_rr(RAX, R8)
-    a.lea_base_disp(RCX, R15, F_WORK)
-    a.sub_rr(RAX, RCX)
-    a.shr_ri(RAX, 5)
-    a.shl_ri(RAX, 12)
-    a.lea_base_disp(RSI, R15, PBUF)
-    a.add_rr(RSI, RAX)
-    a.mov_ri(RDX, 4096)
-    a.mov_ri32(RAX, 0)
+    a.cmp_ri(RDI, -1)
+    a.je(nxt)
+    # refill 64 KiB
+    a.store64(R15, R8, F_PTR2)
+    a.load64(RSI, R8, 32)
+    a.mov_ri(RDX, 65536)
+    a.mov_ri32(RAX, SYS_READ)
     g.sys.add("read")
     a.syscall("read")
     a.load64(R8, R15, F_PTR2)
     a.test_rr(RAX, RAX)
-    a.jg("ppa_got")
+    a.jg(got)
+    a.jz(eof0)
+    a.mov_ri(RCX, 1)
+    a.store64(R15, RCX, F_STATUS)
+    a.label(eof0)
     a.mov_ri(RAX, 1)
     a.store64(R8, RAX, 24)
-    a.jmp("ppa_next")
-    a.label("ppa_got")
-    a.store64(R8, RAX, 16)
-    a.xor32(RAX)
-    a.store64(R8, RAX, 8)
-    a.label("ppa_yes")
+    a.jmp(nxt)
+    a.label(got)
+    a.load64(RSI, R8, 32)
+    a.store64(R8, RSI, 8)
+    a.add_rr(RSI, RAX)
+    a.store64(R8, RSI, 16)
+    a.label(yes)
     a.mov_ri(RAX, 1)
     a.store64(R15, RAX, F_COUNT)
-    a.label("ppa_next")
-    a.load64(RAX, R15, F_IDX)
-    a.inc(RAX)
-    a.store64(R15, RAX, F_IDX)
-    a.jmp("ppa_loop")
-    a.label("ppa_done")
+    a.label(nxt)
+    a.inc(R13)
+    a.jmp(loop)
+    a.label(done)
 
 
 def paste_parallel(g: G) -> None:
     a = g.a
+    # Super-fast path when F_N == 2 and F_DELIMN == 1 and F_DELIM[0] != 0
+    # (covers `paste file1 file2` and `paste -dX file1 file2`!).
+    a.load64(RAX, R15, F_N)
+    a.cmp_ri(RAX, 2)
+    a.jne("pp_round")
+    a.load64(RAX, R15, F_DELIMN)
+    a.cmp_ri(RAX, 1)
+    a.jne("pp_round")
+    a.lea_base_disp(RSI, R15, F_DELIM)
+    a.load8(R14, RSI, 0)  # R14 = single delimiter byte (0 means empty)
+
+    a.label("pp2_round")
+    paste_prime_all(g)
+    a.load64(RAX, R15, F_COUNT)
+    a.test_rr(RAX, RAX)
+    a.jz("pp_close")
+    # File 0
+    a.lea_base_disp(R8, R15, F_WORK)
+    paste_next_slice(g, R8, "pp2_got0", "pp2_no0")
+    a.label("pp2_got0")
+    a.test_rr(R14, R14)
+    a.jz("pp2_g0_nod")
+    fast_outbuf_copy_and_term(g, RSI, RDX, term_reg=R14)
+    a.jmp("pp2_f1")
+    a.label("pp2_g0_nod")
+    fast_outbuf_copy_and_term(g, RSI, RDX, term_reg=None)
+    a.jmp("pp2_f1")
+    a.label("pp2_no0")
+    a.test_rr(R14, R14)
+    a.jz("pp2_f1")
+    outbuf_putc_reg(g, R14)
+
+    a.label("pp2_f1")
+    a.lea_base_disp(R8, R15, F_WORK + 64)
+    paste_next_slice(g, R8, "pp2_got1", "pp2_no1")
+    a.label("pp2_got1")
+    a.load64(R11, R15, P_TERM)
+    fast_outbuf_copy_and_term(g, RSI, RDX, term_reg=R11)
+    a.jmp("pp2_round")
+    a.label("pp2_no1")
+    a.load64(RAX, R15, P_TERM)
+    outbuf_putc_reg(g, RAX)
+    a.jmp("pp2_round")
+
+    # General N-file parallel loop
     a.label("pp_round")
     paste_prime_all(g)
     a.load64(RAX, R15, F_COUNT)
@@ -516,8 +974,7 @@ def paste_parallel(g: G) -> None:
     a.jz("pp_close")
     a.xor32(RAX)
     a.store64(R15, RAX, F_IDX)
-    a.store64(R15, RAX, F_COUNT)  # lines produced this round
-    a.store64(R15, RAX, F_COL)    # delimiter cursor
+    a.store64(R15, RAX, F_COL)
     a.label("pp_file")
     a.load64(RAX, R15, F_IDX)
     a.load64(RCX, R15, F_N)
@@ -525,43 +982,21 @@ def paste_parallel(g: G) -> None:
     a.jae("pp_endround")
     a.test_rr(RAX, RAX)
     a.jz("pp_nodelim")
-    paste_write_delim(g)
+    paste_emit_delim(g)
     a.label("pp_nodelim")
     a.load64(RCX, R15, F_IDX)
     paste_slot(g, RCX, R8)
-    a.load64(RAX, R8, 0)
-    a.cmp_ri(RAX, -1)
-    a.je("pp_next")
-    paste_read_line(g, R8, F_LINE, "pp_got", "pp_next")
+    paste_next_slice(g, R8, "pp_got", "pp_next")
     a.label("pp_got")
-    a.load64(RDX, R15, F_LEN)
-    a.test_rr(RDX, RDX)
-    a.jz("pp_mark")
-    a.lea_base_disp(RSI, R15, F_LINE)
-    g.write_all_rsi_rdx(1)
-    a.label("pp_mark")
-    a.mov_ri(RAX, 1)
-    a.store64(R15, RAX, F_COUNT)
+    fast_outbuf_copy_and_term(g, RSI, RDX, term_reg=None)
     a.label("pp_next")
     a.load64(RAX, R15, F_IDX)
     a.inc(RAX)
     a.store64(R15, RAX, F_IDX)
     a.jmp("pp_file")
     a.label("pp_endround")
-    a.load64(RAX, R15, F_COUNT)
-    a.test_rr(RAX, RAX)
-    a.jz("pp_close")
-    a.lea_base_disp(RSI, R15, 0)
-    a.load64(RAX, R15, F_OPT2)
-    a.test_rr(RAX, RAX)
-    a.jz("pp_nl")
-    a.store8_ri(RSI, 0)
-    a.jmp("pp_term")
-    a.label("pp_nl")
-    a.store8_ri(RSI, 10)
-    a.label("pp_term")
-    a.mov_ri(RDX, 1)
-    g.write_all_rsi_rdx(1)
+    a.load64(RAX, R15, P_TERM)
+    outbuf_putc_reg(g, RAX)
     a.jmp("pp_round")
     a.label("pp_close")
     paste_close_all(g)
@@ -587,19 +1022,18 @@ def paste_serial(g: G) -> None:
     a.label("ps_line")
     a.load64(RCX, R15, F_IDX)
     paste_slot(g, RCX, R8)
-    paste_read_line(g, R8, F_LINE, "ps_got", "ps_fin")
+    paste_next_slice(g, R8, "ps_got", "ps_fin")
     a.label("ps_got")
     a.load64(RAX, R15, F_COUNT)
     a.test_rr(RAX, RAX)
     a.jz("ps_first")
-    paste_write_delim(g)
+    a.push(RSI)
+    a.push(RDX)
+    paste_emit_delim(g)
+    a.pop(RDX)
+    a.pop(RSI)
     a.label("ps_first")
-    a.load64(RDX, R15, F_LEN)
-    a.test_rr(RDX, RDX)
-    a.jz("ps_marked")
-    a.lea_base_disp(RSI, R15, F_LINE)
-    g.write_all_rsi_rdx(1)
-    a.label("ps_marked")
+    fast_outbuf_copy_and_term(g, RSI, RDX, term_reg=None)
     a.mov_ri(RAX, 1)
     a.store64(R15, RAX, F_COUNT)
     a.jmp("ps_line")
@@ -607,17 +1041,8 @@ def paste_serial(g: G) -> None:
     a.load64(RAX, R15, F_COUNT)
     a.test_rr(RAX, RAX)
     a.jz("ps_next")
-    a.lea_base_disp(RSI, R15, 0)
-    a.load64(RAX, R15, F_OPT2)
-    a.test_rr(RAX, RAX)
-    a.jz("ps_nl")
-    a.store8_ri(RSI, 0)
-    a.jmp("ps_term")
-    a.label("ps_nl")
-    a.store8_ri(RSI, 10)
-    a.label("ps_term")
-    a.mov_ri(RDX, 1)
-    g.write_all_rsi_rdx(1)
+    a.load64(RAX, R15, P_TERM)
+    outbuf_putc_reg(g, RAX)
     a.label("ps_next")
     a.load64(RAX, R15, F_IDX)
     a.inc(RAX)
@@ -630,27 +1055,55 @@ def paste_serial(g: G) -> None:
 def paste_close_all(g: G) -> None:
     a = g.a
     loop, done, inc = g.u("pcl"), g.u("pcd"), g.u("pci")
-    a.xor32(RAX)
-    a.store64(R15, RAX, F_IDX)
+    a.xor32(R13)
     a.label(loop)
-    a.load64(RAX, R15, F_IDX)
     a.load64(RCX, R15, F_N)
-    a.cmp_rr(RAX, RCX)
+    a.cmp_rr(R13, RCX)
     a.jae(done)
-    a.load64(RCX, R15, F_IDX)
-    paste_slot(g, RCX, R8)
+    paste_slot(g, R13, R8)
     a.load64(RAX, R8, 0)
     a.test_rr(RAX, RAX)
-    a.jz(inc)
-    a.cmp_ri(RAX, -1)
-    a.je(inc)
+    a.jle(inc)
     close_fd(g, RAX)
     a.label(inc)
-    a.load64(RAX, R15, F_IDX)
-    a.inc(RAX)
-    a.store64(R15, RAX, F_IDX)
+    a.inc(R13)
     a.jmp(loop)
     a.label(done)
+
+
+# ============================================================================
+# comm
+# ============================================================================
+
+C_CUR1 = 0x61440
+C_END1 = 0x61448
+C_CUR2 = 0x61450
+C_END2 = 0x61458
+C_LP1 = 0x61460
+C_LL1 = 0x61468
+C_LP2 = 0x61470
+C_LL2 = 0x61478
+C_PP1 = 0x61480
+C_PL1 = 0x61488
+C_PP2 = 0x61490
+C_PL2 = 0x61498
+C_HAVE1 = 0x614A0
+C_HAVE2 = 0x614A8
+C_HASP1 = 0x614B0
+C_HASP2 = 0x614B8
+C_UNPAIR = 0x614C0
+C_WARN1 = 0x614C8
+C_WARN2 = 0x614D0
+C_CNT1 = 0x614D8
+C_CNT2 = 0x614E0
+C_CNT3 = 0x614E8
+C_CAP1 = 0x614F0
+C_CAP2 = 0x614F8
+C_TERM = 0x61500
+C_PFX2_LEN = 0x61508
+C_PFX3_LEN = 0x61510
+C_PFX2 = 0x31000       # up to 256 bytes prefix for col 2
+C_PFX3 = 0x31200       # up to 512 bytes prefix for col 3
 
 
 def emit_comm() -> None:
@@ -696,6 +1149,19 @@ def emit_comm() -> None:
     a.cmp_rr(R13, RBX)
     a.jge("cm_operands")
     g.argv_i(R13, RDI)
+    a.load8(RAX, RDI)
+    a.cmp_ri(RAX, ord("-"))
+    a.jne("cm_next")
+    a.load8(RAX, RDI, 1)
+    a.test_rr(RAX, RAX)
+    a.jz("cm_next")
+    a.cmp_ri(RAX, ord("-"))
+    a.jne("cm_chk_opts")
+    a.load8(RAX, RDI, 2)
+    a.test_rr(RAX, RAX)
+    a.jz("cm_operands")  # '--'
+
+    a.label("cm_chk_opts")
     g.eq_opt(RDI, "opt_z", "cm_zero", "cm_n1")
     a.label("cm_n1")
     g.eq_opt(RDI, "opt_zero", "cm_zero", "cm_n2")
@@ -710,9 +1176,6 @@ def emit_comm() -> None:
     a.label("cm_n6")
     skip_long_prefix(g, RDI, "opt_od", "cm_odeq", "cm_n7")
     a.label("cm_n7")
-    a.load8(RAX, RDI)
-    a.cmp_ri(RAX, ord("-"))
-    a.jne("cm_next")
     a.load8(RAX, RDI, 1)
     a.cmp_ri(RAX, ord("-"))
     a.je("cm_next")
@@ -780,17 +1243,11 @@ def emit_comm() -> None:
     a.store64(R15, RSI, F_PTR)
     a.load64(RAX, R15, F_SAVE)
     a.test_rr(RAX, RAX)
-    a.jz("cm_odnew")
-    # same delimiter is allowed
-    a.load64(RDI, R15, F_PTR2)
-    a.mov_rr(RSI, R15)  # dummy, compare below
-    a.jmp("cm_odcmp")
-    a.label("cm_odnew")
+    a.jnz("cm_odcmp")
     a.mov_ri(RAX, 1)
     a.store64(R15, RAX, F_SAVE)
     a.load64(RSI, R15, F_PTR)
     a.store64(R15, RSI, F_PTR2)
-    # copy delimiter
     a.xor32(RCX)
     a.label("cm_odcpy")
     a.load64(RSI, R15, F_PTR)
@@ -810,7 +1267,6 @@ def emit_comm() -> None:
     # GNU treats an empty delimiter as a single NUL byte.
     a.mov_ri(RCX, 1)
     a.lea_base_disp(RDI, R15, F_DELIM)
-    a.xor32(RAX)
     a.store8_ri(RDI, 0)
     a.label("cm_odlenok")
     a.store64(R15, RCX, F_DELIMN)
@@ -839,21 +1295,33 @@ def emit_comm() -> None:
     a.jmp("cm_args")
 
     a.label("cm_operands")
-    # collect two file operands
     a.xor32(RAX)
     a.store64(R15, RAX, F_N)
+    a.store64(R15, RAX, F_IDX)  # '--' seen
     a.mov_ri(R13, 1)
     a.label("cm_scan")
     a.load64(RBX, R15, F_ARGC)
     a.cmp_rr(R13, RBX)
     a.jge("cm_scanned")
     g.argv_i(R13, RDI)
+    a.load64(RAX, R15, F_IDX)
+    a.test_rr(RAX, RAX)
+    a.jnz("cm_take")
     a.load8(RAX, RDI)
     a.cmp_ri(RAX, ord("-"))
     a.jne("cm_take")
     a.load8(RAX, RDI, 1)
     a.test_rr(RAX, RAX)
     a.jz("cm_take")
+    a.cmp_ri(RAX, ord("-"))
+    a.jne("cm_skip")
+    a.load8(RAX, RDI, 2)
+    a.test_rr(RAX, RAX)
+    a.jnz("cm_chk_skipod")
+    a.mov_ri(RAX, 1)
+    a.store64(R15, RAX, F_IDX)
+    a.jmp("cm_skip")
+    a.label("cm_chk_skipod")
     g.eq_opt(RDI, "opt_od", "cm_skipod", "cm_skip")
     a.label("cm_skipod")
     a.inc(R13)
@@ -908,6 +1376,7 @@ def emit_comm() -> None:
     comm_open(g, F_PTR, F_FD)
     comm_open(g, F_PTR2, F_FD2)
     comm_run(g)
+    outbuf_flush(g)
     g.exit_(None)
     g.finish(intent(
         "comm",
@@ -938,205 +1407,283 @@ def comm_open(g: G, path_slot: int, fd_slot: int) -> None:
     a.label(done)
 
 
-# Comm slurps each input into an anonymous mapping.
-C_BUF1 = 0x32000
-C_BUF2 = 0x48000
-C_CAP = 0x14000  # 80 KiB per file, enough for the GNU tests and modest inputs
-C_POS1 = 0x61440
-C_POS2 = 0x61448
-C_HAVE1 = 0x61450
-C_HAVE2 = 0x61458
-C_PREV1 = 0x61460
-C_PREV2 = 0x61468
-C_PLEN1 = 0x61470
-C_PLEN2 = 0x61478
-C_UNPAIR = 0x61480
-C_WARN1 = 0x61488
-C_WARN2 = 0x61490
-C_CNT1 = 0x61498
-C_CNT2 = 0x614A0
-C_CNT3 = 0x614A8
-C_SEEN1 = 0x614B0
-C_SEEN2 = 0x614B8
-C_PTR1 = 0x614C0
-C_PTR2 = 0x614C8
-C_CAP1 = 0x614D0
-C_CAP2 = 0x614D8
-
-
-def comm_slurp(g: G, fd_slot: int, ptr_slot: int, cap_slot: int, len_slot: int) -> None:
+def comm_load_file(g: G, fd_slot: int, cur_slot: int, end_slot: int, cap_slot: int) -> None:
+    """Zero-copy mmap for regular files > 0 bytes; 64 KiB chunked read fallback otherwise."""
     a = g.a
-    loop, done = g.u("cs"), g.u("csd")
-    a.mov_ri(RAX, 1 << 16)
-    mmap_anon(g, RAX)
-    a.store64(R15, RAX, ptr_slot)
-    a.mov_ri(RAX, 1 << 16)
-    a.store64(R15, RAX, cap_slot)
-    a.xor32(RAX)
-    a.store64(R15, RAX, len_slot)
-    a.label(loop)
-    a.load64(RAX, R15, len_slot)
-    a.add_ri(RAX, 65536)
-    mmap_ensure(g, ptr_slot, cap_slot, RAX)
+    tag = g.u("clf")
+    slurp = f"{tag}_slurp"
+    loop = f"{tag}_loop"
+    read_done = f"{tag}_rdone"
+    close_chk = f"{tag}_close"
+    done = f"{tag}_done"
+
     a.load64(RDI, R15, fd_slot)
-    a.load64(RSI, R15, ptr_slot)
-    a.load64(RCX, R15, len_slot)
+    a.test_rr(RDI, RDI)
+    a.jz(slurp)
+    fstat_fd(g, RDI, F_STATB)
+    a.test_rr(RAX, RAX)
+    a.jnz(slurp)
+    a.load32(RAX, R15, F_STATB + ST_MODE)
+    a.and32_ri(RAX, S_IFMT)
+    a.cmp32_ri(RAX, S_IFREG)
+    a.jne(slurp)
+    a.load64(RSI, R15, F_STATB + ST_SIZE)
+    a.test_rr(RSI, RSI)
+    a.jle(slurp)
+    a.push(RSI)
+    a.load64(R8, R15, fd_slot)
+    a.mov_ri32(RAX, SYS_MMAP)
+    g.sys.add("mmap")
+    a.xor32(RDI)
+    a.mov_ri32(RDX, PROT_READ)
+    a.mov_ri32(R10, MAP_PRIVATE)
+    a.xor32(R9)
+    a.syscall("mmap")
+    a.pop(RSI)
+    a.test_rr(RAX, RAX)
+    a.js(slurp)
+    a.store64(R15, RAX, cur_slot)
+    a.add_rr(RAX, RSI)
+    a.store64(R15, RAX, end_slot)
+    a.xor32(RAX)
+    a.store64(R15, RAX, cap_slot)
+    a.jmp(close_chk)
+
+    a.label(slurp)
+    a.mov_ri(RAX, 262144)
+    a.store64(R15, RAX, cap_slot)
+    mmap_anon(g, RAX)
+    a.store64(R15, RAX, cur_slot)
+    a.xor32(RAX)
+    a.store64(R15, RAX, end_slot)  # bytes read so far (do NOT use F_SAVE: mmap_ensure uses F_SAVE!)
+    a.label(loop)
+    a.load64(RAX, R15, end_slot)
+    a.add_ri(RAX, 65536)
+    mmap_ensure(g, cur_slot, cap_slot, RAX)
+    a.load64(RDI, R15, fd_slot)
+    a.load64(RSI, R15, cur_slot)
+    a.load64(RCX, R15, end_slot)
     a.add_rr(RSI, RCX)
     a.mov_ri(RDX, 65536)
-    a.mov_ri32(RAX, 0)
+    a.mov_ri32(RAX, SYS_READ)
     g.sys.add("read")
     a.syscall("read")
     a.test_rr(RAX, RAX)
-    a.jz(done)
-    a.js(done)
-    a.load64(RCX, R15, len_slot)
+    a.jle(read_done)
+    a.load64(RCX, R15, end_slot)
     a.add_rr(RCX, RAX)
-    a.store64(R15, RCX, len_slot)
+    a.store64(R15, RCX, end_slot)
     a.jmp(loop)
+    a.label(read_done)
+    a.jz(f"{tag}_ok")
+    a.mov_ri(RCX, 1)
+    a.store64(R15, RCX, F_STATUS)
+    a.label(f"{tag}_ok")
+    a.load64(RAX, R15, cur_slot)
+    a.load64(RCX, R15, end_slot)
+    a.add_rr(RAX, RCX)
+    a.store64(R15, RAX, end_slot)
+
+    a.label(close_chk)
+    a.load64(RAX, R15, fd_slot)
+    a.test_rr(RAX, RAX)
+    a.jz(done)
+    close_fd(g, RAX)
     a.label(done)
 
 
-C_LINE2 = 0x5C000
-C_PBUF1 = 0x5E000
-C_PBUF2 = 0x5F000
-
-
-def comm_next_line(g: G, ptr_slot: int, size_slot: int, pos_slot: int, dest_off: int, len_slot: int, have_slot: int, none: str) -> None:
-    """Copy the next record to dest. Jump none if no record remains."""
+def comm_next_slice(g: G, cur_slot: int, end_slot: int, lp_slot: int, ll_slot: int, have_slot: int, none: str) -> None:
+    """Zero-copy SSE2 scan for next record in [cur_slot .. end_slot)."""
     a = g.a
-    loop, end, keep, zmode = g.u("cn"), g.u("cne"), g.u("cnk"), g.u("cnz")
-    a.load64(RAX, R15, pos_slot)
-    a.load64(RCX, R15, size_slot)
-    a.cmp_rr(RAX, RCX)
+    tag = g.u("cns")
+    l16 = f"{tag}_16"
+    l1 = f"{tag}_1"
+    l1b = f"{tag}_1b"
+    hit16 = f"{tag}_h16"
+    hit1 = f"{tag}_h1"
+    eof_tail = f"{tag}_tail"
+    done = f"{tag}_done"
+
+    a.load64(RSI, R15, cur_slot)
+    a.load64(R10, R15, end_slot)
+    a.cmp_rr(RSI, R10)
     a.jae(none)
-    a.xor32(R8)
-    a.label(loop)
-    a.load64(RAX, R15, pos_slot)
-    a.load64(RCX, R15, size_slot)
+    a.mov_rr(R9, RSI)
+    a.mov_rr(RCX, R10)
+    a.sub_rr(RCX, R9)
+    a.cmp_ri(RCX, 16)
+    a.jb(l1)
+    a.lea_base_disp(R11, R10, -16)
+    a.label(l16)
+    a.movdqu_load(2, R9, 0)
+    a.pcmpeqb(2, 7)
+    a.pmovmskb(RAX, 2)
+    a.test_rr(RAX, RAX)
+    a.jnz(hit16)
+    a.add_ri(R9, 16)
+    a.cmp_rr(R9, R11)
+    a.jbe(l16)
+
+    a.label(l1)
+    a.load64(RCX, R15, C_TERM)
+    a.label(l1b)
+    a.cmp_rr(R9, R10)
+    a.jae(eof_tail)
+    a.load8(RAX, R9, 0)
     a.cmp_rr(RAX, RCX)
-    a.jae(end)
-    a.load64(RSI, R15, ptr_slot)
-    a.add_rr(RSI, RAX)
-    a.load8(R9, RSI)
-    a.inc(RAX)
-    a.store64(R15, RAX, pos_slot)
-    a.load64(RCX, R15, F_OPT2)
-    a.test_rr(RCX, RCX)
-    a.jnz(zmode)
-    a.cmp_ri(R9, 10)
-    a.je(end)
-    a.jmp(keep)
-    a.label(zmode)
-    a.test_rr(R9, R9)
-    a.jz(end)
-    a.label(keep)
-    a.cmp_ri(R8, 8000)
-    a.jae(loop)
-    a.lea_base_disp(RDI, R15, dest_off)
-    a.add_rr(RDI, R8)
-    a.store8_r(RDI, R9)
-    a.inc(R8)
-    a.jmp(loop)
-    a.label(end)
-    a.store64(R15, R8, len_slot)
+    a.je(hit1)
+    a.inc(R9)
+    a.jmp(l1b)
+
+    a.label(hit16)
+    a.bsf32(RAX, RAX)
+    a.add_rr(R9, RAX)
+    a.label(hit1)
+    a.store64(R15, RSI, lp_slot)
+    a.mov_rr(RDX, R9)
+    a.sub_rr(RDX, RSI)
+    a.store64(R15, RDX, ll_slot)
+    a.inc(R9)
+    a.store64(R15, R9, cur_slot)
     a.mov_ri(RAX, 1)
     a.store64(R15, RAX, have_slot)
+    a.jmp(done)
 
-
-def comm_cmp(g: G, a_off: int, a_len: int, b_off: int, b_len: int) -> None:
-    """Compare two records. Result in rax: <0, 0, >0."""
-    a = g.a
-    loop, la, lb, done = g.u("cc"), g.u("cca"), g.u("ccb"), g.u("ccd")
-    a.xor32(R8)
-    a.label(loop)
-    a.load64(RCX, R15, a_len)
-    a.load64(RDX, R15, b_len)
-    a.cmp_rr(R8, RCX)
-    a.jae(la)
-    a.cmp_rr(R8, RDX)
-    a.jae(lb)
-    a.lea_base_disp(RSI, R15, a_off)
-    a.add_rr(RSI, R8)
-    a.load8(RAX, RSI)
-    a.lea_base_disp(RDI, R15, b_off)
-    a.add_rr(RDI, R8)
-    a.load8(RCX, RDI)
-    a.cmp_rr(RAX, RCX)
-    a.jb(done + "n")
-    a.ja(done + "p")
-    a.inc(R8)
-    a.jmp(loop)
-    a.label(la)
-    a.load64(RCX, R15, a_len)
-    a.load64(RDX, R15, b_len)
-    a.cmp_rr(RCX, RDX)
-    a.je(done + "z")
-    a.jb(done + "n")
-    a.jmp(done + "p")
-    a.label(done + "z")
-    a.xor32(RAX)
-    a.jmp(done)
-    a.label(done + "n")
-    a.mov_ri(RAX, -1)
-    a.jmp(done)
-    a.label(lb)
-    # if b ended first and a still has bytes, or bytes differed high, a > b
-    a.load64(RCX, R15, a_len)
-    a.cmp_rr(R8, RCX)
-    a.jb(done + "p")
-    a.load64(RDX, R15, b_len)
-    a.cmp_rr(R8, RDX)
-    a.jae(done + "z2")
-    a.mov_ri(RAX, -1)
-    a.jmp(done)
-    a.label(done + "z2")
-    a.xor32(RAX)
-    a.jmp(done)
-    a.label(done + "p")
+    a.label(eof_tail)
+    a.store64(R15, RSI, lp_slot)
+    a.mov_rr(RDX, R10)
+    a.sub_rr(RDX, RSI)
+    a.store64(R15, RDX, ll_slot)
+    a.store64(R15, R10, cur_slot)
     a.mov_ri(RAX, 1)
+    a.store64(R15, RAX, have_slot)
     a.label(done)
 
 
-def comm_write_delim(g: G) -> None:
+def comm_cmp_slices(g: G, ap_slot: int, al_slot: int, bp_slot: int, bl_slot: int) -> None:
+    """Fast SSE2 + 8-byte bswap64 unsigned byte comparison of two slices.
+    Result in RAX: -1 (<), 0 (==), 1 (>). Preserves XMM7."""
     a = g.a
-    done = g.u("cwd")
-    a.load64(RDX, R15, F_DELIMN)
-    a.test_rr(RDX, RDX)
-    a.jz(done)
-    a.lea_base_disp(RSI, R15, F_DELIM)
-    g.write_all_rsi_rdx(1)
+    tag = g.u("ccs")
+    l16 = f"{tag}_16"
+    c8 = f"{tag}_8"
+    c1 = f"{tag}_1"
+    c1l = f"{tag}_1l"
+    diff16 = f"{tag}_d16"
+    diff8 = f"{tag}_d8"
+    by_len = f"{tag}_len"
+    ret_lt = f"{tag}_lt"
+    ret_gt = f"{tag}_gt"
+    ret_eq = f"{tag}_eq"
+    done = f"{tag}_done"
+
+    a.load64(RSI, R15, ap_slot)
+    a.load64(RCX, R15, al_slot)
+    a.load64(RDI, R15, bp_slot)
+    a.load64(RDX, R15, bl_slot)
+    a.mov_rr(R10, RCX)
+    a.cmp_rr(R10, RDX)
+    a.cmova(R10, RDX)  # min_len
+
+    a.cmp_ri(R10, 16)
+    a.jb(c8)
+    a.label(l16)
+    a.movdqu_load(0, RSI, 0)
+    a.movdqu_load(1, RDI, 0)
+    a.pcmpeqb(0, 1)
+    a.pmovmskb(RAX, 0)
+    a.cmp32_ri(RAX, 0xFFFF)
+    a.jne(diff16)
+    a.add_ri(RSI, 16)
+    a.add_ri(RDI, 16)
+    a.sub_ri(R10, 16)
+    a.cmp_ri(R10, 16)
+    a.jae(l16)
+
+    a.label(c8)
+    a.cmp_ri(R10, 8)
+    a.jb(c1)
+    a.load64(RAX, RSI, 0)
+    a.load64(R8, RDI, 0)
+    a.cmp_rr(RAX, R8)
+    a.jne(diff8)
+    a.add_ri(RSI, 8)
+    a.add_ri(RDI, 8)
+    a.sub_ri(R10, 8)
+
+    a.label(c1)
+    a.test_rr(R10, R10)
+    a.jz(by_len)
+    a.label(c1l)
+    a.load8(RAX, RSI, 0)
+    a.load8(R8, RDI, 0)
+    a.cmp_rr(RAX, R8)
+    a.jb(ret_lt)
+    a.ja(ret_gt)
+    a.inc(RSI)
+    a.inc(RDI)
+    a.dec(R10)
+    a.jnz(c1l)
+
+    a.label(by_len)
+    a.cmp_rr(RCX, RDX)
+    a.jb(ret_lt)
+    a.ja(ret_gt)
+    a.label(ret_eq)
+    a.xor32(RAX)
+    a.jmp(done)
+
+    a.label(diff16)
+    a.xor32_ri(RAX, 0xFFFF)
+    a.bsf32(RAX, RAX)
+    a.load8_idx(R8, RSI, RAX, 1)
+    a.load8_idx(R9, RDI, RAX, 1)
+    a.cmp_rr(R8, R9)
+    a.jb(ret_lt)
+    a.jmp(ret_gt)
+
+    a.label(diff8)
+    a.xor_rr(RAX, R8)
+    a.bsf64(RAX, RAX)
+    a.shr_ri(RAX, 3)
+    a.load8_idx(R8, RSI, RAX, 1)
+    a.load8_idx(R9, RDI, RAX, 1)
+    a.cmp_rr(R8, R9)
+    a.jb(ret_lt)
+
+    a.label(ret_gt)
+    a.mov_ri(RAX, 1)
+    a.jmp(done)
+
+    a.label(ret_lt)
+    a.mov_ri(RAX, -1)
     a.label(done)
 
 
-def comm_emit_line(g: G, off: int, len_slot: int) -> None:
+def comm_emit_col(g: G, pfx_off: int | None, pfx_len_slot: int | None, lp_slot: int, ll_slot: int) -> None:
+    """Emit optional precomputed column prefix + slice + C_TERM into F_OUTBUF."""
     a = g.a
-    term, nl, out = g.u("cet"), g.u("cen"), g.u("ceo")
-    a.load64(RDX, R15, len_slot)
-    a.test_rr(RDX, RDX)
-    a.jz(term)
-    a.lea_base_disp(RSI, R15, off)
-    g.write_all_rsi_rdx(1)
-    a.label(term)
-    a.lea_base_disp(RSI, R15, 0)
-    a.load64(RAX, R15, F_OPT2)
-    a.test_rr(RAX, RAX)
-    a.jz(nl)
-    a.store8_ri(RSI, 0)
-    a.jmp(out)
-    a.label(nl)
-    a.store8_ri(RSI, 10)
-    a.label(out)
-    a.mov_ri(RDX, 1)
-    g.write_all_rsi_rdx(1)
+    if pfx_off is not None and pfx_len_slot is not None:
+        skip_pfx = g.u("cep")
+        a.load64(RDX, R15, pfx_len_slot)
+        a.test_rr(RDX, RDX)
+        a.jz(skip_pfx)
+        a.lea_base_disp(RSI, R15, pfx_off)
+        fast_outbuf_copy_and_term(g, RSI, RDX, term_reg=None)
+        a.label(skip_pfx)
+    a.load64(RSI, R15, lp_slot)
+    a.load64(RDX, R15, ll_slot)
+    a.load64(R11, R15, C_TERM)
+    fast_outbuf_copy_and_term(g, RSI, RDX, term_reg=R11)
 
 
-def comm_check(g: G, which: int, prev_off: int, prev_len: int, cur_off: int, cur_len: int, seen_slot: int, warn_slot: int) -> None:
+def comm_check(g: G, which: int, pp_slot: int, pl_slot: int, lp_slot: int, ll_slot: int, hasp_slot: int, warn_slot: int) -> None:
     a = g.a
     skip, warn = g.u("ck"), g.u("ckw")
     a.load64(RAX, R15, F_OPT4)
     a.cmp_ri(RAX, 2)
     a.je(skip)
-    a.load64(RAX, R15, seen_slot)
+    a.load64(RAX, R15, hasp_slot)
     a.test_rr(RAX, RAX)
     a.jz(skip)
     a.load64(RAX, R15, F_OPT4)
@@ -1149,11 +1696,12 @@ def comm_check(g: G, which: int, prev_off: int, prev_len: int, cur_off: int, cur
     a.load64(RAX, R15, warn_slot)
     a.test_rr(RAX, RAX)
     a.jnz(skip)
-    comm_cmp(g, prev_off, prev_len, cur_off, cur_len)
+    comm_cmp_slices(g, pp_slot, pl_slot, lp_slot, ll_slot)
     a.test_rr(RAX, RAX)
     a.jle(skip)
     a.mov_ri(RAX, 1)
     a.store64(R15, RAX, warn_slot)
+    outbuf_flush(g)
     g.write_prog_err()
     if which == 1:
         g.write_label("err_ord1", 30, 2)
@@ -1163,51 +1711,112 @@ def comm_check(g: G, which: int, prev_off: int, prev_len: int, cur_off: int, cur
     a.cmp_ri(RAX, 1)
     a.jne(skip)
     g.exit_(1)
-    a.mov_ri(RAX, 1)
-    a.store64(R15, RAX, F_STATUS)
     a.label(skip)
+
+
+def comm_mark_unpair(g: G) -> None:
+    """Transition C_UNPAIR 0 -> 1 once, rechecking any currently loaded lines."""
+    a = g.a
+    done, chk2 = g.u("cmu_d"), g.u("cmu_2")
+    a.load64(RAX, R15, C_UNPAIR)
+    a.test_rr(RAX, RAX)
+    a.jnz(done)
+    a.mov_ri(RAX, 1)
+    a.store64(R15, RAX, C_UNPAIR)
+    a.load64(RAX, R15, C_HAVE1)
+    a.test_rr(RAX, RAX)
+    a.jz(chk2)
+    comm_check(g, 1, C_PP1, C_PL1, C_LP1, C_LL1, C_HASP1, C_WARN1)
+    a.label(chk2)
+    a.load64(RAX, R15, C_HAVE2)
+    a.test_rr(RAX, RAX)
+    a.jz(done)
+    comm_check(g, 2, C_PP2, C_PL2, C_LP2, C_LL2, C_HASP2, C_WARN2)
+    a.label(done)
+
+
+def comm_build_prefixes(g: G) -> None:
+    """Precompute column 2 and column 3 delimiter prefixes once at startup."""
+    a = g.a
+    # Col 2 prefix: 1 copy of F_DELIM if !(F_OPT & 1) else 0
+    a.xor32(RAX)
+    a.store64(R15, RAX, C_PFX2_LEN)
+    a.store64(R15, RAX, C_PFX3_LEN)
+    a.load64(RAX, R15, F_OPT)
+    a.and_ri(RAX, 1)
+    a.jnz("cbp_3")
+    a.load64(RCX, R15, F_DELIMN)
+    a.store64(R15, RCX, C_PFX2_LEN)
+    a.lea_base_disp(RSI, R15, F_DELIM)
+    a.lea_base_disp(RDI, R15, C_PFX2)
+    a.emit_memcpy_sse2(RDI, RSI, RCX, tmp_gpr=RAX, tag="cbp2")
+
+    a.label("cbp_3")
+    # Col 3 prefix: (1 if !(F_OPT & 1) else 0) + (1 if !(F_OPT & 2) else 0) copies of F_DELIM
+    a.xor32(R8)  # number of copies
+    a.load64(RAX, R15, F_OPT)
+    a.and_ri(RAX, 1)
+    a.jnz("cbp_3b")
+    a.inc(R8)
+    a.label("cbp_3b")
+    a.load64(RAX, R15, F_OPT)
+    a.and_ri(RAX, 2)
+    a.jnz("cbp_3c")
+    a.inc(R8)
+    a.label("cbp_3c")
+    a.test_rr(R8, R8)
+    a.jz("cbp_done")
+    a.load64(RCX, R15, F_DELIMN)
+    a.store64(R15, RCX, C_PFX3_LEN)
+    a.lea_base_disp(RSI, R15, F_DELIM)
+    a.lea_base_disp(RDI, R15, C_PFX3)
+    a.push(R8)
+    a.emit_memcpy_sse2(RDI, RSI, RCX, tmp_gpr=RAX, tag="cbp3a")
+    a.pop(R8)
+    a.cmp_ri(R8, 2)
+    a.jb("cbp_done")
+    a.load64(RCX, R15, F_DELIMN)
+    a.lea_idx(RAX, RCX, RCX, 1)
+    a.store64(R15, RAX, C_PFX3_LEN)
+    a.lea_base_disp(RSI, R15, F_DELIM)
+    a.emit_memcpy_sse2(RDI, RSI, RCX, tmp_gpr=RAX, tag="cbp3b")
+    a.label("cbp_done")
 
 
 def comm_run(g: G) -> None:
     a = g.a
-    comm_slurp(g, F_FD, C_PTR1, C_CAP1, F_COUNT)
-    comm_slurp(g, F_FD2, C_PTR2, C_CAP2, F_N)
+    comm_load_file(g, F_FD, C_CUR1, C_END1, C_CAP1)
+    comm_load_file(g, F_FD2, C_CUR2, C_END2, C_CAP2)
+    comm_build_prefixes(g)
+
+    # Setup C_TERM and broadcast into XMM7
+    a.mov_ri(RAX, 10)
+    a.xor32(RCX)
+    a.load64(RDX, R15, F_OPT2)
+    a.test_rr(RDX, RDX)
+    a.cmovne(RAX, RCX)
+    a.store64(R15, RAX, C_TERM)
+    a.broadcast_byte_xmm(7, RAX)
+
     a.xor32(RAX)
-    for slot in (C_POS1, C_POS2, C_HAVE1, C_HAVE2, C_UNPAIR, C_WARN1, C_WARN2,
-                 C_CNT1, C_CNT2, C_CNT3, C_SEEN1, C_SEEN2):
+    for slot in (C_HAVE1, C_HAVE2, C_HASP1, C_HASP2, C_UNPAIR, C_WARN1, C_WARN2,
+                 C_CNT1, C_CNT2, C_CNT3):
         a.store64(R15, RAX, slot)
+
     a.label("cm_loop")
     a.load64(RAX, R15, C_HAVE1)
     a.test_rr(RAX, RAX)
     a.jnz("cm_h2")
-    comm_next_line(g, C_PTR1, F_COUNT, C_POS1, F_LINE, F_LEN, C_HAVE1, "cm_no1")
-    a.load64(RAX, R15, C_SEEN1)
-    a.test_rr(RAX, RAX)
-    a.jz("cm_ord1")
-    comm_check(g, 1, C_PBUF1, C_PLEN1, F_LINE, F_LEN, C_SEEN1, C_WARN1)
-    a.label("cm_ord1")
-    a.mov_ri(RAX, 1)
-    a.store64(R15, RAX, C_SEEN1)
-    a.jmp("cm_h2")
-    a.label("cm_no1")
-    a.xor32(RAX)
-    a.store64(R15, RAX, C_HAVE1)
+    comm_next_slice(g, C_CUR1, C_END1, C_LP1, C_LL1, C_HAVE1, "cm_h2")
+    comm_check(g, 1, C_PP1, C_PL1, C_LP1, C_LL1, C_HASP1, C_WARN1)
+
     a.label("cm_h2")
     a.load64(RAX, R15, C_HAVE2)
     a.test_rr(RAX, RAX)
     a.jnz("cm_cmp")
-    comm_next_line(g, C_PTR2, F_N, C_POS2, C_LINE2, F_LEN2, C_HAVE2, "cm_no2")
-    a.load64(RAX, R15, C_SEEN2)
-    a.test_rr(RAX, RAX)
-    a.jz("cm_ord2")
-    comm_check(g, 2, C_PBUF2, C_PLEN2, C_LINE2, F_LEN2, C_SEEN2, C_WARN2)
-    a.label("cm_ord2")
-    a.mov_ri(RAX, 1)
-    a.store64(R15, RAX, C_SEEN2)
-    a.jmp("cm_cmp")
-    a.label("cm_no2")
-    a.xor32(RAX)
-    a.store64(R15, RAX, C_HAVE2)
+    comm_next_slice(g, C_CUR2, C_END2, C_LP2, C_LL2, C_HAVE2, "cm_cmp")
+    comm_check(g, 2, C_PP2, C_PL2, C_LP2, C_LL2, C_HASP2, C_WARN2)
+
     a.label("cm_cmp")
     a.load64(RAX, R15, C_HAVE1)
     a.load64(RCX, R15, C_HAVE2)
@@ -1218,105 +1827,102 @@ def comm_run(g: G) -> None:
     a.jmp("cm_only2")
     a.label("cm_a")
     a.test_rr(RCX, RCX)
-    a.jnz("cm_both")
-    a.jmp("cm_only1")
-    a.label("cm_both")
-    comm_cmp(g, F_LINE, F_LEN, C_LINE2, F_LEN2)
+    a.jz("cm_only1")
+
+    comm_cmp_slices(g, C_LP1, C_LL1, C_LP2, C_LL2)
     a.test_rr(RAX, RAX)
     a.js("cm_only1")
     a.jnz("cm_only2")
-    # equal
+
+    # Equal (column 3)
     a.load64(RAX, R15, F_OPT)
     a.and_ri(RAX, 4)
     a.jnz("cm_eqskip")
-    a.load64(RAX, R15, F_OPT)
-    a.and_ri(RAX, 1)
-    a.jnz("cm_eqd2")
-    comm_write_delim(g)
-    a.label("cm_eqd2")
-    a.load64(RAX, R15, F_OPT)
-    a.and_ri(RAX, 2)
-    a.jnz("cm_eqd3")
-    comm_write_delim(g)
-    a.label("cm_eqd3")
-    comm_emit_line(g, F_LINE, F_LEN)
+    comm_emit_col(g, C_PFX3, C_PFX3_LEN, C_LP1, C_LL1)
     a.label("cm_eqskip")
     a.load64(RAX, R15, C_CNT3)
     a.inc(RAX)
     a.store64(R15, RAX, C_CNT3)
-    comm_copy_prev(g, F_LINE, F_LEN, C_PBUF1, C_PLEN1)
-    comm_copy_prev(g, C_LINE2, F_LEN2, C_PBUF2, C_PLEN2)
+    # Zero-copy prev update!
+    a.load64(RAX, R15, C_LP1)
+    a.store64(R15, RAX, C_PP1)
+    a.load64(RAX, R15, C_LL1)
+    a.store64(R15, RAX, C_PL1)
+    a.load64(RAX, R15, C_LP2)
+    a.store64(R15, RAX, C_PP2)
+    a.load64(RAX, R15, C_LL2)
+    a.store64(R15, RAX, C_PL2)
+    a.mov_ri(RAX, 1)
+    a.store64(R15, RAX, C_HASP1)
+    a.store64(R15, RAX, C_HASP2)
     a.xor32(RAX)
     a.store64(R15, RAX, C_HAVE1)
     a.store64(R15, RAX, C_HAVE2)
     a.jmp("cm_loop")
+
+    # Only in file 1 (column 1)
     a.label("cm_only1")
-    a.mov_ri(RAX, 1)
-    a.store64(R15, RAX, C_UNPAIR)
-    comm_recheck(g)
+    comm_mark_unpair(g)
     a.load64(RAX, R15, F_OPT)
     a.and_ri(RAX, 1)
     a.jnz("cm_o1skip")
-    comm_emit_line(g, F_LINE, F_LEN)
+    comm_emit_col(g, None, None, C_LP1, C_LL1)
     a.label("cm_o1skip")
     a.load64(RAX, R15, C_CNT1)
     a.inc(RAX)
     a.store64(R15, RAX, C_CNT1)
-    comm_copy_prev(g, F_LINE, F_LEN, C_PBUF1, C_PLEN1)
+    a.load64(RAX, R15, C_LP1)
+    a.store64(R15, RAX, C_PP1)
+    a.load64(RAX, R15, C_LL1)
+    a.store64(R15, RAX, C_PL1)
+    a.mov_ri(RAX, 1)
+    a.store64(R15, RAX, C_HASP1)
     a.xor32(RAX)
     a.store64(R15, RAX, C_HAVE1)
     a.jmp("cm_loop")
+
+    # Only in file 2 (column 2)
     a.label("cm_only2")
-    a.mov_ri(RAX, 1)
-    a.store64(R15, RAX, C_UNPAIR)
-    comm_recheck(g)
+    comm_mark_unpair(g)
     a.load64(RAX, R15, F_OPT)
     a.and_ri(RAX, 2)
     a.jnz("cm_o2skip")
-    a.load64(RAX, R15, F_OPT)
-    a.and_ri(RAX, 1)
-    a.jnz("cm_o2nod")
-    comm_write_delim(g)
-    a.label("cm_o2nod")
-    comm_emit_line(g, C_LINE2, F_LEN2)
+    comm_emit_col(g, C_PFX2, C_PFX2_LEN, C_LP2, C_LL2)
     a.label("cm_o2skip")
     a.load64(RAX, R15, C_CNT2)
     a.inc(RAX)
     a.store64(R15, RAX, C_CNT2)
-    comm_copy_prev(g, C_LINE2, F_LEN2, C_PBUF2, C_PLEN2)
+    a.load64(RAX, R15, C_LP2)
+    a.store64(R15, RAX, C_PP2)
+    a.load64(RAX, R15, C_LL2)
+    a.store64(R15, RAX, C_PL2)
+    a.mov_ri(RAX, 1)
+    a.store64(R15, RAX, C_HASP2)
     a.xor32(RAX)
     a.store64(R15, RAX, C_HAVE2)
     a.jmp("cm_loop")
+
     a.label("cm_finish")
     a.load64(RAX, R15, F_OPT3)
     a.test_rr(RAX, RAX)
     a.jz("cm_order")
-    comm_write_u64(g, C_CNT1)
-    comm_write_delim(g)
-    comm_write_u64(g, C_CNT2)
-    comm_write_delim(g)
-    comm_write_u64(g, C_CNT3)
-    comm_write_delim(g)
-    g.write_label("total", 5, 1)
-    a.lea_base_disp(RSI, R15, 0)
-    a.load64(RAX, R15, F_OPT2)
-    a.test_rr(RAX, RAX)
-    a.jz("cm_tnl")
-    a.store8_ri(RSI, 0)
-    a.jmp("cm_tout")
-    a.label("cm_tnl")
-    a.store8_ri(RSI, 10)
-    a.label("cm_tout")
-    a.mov_ri(RDX, 1)
-    g.write_all_rsi_rdx(1)
+    comm_write_u64_buf(g, C_CNT1)
+    comm_write_delim_buf(g)
+    comm_write_u64_buf(g, C_CNT2)
+    comm_write_delim_buf(g)
+    comm_write_u64_buf(g, C_CNT3)
+    comm_write_delim_buf(g)
+    a.lea_rip(RSI, "total")
+    a.mov_ri(RDX, 5)
+    a.load64(R11, R15, C_TERM)
+    fast_outbuf_copy_and_term(g, RSI, RDX, term_reg=R11)
+
     a.label("cm_order")
+    outbuf_flush(g)
     a.load64(RAX, R15, C_WARN1)
     a.load64(RCX, R15, C_WARN2)
-    a.test_rr(RAX, RAX)
-    a.jnz("cm_badord")
-    a.test_rr(RCX, RCX)
+    a.or_rr(RAX, RCX)
     a.jz("cm_ok")
-    a.label("cm_badord")
     a.load64(RAX, R15, F_OPT4)
     a.cmp_ri(RAX, 1)
     a.je("cm_ok")
@@ -1327,47 +1933,22 @@ def comm_run(g: G) -> None:
     a.label("cm_ok")
 
 
-def comm_recheck(g: G) -> None:
-    """After an unpairable line, recheck the lines already read."""
+def comm_write_delim_buf(g: G) -> None:
     a = g.a
-    rc2, rcd = g.u("crc2"), g.u("crcd")
-    a.load64(RAX, R15, C_SEEN1)
-    a.test_rr(RAX, RAX)
-    a.jz(rc2)
-    comm_check(g, 1, C_PBUF1, C_PLEN1, F_LINE, F_LEN, C_SEEN1, C_WARN1)
-    a.label(rc2)
-    a.load64(RAX, R15, C_SEEN2)
-    a.test_rr(RAX, RAX)
-    a.jz(rcd)
-    comm_check(g, 2, C_PBUF2, C_PLEN2, C_LINE2, F_LEN2, C_SEEN2, C_WARN2)
-    a.label(rcd)
-
-
-def comm_copy_prev(g: G, src_off: int, src_len: int, dst_off: int, dst_len: int) -> None:
-    a = g.a
-    loop, done = g.u("cp"), g.u("cpd")
-    a.load64(RCX, R15, src_len)
-    a.store64(R15, RCX, dst_len)
-    a.xor32(R8)
-    a.label(loop)
-    a.cmp_rr(R8, RCX)
-    a.jae(done)
-    a.lea_base_disp(RSI, R15, src_off)
-    a.add_rr(RSI, R8)
-    a.load8(RAX, RSI)
-    a.lea_base_disp(RDI, R15, dst_off)
-    a.add_rr(RDI, R8)
-    a.store8_r(RDI, RAX)
-    a.inc(R8)
-    a.jmp(loop)
+    done = g.u("cwd")
+    a.load64(RDX, R15, F_DELIMN)
+    a.test_rr(RDX, RDX)
+    a.jz(done)
+    a.lea_base_disp(RSI, R15, F_DELIM)
+    outbuf_write(g, RSI, RDX)
     a.label(done)
 
 
-def comm_write_u64(g: G, slot: int) -> None:
+def comm_write_u64_buf(g: G, slot: int) -> None:
     a = g.a
     divl = g.u("cu")
     a.load64(RAX, R15, slot)
-    a.lea_base_disp(RDI, R15, 32)
+    a.lea_base_disp(RDI, R15, 48)
     a.mov_ri(RCX, 10)
     a.xor32(R8)
     a.label(divl)
@@ -1379,7 +1960,4 @@ def comm_write_u64(g: G, slot: int) -> None:
     a.inc(R8)
     a.test_rr(RAX, RAX)
     a.jnz(divl)
-    a.mov_rr(RSI, RDI)
-    a.mov_rr(RDX, R8)
-    g.write_all_rsi_rdx(1)
-
+    outbuf_write(g, RDI, R8)

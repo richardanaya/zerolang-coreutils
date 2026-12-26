@@ -6,13 +6,16 @@
     {
       "range_id": "yes_main",
       "file_offset": 4096,
-      "capacity": 1353,
-      "used_length": 1353,
+      "capacity": 1581,
+      "used_length": 1581,
       "allowed_edges": []
     }
   ],
   "allowed_syscalls": [
     "exit_group",
+    "fcntl",
+    "openat",
+    "sendfile",
     "write"
   ]
 }

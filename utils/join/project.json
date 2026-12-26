@@ -6,15 +6,17 @@
     {
       "range_id": "join_main",
       "file_offset": 4096,
-      "capacity": 49992,
-      "used_length": 49992,
+      "capacity": 30679,
+      "used_length": 30679,
       "allowed_edges": []
     }
   ],
   "allowed_syscalls": [
     "close",
     "exit_group",
+    "fstat",
     "mmap",
+    "munmap",
     "openat",
     "read",
     "write"

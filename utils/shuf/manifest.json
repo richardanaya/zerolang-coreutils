@@ -4,11 +4,11 @@
   "id": "utils/shuf",
   "version": "0.0.0",
   "files": {
-    "intent.md": "sha256:c7fd608bd6c5d63860aeba39544a3fe487787efa8c00e315f25e48790150aab0",
-    "project.json": "sha256:8bd77cd6cfe73d37737bef5f4db42364fac4bf3507328c450863ddb9e81babe5",
-    "src/x86_64/shuf.hex": "sha256:746e8a63fc6077067bcfa8f4c2cb7201749ac05a783850f4a8d19d00e70b2b12",
-    "tests/public.json": "sha256:f6c65673580deb32f08f097fd2f4ca79134193f857edfe34f3e77d935ae13652"
+    "intent.md": "sha256:e24e5ed4447a2d293c1112d36c478e031bb508b25edb50263841ee3f010d6825",
+    "project.json": "sha256:1f0a0ed6b728ba4a221196ec2572a1f1d619fc88df75d8501f0c85c4ecd1a93d",
+    "src/x86_64/shuf.hex": "sha256:6a0781f5c097c65642697c62b59444cf2a4053e23cf108f09079fecd65e77030",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
   },
-  "bundle_digest": "sha256:44180a5c7b3dbf9d9d61ff9daa7f7b563e2b0ee7b06b468b85bf661e9c6eb9a8",
-  "tests_digest": "sha256:45d1f7e7726c7c5da83da74807cc735aee1196e871a95c19610ae9908d9e51ab"
+  "bundle_digest": "sha256:47dca754f82b8f89f7d48f9553db7b91124e88e001d4dc8f54d10d587e06c4c5",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
 }

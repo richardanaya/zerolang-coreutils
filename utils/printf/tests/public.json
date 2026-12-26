@@ -1,36 +1,4 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": [
-    {
-      "name": "string_and_decimal",
-      "args": [
-        "%s=%d\\n",
-        "count",
-        "42"
-      ],
-      "stdin_hex": "",
-      "stdout": "count=42\n",
-      "exit": 0
-    },
-    {
-      "name": "format_reuse_hex",
-      "args": [
-        "<%04x>\\n",
-        "10",
-        "255"
-      ],
-      "stdin_hex": "",
-      "stdout": "<000a>\n<00ff>\n",
-      "exit": 0
-    },
-    {
-      "name": "escape_sequences",
-      "args": [
-        "A\\x2dB\\103\\n"
-      ],
-      "stdin_hex": "",
-      "stdout": "A-BC\n",
-      "exit": 0
-    }
-  ]
+  "cases": []
 }

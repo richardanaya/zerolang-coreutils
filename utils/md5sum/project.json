@@ -6,8 +6,8 @@
     {
       "range_id": "md5sum_main",
       "file_offset": 4096,
-      "capacity": 46404,
-      "used_length": 46404,
+      "capacity": 31248,
+      "used_length": 31248,
       "allowed_edges": []
     }
   ],

@@ -15,6 +15,7 @@ from gen_em_common import (
 from hexasm import (
     AT_FDCWD, O_CREAT, O_RDONLY, O_TRUNC, O_WRONLY,
     RAX, RBX, RCX, RDI, RDX, RSI, RSP, R8, R9, R10, R11, R12, R13, R14, R15,
+    XMM0, XMM1, XMM2,
     SYS_MMAP, SYS_OPENAT, SYS_UNLINKAT,
 )
 
@@ -104,7 +105,7 @@ K_DBUF   = 40
 K_LARR   = 48
 K_SIZE   = 64
 
-STD_CHUNK_DATA = 32768
+STD_CHUNK_DATA = 65536
 OUTBUF_CAP     = 65536
 
 
@@ -1351,8 +1352,11 @@ def emit_csplit_subs(g: EM) -> None:
     a.label("cfo_ret")
     a.ret()
 
-    # cs_save_line(RSI=ptr, RDX=len)
+    # cs_save_line / cs_save_span(RSI=ptr, RDX=len)
+    a.label("cs_save_span")
     a.label("cs_save_line")
+    a.test_rr(RDX, RDX)
+    a.jz("csl_empty_ret")
     a.push(RBX)
     a.push(R12)
     a.mov_rr(RBX, RSI)
@@ -1361,8 +1365,8 @@ def emit_csplit_subs(g: EM) -> None:
     a.add_rr(RAX, R12)
     a.store64(R15, RAX, S_BYTES_WRITTEN)
 
-    # If line >= OUTBUF_CAP, flush and write directly
-    a.cmp_ri(R12, OUTBUF_CAP)
+    # If span >= 16384, flush any pending buffer and write directly (zero copy!)
+    a.cmp_ri(R12, 16384)
     a.jl("csl_buf")
     a.call("cs_flush_out")
     a.load64(RDI, R15, S_OUTFD)
@@ -1389,9 +1393,10 @@ def emit_csplit_subs(g: EM) -> None:
     a.store64(R15, RAX, S_OUTLEN)
     a.mov_rr(RSI, RBX)
     a.mov_rr(RCX, R12)
-    a.call("rt_memcpy")
+    a.emit_memcpy_sse2(RDI, RSI, RCX, tmp_gpr=RAX, xmm0=XMM0, xmm1=XMM1, tag="csl_mc")
     a.pop(R12)
     a.pop(RBX)
+    a.label("csl_empty_ret")
     a.ret()
 
     a.label("cs_write_err")
@@ -1438,9 +1443,25 @@ def emit_csplit_subs(g: EM) -> None:
     a.load64(RCX, R15, S_SILENT)
     a.test_rr(RCX, RCX)
     a.jnz("ccof_ret")
-    a.call("rt_print_u64")
-    a.lea_rip(RSI, "nlz")
-    a.call("rt_puts")
+    # Format RAX (S_BYTES_WRITTEN) + '\n' into frame scratch and write in 1 syscall
+    a.lea_base_disp(RDI, R15, 0x180)
+    a.add_ri(RDI, 63)
+    a.store8_ri(RDI, 10)
+    a.lea_base_disp(R8, RDI, 1)
+    a.mov_ri(RCX, 10)
+    a.label("ccof_div_l")
+    a.xor32(RDX)
+    a.div(RCX)
+    a.add_ri(RDX, ord("0"))
+    a.dec(RDI)
+    a.store8_r(RDI, RDX)
+    a.test_rr(RAX, RAX)
+    a.jnz("ccof_div_l")
+    a.mov_rr(RSI, RDI)
+    a.mov_rr(RDX, R8)
+    a.sub_rr(RDX, RDI)
+    a.mov_ri(RDI, 1)
+    a.call("rt_write")
     a.label("ccof_ret")
     a.ret()
 
@@ -1554,7 +1575,7 @@ def emit_csplit_subs(g: EM) -> None:
     a.mov_rr(R12, RCX)
     a.load64(RDI, RBX, K_DBUF)
     a.load64(RSI, R15, S_HOLD_BUF)
-    a.call("rt_memcpy")
+    a.emit_memcpy_sse2(RDI, RSI, RCX, tmp_gpr=RAX, xmm0=XMM0, xmm1=XMM1, tag="clb_h1")
     a.xor32(RAX)
     a.store64(R15, RAX, S_HOLD_LEN)
 
@@ -1578,7 +1599,7 @@ def emit_csplit_subs(g: EM) -> None:
     a.label("clb_rd_got")
     a.add_rr(R12, RAX)
 
-    # Scan RBX->data_buf[0..R12) for lines
+    # Scan RBX->data_buf[0..R12) for lines using SSE2 pcmpeqb('\n') + pmovmskb + bsf32
     a.label("clb_scan")
     a.test_rr(R12, R12)
     a.jz("clb_zero_lines")
@@ -1589,6 +1610,37 @@ def emit_csplit_subs(g: EM) -> None:
     a.xor32(R13)            # num_lines
     a.mov_rr(R14, R8)       # line_start
 
+    a.cmp_ri(R12, 16)
+    a.jb("clb_sl")
+    a.mov_ri32(RAX, 10)
+    a.broadcast_byte_xmm(XMM2, RAX)
+    a.lea_base_disp(R11, R9, -16)
+
+    a.label("clb_sl_vec")
+    a.cmp_rr(R8, R11)
+    a.ja("clb_sl")
+    a.movdqu_load(XMM0, R8, 0)
+    a.pcmpeqb(XMM0, XMM2)
+    a.pmovmskb(RCX, XMM0)
+    a.test_rr(RCX, RCX)
+    a.jz("clb_sl_vnx")
+    a.label("clb_sl_vb")
+    a.bsf32(RAX, RCX)
+    a.lea_idx(RDX, R8, RAX, 1, 1)  # end of line = R8 + RAX + 1
+    a.store64(R10, R14, 0)
+    a.mov_rr(RSI, RDX)
+    a.sub_rr(RSI, R14)
+    a.store64(R10, RSI, 8)
+    a.add_ri(R10, 16)
+    a.inc(R13)
+    a.mov_rr(R14, RDX)
+    a.lea_base_disp(RDX, RCX, -1)
+    a.and32_rr(RCX, RDX)
+    a.jnz("clb_sl_vb")
+    a.label("clb_sl_vnx")
+    a.add_ri(R8, 16)
+    a.jmp("clb_sl_vec")
+
     a.label("clb_sl")
     a.cmp_rr(R8, R9)
     a.jge("clb_rem")
@@ -1597,13 +1649,11 @@ def emit_csplit_subs(g: EM) -> None:
     a.cmp_ri(RAX, 10)
     a.jne("clb_sl")
     # Found complete line [R14 .. R8)
-    a.mov_rr(RDX, R13)
-    a.shl_ri(RDX, 4)
-    a.add_rr(RDX, R10)
-    a.store64(RDX, R14, 0)
+    a.store64(R10, R14, 0)
     a.mov_rr(RAX, R8)
     a.sub_rr(RAX, R14)
-    a.store64(RDX, RAX, 8)
+    a.store64(R10, RAX, 8)
+    a.add_ri(R10, 16)
     a.inc(R13)
     a.mov_rr(R14, R8)
     a.jmp("clb_sl")
@@ -1617,11 +1667,9 @@ def emit_csplit_subs(g: EM) -> None:
     a.test_rr(RAX, RAX)
     a.jz("clb_save_hold")
     # At EOF: incomplete last line is a complete line
-    a.mov_rr(RDX, R13)
-    a.shl_ri(RDX, 4)
-    a.add_rr(RDX, R10)
-    a.store64(RDX, R14, 0)
-    a.store64(RDX, RCX, 8)
+    a.store64(R10, R14, 0)
+    a.store64(R10, RCX, 8)
+    a.add_ri(R10, 16)
     a.inc(R13)
     a.jmp("clb_finish_chunk")
 
@@ -1640,7 +1688,7 @@ def emit_csplit_subs(g: EM) -> None:
     a.store64(R15, RCX, S_HOLD_LEN)
     a.load64(RDI, R15, S_HOLD_BUF)
     a.mov_rr(RSI, R14)
-    a.call("rt_memcpy")
+    a.emit_memcpy_sse2(RDI, RSI, RCX, tmp_gpr=RAX, xmm0=XMM0, xmm1=XMM1, tag="clb_h2")
 
     a.label("clb_finish_chunk")
     a.test_rr(R13, R13)
@@ -1831,17 +1879,110 @@ def emit_csplit_subs(g: EM) -> None:
     a.mov_ri(RAX, 1)
     a.ret()
 
-    # cs_dump_rest(): write all remaining lines to current output file
-    a.label("cs_dump_rest")
-    a.label("cdr_l")
-    a.call("cs_remove_line")
+    # cs_consume_lines(RDI=want_lines, RSI=ignore) -> RAX=consumed_lines
+    # Bulk-consumes up to want_lines across chunks, writing contiguous byte spans in 1 shot!
+    a.label("cs_consume_lines")
+    a.push(RBX)
+    a.push(R12)
+    a.push(R13)
+    a.push(R14)
+    a.mov_rr(R12, RDI)  # rem_want
+    a.mov_rr(R13, RSI)  # ignore
+    a.xor32(R14)        # total_consumed
+
+    a.label("ccl_loop")
+    a.test_rr(R12, R12)
+    a.jle("ccl_done")
+
+    a.load64(RDI, R15, S_PREV_CHUNK)
+    a.test_rr(RDI, RDI)
+    a.jz("ccl_chk_head")
+    a.call("cs_recycle_chunk")
+    a.xor32(RAX)
+    a.store64(R15, RAX, S_PREV_CHUNK)
+
+    a.label("ccl_chk_head")
+    a.load64(RBX, R15, S_HEAD)
+    a.test_rr(RBX, RBX)
+    a.jnz("ccl_have")
+    a.call("cs_load_buffer")
     a.test_rr(RAX, RAX)
-    a.jz("cdr_d")
-    a.load64(RSI, RAX, 0)
-    a.load64(RDX, RAX, 8)
-    a.call("cs_save_line")
-    a.jmp("cdr_l")
-    a.label("cdr_d")
+    a.jz("ccl_done")
+    a.load64(RBX, R15, S_HEAD)
+
+    a.label("ccl_have")
+    a.load64(RCX, RBX, K_AVAIL)
+    a.load64(RDX, RBX, K_START)
+    a.mov_rr(R8, RCX)
+    a.sub_rr(R8, RDX)             # idx = avail - start
+    a.load64(R9, RBX, K_NLINES)
+    a.mov_rr(R10, R9)
+    a.sub_rr(R10, R8)             # avail_in_chunk = nlines - idx
+    a.cmp_rr(R10, R12)
+    a.cmovg(R10, R12)             # take = min(avail_in_chunk, rem_want)
+
+    # Update K_AVAIL and S_CUR_LINE
+    a.lea_idx(RAX, RCX, R10, 1, 0)  # new_avail = avail + take
+    a.store64(RBX, RAX, K_AVAIL)
+    a.dec(RAX)                      # last_consumed_line = new_avail - 1
+    a.load64(RDX, R15, S_CUR_LINE)
+    a.cmp_rr(RDX, RAX)
+    a.cmovl(RDX, RAX)
+    a.store64(R15, RDX, S_CUR_LINE)
+
+    # Write contiguous byte span [larr[idx].ptr .. larr[idx+take-1].end) if !ignore
+    a.test_rr(R13, R13)
+    a.jnz("ccl_after_save")
+    a.load64(RDX, RBX, K_LARR)
+    a.mov_rr(RAX, R8)
+    a.shl_ri(RAX, 4)
+    a.load64_idx(RSI, RDX, RAX, 1, 0)  # span_ptr = larr[idx].ptr
+    a.lea_idx(RAX, R8, R10, 1, -1)     # last_idx = idx + take - 1
+    a.shl_ri(RAX, 4)
+    a.add_rr(RDX, RAX)
+    a.load64(RCX, RDX, 0)              # last.ptr
+    a.add64_mem(RDX, RCX, 8) if False else None
+    a.load64(RAX, RDX, 8)              # last.len
+    a.add_rr(RCX, RAX)                 # span_end
+    a.sub_rr(RCX, RSI)                 # span_len
+    a.mov_rr(RDX, RCX)
+    a.push(R8)
+    a.push(R9)
+    a.push(R10)
+    a.call("cs_save_span")
+    a.pop(R10)
+    a.pop(R9)
+    a.pop(R8)
+
+    a.label("ccl_after_save")
+    a.sub_rr(R12, R10)
+    a.add_rr(R14, R10)
+    a.add_rr(R8, R10)
+    a.cmp_rr(R8, R9)
+    a.jl("ccl_loop")
+
+    # Chunk exhausted: move RBX to S_PREV_CHUNK and advance S_HEAD
+    a.store64(R15, RBX, S_PREV_CHUNK)
+    a.load64(RCX, RBX, K_NEXT)
+    a.store64(R15, RCX, S_HEAD)
+    a.test_rr(RCX, RCX)
+    a.jnz("ccl_loop")
+    a.store64(R15, RCX, S_TAIL)
+    a.jmp("ccl_loop")
+
+    a.label("ccl_done")
+    a.mov_rr(RAX, R14)
+    a.pop(R14)
+    a.pop(R13)
+    a.pop(R12)
+    a.pop(RBX)
+    a.ret()
+
+    # cs_dump_rest(): write all remaining lines to current output file in bulk
+    a.label("cs_dump_rest")
+    a.mov_ri(RDI, 0x7FFFFFFFFFFFFFFF)
+    a.xor32(RSI)
+    a.call("cs_consume_lines")
     a.ret()
 
     # cs_handle_line_error(RDI=ctrl_ptr, RSI=repetition)
@@ -1895,22 +2036,18 @@ def emit_csplit_subs(g: EM) -> None:
 
     a.label("cplc_start")
     a.call("cs_get_first_line")
-    a.mov_rr(RBX, RAX)  # linenum
-    a.label("cplc_loop")
-    a.cmp_rr(RBX, R14)
+    a.cmp_rr(RAX, R14)
     a.jge("cplc_close")
-    a.inc(RBX)
-    a.call("cs_remove_line")
-    a.test_rr(RAX, RAX)
-    a.jnz("cplc_save")
+    a.mov_rr(RBX, R14)
+    a.sub_rr(RBX, RAX)  # want = R14 - first_line
+    a.mov_rr(RDI, RBX)
+    a.xor32(RSI)
+    a.call("cs_consume_lines")
+    a.cmp_rr(RAX, RBX)
+    a.je("cplc_close")
     a.mov_rr(RDI, R12)
     a.mov_rr(RSI, R13)
     a.call("cs_handle_line_error")
-    a.label("cplc_save")
-    a.load64(RSI, RAX, 0)
-    a.load64(RDX, RAX, 8)
-    a.call("cs_save_line")
-    a.jmp("cplc_loop")
 
     a.label("cplc_close")
     a.call("cs_close_output_file")
@@ -1950,20 +2087,14 @@ def emit_csplit_subs(g: EM) -> None:
     a.jg("cwtf_range_err")
     a.mov_rr(RBX, R12)
     a.sub_rr(RBX, RAX)  # lines = last_line - first_line
-    a.label("cwtf_l")
     a.test_rr(RBX, RBX)
     a.jz("cwtf_ret")
-    a.call("cs_remove_line")
-    a.test_rr(RAX, RAX)
-    a.jz("cwtf_range_err")
-    a.test_rr(R13, R13)
-    a.jnz("cwtf_nx")
-    a.load64(RSI, RAX, 0)
-    a.load64(RDX, RAX, 8)
-    a.call("cs_save_line")
-    a.label("cwtf_nx")
-    a.dec(RBX)
-    a.jmp("cwtf_l")
+    a.mov_rr(RDI, RBX)
+    a.mov_rr(RSI, R13)
+    a.call("cs_consume_lines")
+    a.cmp_rr(RAX, RBX)
+    a.jne("cwtf_range_err")
+    a.jmp("cwtf_ret")
 
     a.label("cwtf_range_err")
     a.call("rt_err_prog")

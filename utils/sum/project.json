@@ -6,8 +6,8 @@
     {
       "range_id": "sum_main",
       "file_offset": 4096,
-      "capacity": 26069,
-      "used_length": 26069,
+      "capacity": 12856,
+      "used_length": 12856,
       "allowed_edges": []
     }
   ],

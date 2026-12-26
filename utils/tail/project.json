@@ -6,8 +6,8 @@
     {
       "range_id": "tail_main",
       "file_offset": 4096,
-      "capacity": 42106,
-      "used_length": 42106,
+      "capacity": 47913,
+      "used_length": 47913,
       "allowed_edges": []
     }
   ],
@@ -19,6 +19,7 @@
     "kill",
     "lseek",
     "mmap",
+    "munmap",
     "nanosleep",
     "newfstatat",
     "openat",

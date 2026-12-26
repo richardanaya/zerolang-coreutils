@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Standalone Linux x86-64 `dir` in ZeroLang for zerolang-coreutils. The program is a static PIE ELF64 image authored as one instruction-framed hex file `src/x86_64/dir.hex` (ELF headers, read-only strings, and `dir_main`). It is packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
+Standalone Linux x86-64 `dir` for zerolang-coreutils. The program is a static PIE ELF64 image authored as one instruction-framed hex file `src/x86_64/dir.hex` (ELF headers, read-only strings, and `dir_main`). It is packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
 
 ## Users
 

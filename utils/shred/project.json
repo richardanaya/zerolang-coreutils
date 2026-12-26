@@ -6,14 +6,15 @@
     {
       "range_id": "shred_main",
       "file_offset": 4096,
-      "capacity": 11582,
-      "used_length": 11582,
+      "capacity": 11800,
+      "used_length": 11800,
       "allowed_edges": []
     }
   ],
   "allowed_syscalls": [
     "close",
     "exit_group",
+    "fdatasync",
     "fstat",
     "fsync",
     "ftruncate",

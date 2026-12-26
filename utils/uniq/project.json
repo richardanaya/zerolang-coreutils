@@ -6,15 +6,18 @@
     {
       "range_id": "uniq_main",
       "file_offset": 4096,
-      "capacity": 9469,
-      "used_length": 9469,
+      "capacity": 15101,
+      "used_length": 15101,
       "allowed_edges": []
     }
   ],
   "allowed_syscalls": [
-    "read",
-    "write",
+    "close",
+    "exit_group",
+    "mmap",
+    "munmap",
     "openat",
-    "exit_group"
+    "read",
+    "write"
   ]
 }

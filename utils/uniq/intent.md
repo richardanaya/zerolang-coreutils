@@ -2,12 +2,25 @@
 
 ## Purpose
 
-Standalone Linux x86-64 `uniq` in ZeroLang (`zerolang-coreutils`). The complete static PIE ELF64 image is authored in `src/x86_64/uniq.hex` and verified with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
+Standalone Linux x86-64 `uniq` for zerolang-coreutils. The program is a static PIE ELF64 image authored as one instruction-framed hex file `src/x86_64/uniq.hex` (ELF headers, read-only strings, and `uniq_main`). It is packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
 
-## Behavior
+## Users
 
-Filter adjacent matching lines. Options include `-c`, `-d`, `-D`, `-u`, `-i`, `-f`, `-s`, `-w`, `-z`, `--all-repeated`, and `--group`. Comparison uses byte equality, with optional ASCII case folding. Diagnostics follow GNU coreutils 9.4 for the covered options.
+- Command-line callers that expect GNU coreutils 9.4 `uniq` behavior, diagnostics, and exit status
+- Reviewers checking the verified ELF layout, syscall allowlist, and GNU tests or parity checks
 
-## Layout
+## Behavior and priorities
 
-Standalone W^X static PIE with a 4 KiB virtual guard gap and non-executable stack. Syscalls: `read`, `write`, `openat`, `exit_group`.
+1. Report or omit repeated adjacent lines using a zero-copy SSE2 default fast path, 64 KiB I/O buffers, and full GNU options (-c/-d/-D/-u/-i/-f/-s/-w/-z/--group).
+2. Match GNU coreutils 9.4 on the official tests when a dedicated suite exists, including `--help`, `--version`, operand checks, and error exits.
+3. Static PIE layout: read-only `PT_LOAD` for headers and strings, a 4 KiB virtual guard gap, executable code at file offset 4096 / vaddr 8192, and a non-executable `PT_GNU_STACK`. Inline syscalls are limited to `close`, `exit_group`, `mmap`, `munmap`, `openat`, `read`, `write`.
+
+## Out of scope
+
+- Non-Linux and non-x86-64 hosts
+- Dynamic linking
+- Locale-specific quoting beyond the C locale used by the GNU tests
+
+## Trade-offs
+
+Direct syscalls and fixed buffers keep the binary small. Diagnostics use the last component of `argv[0]`. `--help` and `--version` text identify this implementation rather than copying the GNU wording.

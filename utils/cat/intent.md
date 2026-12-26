@@ -6,8 +6,8 @@ Standalone Linux x86-64 `cat` in ZeroLang for zerolang-coreutils. The complete E
 
 ## Behavior
 
-Concatenate files or standard input to standard output. Options: `-A`, `-b`, `-e`, `-E`, `-n`, `-s`, `-t`, `-T`, `-u`, `-v`, `--help`, `--version`. Processed output is written as soon as each input chunk is transformed. Copying a file onto itself is rejected. Diagnostics and exit status follow GNU coreutils 9.4 `cat`.
+Concatenate files or standard input to standard output. Options: `-A`, `-b`, `-e`, `-E`, `-n`, `-s`, `-t`, `-T`, `-u`, `-v`, `--help`, `--version`. Plain copies use zero-copy `copy_file_range` (regular-to-regular) and `sendfile` (regular-to-any) with a lazy 256 KiB `mmap` read/write fallback. Processed output is flushed as soon as each input chunk is transformed. Copying a file onto itself is rejected. Diagnostics and exit status follow GNU coreutils 9.4 `cat`.
 
 ## Layout
 
-Read-only `PT_LOAD` for headers and strings, 4 KiB guard gap, executable code at file offset 4096 / vaddr 8192, non-executable stack. Syscalls: `read`, `write`, `close`, `fstat`, `openat`, `exit_group`.
+Read-only `PT_LOAD` for headers and strings, 4 KiB guard gap, executable code at file offset 4096 / vaddr 8192, non-executable stack. Syscalls: `read`, `write`, `close`, `fstat`, `lseek`, `mmap`, `sendfile`, `copy_file_range`, `openat`, `exit_group`.

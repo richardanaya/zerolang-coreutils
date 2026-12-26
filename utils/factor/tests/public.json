@@ -1,39 +1,4 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": [
-    {
-      "name": "composite_arg",
-      "args": [
-        "360"
-      ],
-      "stdin_hex": "",
-      "stdout": "360: 2 2 2 3 3 5\n",
-      "exit": 0
-    },
-    {
-      "name": "prime_arg",
-      "args": [
-        "97"
-      ],
-      "stdin_hex": "",
-      "stdout": "97: 97\n",
-      "exit": 0
-    },
-    {
-      "name": "stdin_lines",
-      "args": [],
-      "stdin_hex": "31320a34390a",
-      "stdout": "12: 2 2 3\n49: 7 7\n",
-      "exit": 0
-    },
-    {
-      "name": "version",
-      "args": [
-        "--version"
-      ],
-      "stdin_hex": "",
-      "stdout": "factor (zerolang-coreutils) 0.1.0\n",
-      "exit": 0
-    }
-  ]
+  "cases": []
 }

@@ -1,27 +1,27 @@
 # Text formatting and stream benchmarks
 
-ZeroLang binaries compared with GNU coreutils 9.4 and Rust uutils/coreutils 0.13.0. The `shuf` startup and throughput rows were re-measured after the EPIPE fix on the second benchmark host (Linux 7.3 x86_64, AMD Ryzen, GNU coreutils 9.12); the other rows remain from the original host.
+ZeroLang binaries compared with GNU coreutils 9.13 and Rust uutils/coreutils 0.13.0.
 Startup timings use `--version`. Throughput uses multi-MiB text inputs.
-Outputs were checked against GNU and uutils before timing, except `shuf`, whose output order is random. `shuf` is checked by sorting both outputs and comparing them with the input.
+Outputs were checked against GNU 9.13 before timing, except `shuf`, whose output order is random.
 
-- host: Linux 6.12.120+ x86_64
-- cpu: Intel(R) Xeon(R) Processor
-- cpus: 4
-- gnu: fold (GNU coreutils) 9.4
+- host: Linux 7.3.10-5-omarchy x86_64
+- cpu: AMD RYZEN AI MAX+ PRO 395 w/ Radeon 8060S
+- cpus: 32
+- gnu: fold (GNU coreutils) 9.13
 - uutils: fold (uutils coreutils) 0.13.0
 
 | Utility | GNU bytes | ZeroLang bytes |
 | --- | ---: | ---: |
-| tee | 39432 | 7908 |
-| tail | 64032 | 46202 |
-| fold | 35336 | 8154 |
-| expand | 35360 | 10745 |
-| unexpand | 39456 | 11401 |
-| paste | 39336 | 9396 |
-| comm | 39440 | 16501 |
-| join | 51760 | 54088 |
-| fmt | 39432 | 67457 |
-| shuf | 47624 | 10929 |
+| tee | 52032 | 7908 |
+| tail | 93184 | 52009 |
+| fold | 56160 | 13973 |
+| expand | 56128 | 12621 |
+| unexpand | 56128 | 14091 |
+| paste | 52000 | 23164 |
+| comm | 52000 | 27024 |
+| join | 68448 | 34775 |
+| fmt | 56128 | 22612 |
+| shuf | 68584 | 12815 |
 
 uutils `coreutils` multi-call binary: 13681760 bytes.
 
@@ -33,82 +33,81 @@ Each command is the utility invoked with `--version`.
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 510.4 ± 75.7 |  |  |
-| `ZeroLang` | 109.4 ± 38.2 | -78.6% | (4.7x faster) |
-| `uutils` | 920.5 ± 108.7 | +80.3% | (1.8x slower) |
+| `GNU` | 626.0 ± 197.2 |  |  |
+| `ZeroLang` | 294.6 ± 118.7 | -52.9% | (2.1x faster) |
+| `uutils` | 833.2 ± 273.2 | +33.1% | (1.3x slower) |
 
 ### tail
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 514.6 ± 88.4 |  |  |
-| `ZeroLang` | 115.0 ± 191.5 | -77.7% | (4.5x faster) |
-| `uutils` | 1093.4 ± 269.2 | +112.5% | (2.1x slower) |
+| `GNU` | 722.3 ± 240.4 |  |  |
+| `ZeroLang` | 305.1 ± 92.7 | -57.8% | (2.4x faster) |
+| `uutils` | 966.7 ± 304.1 | +33.8% | (1.3x slower) |
 
 ### fold
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 518.7 ± 99.5 |  |  |
-| `ZeroLang` | 112.7 ± 66.1 | -78.3% | (4.6x faster) |
-| `uutils` | 929.0 ± 141.3 | +79.1% | (1.8x slower) |
+| `GNU` | 457.4 ± 39.0 |  |  |
+| `ZeroLang` | 176.2 ± 23.3 | -61.5% | (2.6x faster) |
+| `uutils` | 775.6 ± 209.9 | +69.6% | (1.7x slower) |
 
 ### expand
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 486.4 ± 63.3 |  |  |
-| `ZeroLang` | 106.8 ± 37.2 | -78.0% | (4.6x faster) |
-| `uutils` | 896.3 ± 131.3 | +84.3% | (1.8x slower) |
+| `GNU` | 608.2 ± 196.0 |  |  |
+| `ZeroLang` | 248.6 ± 46.9 | -59.1% | (2.4x faster) |
+| `uutils` | 922.6 ± 250.0 | +51.7% | (1.5x slower) |
 
 ### unexpand
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 490.8 ± 84.0 |  |  |
-| `ZeroLang` | 111.9 ± 92.5 | -77.2% | (4.4x faster) |
-| `uutils` | 961.6 ± 225.4 | +95.9% | (2.0x slower) |
+| `GNU` | 638.0 ± 219.9 |  |  |
+| `ZeroLang` | 224.7 ± 57.1 | -64.8% | (2.8x faster) |
+| `uutils` | 956.9 ± 286.0 | +50.0% | (1.5x slower) |
 
 ### paste
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 587.3 ± 250.2 |  |  |
-| `ZeroLang` | 114.3 ± 125.3 | -80.5% | (5.1x faster) |
-| `uutils` | 896.8 ± 223.4 | +52.7% | (1.5x slower) |
+| `GNU` | 536.6 ± 192.5 |  |  |
+| `ZeroLang` | 202.9 ± 52.7 | -62.2% | (2.6x faster) |
+| `uutils` | 940.3 ± 304.1 | +75.2% | (1.8x slower) |
 
 ### comm
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 550.3 ± 118.5 |  |  |
-| `ZeroLang` | 116.6 ± 42.4 | -78.8% | (4.7x faster) |
-| `uutils` | 953.5 ± 213.7 | +73.3% | (1.7x slower) |
+| `GNU` | 758.0 ± 224.7 |  |  |
+| `ZeroLang` | 303.6 ± 81.9 | -59.9% | (2.5x faster) |
+| `uutils` | 864.2 ± 286.1 | +14.0% |  |
 
 ### join
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 524.2 ± 290.7 |  |  |
-| `ZeroLang` | 115.8 ± 81.0 | -77.9% | (4.5x faster) |
-| `uutils` | 987.1 ± 239.3 | +88.3% | (1.9x slower) |
+| `GNU` | 628.8 ± 182.5 |  |  |
+| `ZeroLang` | 274.0 ± 113.5 | -56.4% | (2.3x faster) |
+| `uutils` | 948.3 ± 301.0 | +50.8% | (1.5x slower) |
 
 ### fmt
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 512.4 ± 191.0 |  |  |
-| `ZeroLang` | 113.8 ± 38.9 | -77.8% | (4.5x faster) |
-| `uutils` | 1178.8 ± 306.6 | +130.0% | (2.3x slower) |
+| `GNU` | 645.7 ± 206.0 |  |  |
+| `ZeroLang` | 255.3 ± 44.1 | -60.5% | (2.5x faster) |
+| `uutils` | 1049.4 ± 303.3 | +62.5% | (1.6x slower) |
 
 ### shuf
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 293.4 ± 49.6 |  |  |
-| `ZeroLang` | 118.8 ± 27.0 | -59.5% | (2.5x faster) |
-| `uutils` | 462.5 ± 93.1 | +57.7% | (1.6x slower) |
-
+| `GNU` | 611.6 ± 136.7 |  |  |
+| `ZeroLang` | 242.0 ± 61.5 | -60.4% | (2.5x faster) |
+| `uutils` | 962.4 ± 384.0 | +57.4% | (1.6x slower) |
 
 ## Throughput
 
@@ -118,78 +117,78 @@ Each command is the utility invoked with `--version`.
 
 | Command | Mean Wall Time [ms] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 13.1 ± 2.8 |  |  |
-| `ZeroLang` | 11.1 ± 1.2 | -15.2% |  |
-| `uutils` | 11.0 ± 1.5 | -16.4% |  |
+| `GNU` | 4.2 ± 0.6 |  |  |
+| `ZeroLang` | 3.4 ± 0.6 | -18.9% |  |
+| `uutils` | 4.0 ± 0.5 | -3.3% |  |
 
 ### tail
 
 | Command | Mean Wall Time [µs] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 481.2 ± 168.6 |  |  |
-| `ZeroLang` | 18302.9 ± 2851.1 | +3703.5% | (38.0x slower) |
-| `uutils` | 1232.7 ± 196.9 | +156.2% | (2.6x slower) |
+| `GNU` | 971.7 ± 367.4 |  |  |
+| `ZeroLang` | 555.2 ± 362.9 | -42.9% | (1.8x faster) |
+| `uutils` | 1593.4 ± 333.5 | +64.0% | (1.6x slower) |
 
 ### fold
 
 | Command | Mean Wall Time [ms] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 19.1 ± 2.2 |  |  |
-| `ZeroLang` | 44.8 ± 4.7 | +134.5% | (2.3x slower) |
-| `uutils` | 21.5 ± 2.0 | +12.6% |  |
+| `GNU` | 39.8 ± 1.7 |  |  |
+| `ZeroLang` | 2.5 ± 0.3 | -93.8% | (16.0x faster) |
+| `uutils` | 10.8 ± 1.1 | -72.8% | (3.7x faster) |
 
 ### expand
 
 | Command | Mean Wall Time [ms] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 18.5 ± 1.5 |  |  |
-| `ZeroLang` | 890.0 ± 20.9 | +4700.9% | (48.0x slower) |
-| `uutils` | 7.4 ± 1.4 | -60.1% | (2.5x faster) |
+| `GNU` | 62.3 ± 2.6 |  |  |
+| `ZeroLang` | 2.6 ± 0.4 | -95.8% | (23.7x faster) |
+| `uutils` | 5.8 ± 0.9 | -90.7% | (10.8x faster) |
 
 ### unexpand
 
 | Command | Mean Wall Time [ms] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 18.5 ± 1.8 |  |  |
-| `ZeroLang` | 854.8 ± 8.2 | +4518.6% | (46.2x slower) |
-| `uutils` | 11.0 ± 2.1 | -40.4% | (1.7x faster) |
+| `GNU` | 50.9 ± 8.2 |  |  |
+| `ZeroLang` | 2.4 ± 0.3 | -95.3% | (21.4x faster) |
+| `uutils` | 7.7 ± 0.3 | -84.9% | (6.6x faster) |
 
 ### paste
 
 | Command | Mean Wall Time [ms] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 21.5 ± 1.3 |  |  |
-| `ZeroLang` | 111.6 ± 3.1 | +419.8% | (5.2x slower) |
-| `uutils` | 81.4 ± 5.2 | +278.9% | (3.8x slower) |
+| `GNU` | 14.1 ± 1.4 |  |  |
+| `ZeroLang` | 3.0 ± 0.3 | -78.7% | (4.7x faster) |
+| `uutils` | 44.6 ± 1.7 | +216.7% | (3.2x slower) |
 
 ### comm
 
 | Command | Mean Wall Time [ms] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 82.1 ± 2.1 |  |  |
-| `ZeroLang` | 143.4 ± 4.6 | +74.7% | (1.7x slower) |
-| `uutils` | 137.1 ± 2.5 | +67.0% | (1.7x slower) |
+| `GNU` | 54.7 ± 3.6 |  |  |
+| `ZeroLang` | 3.9 ± 0.5 | -92.9% | (14.2x faster) |
+| `uutils` | 70.8 ± 3.0 | +29.4% |  |
 
 ### join
 
 | Command | Mean Wall Time [ms] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 89.7 ± 6.8 |  |  |
-| `ZeroLang` | 512.1 ± 32.9 | +471.1% | (5.7x slower) |
-| `uutils` | 181.2 ± 24.0 | +102.1% | (2.0x slower) |
+| `GNU` | 71.2 ± 2.5 |  |  |
+| `ZeroLang` | 17.2 ± 1.1 | -75.8% | (4.1x faster) |
+| `uutils` | 84.0 ± 3.3 | +18.0% |  |
 
 ### fmt
 
 | Command | Mean Wall Time [ms] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 95.9 ± 14.6 |  |  |
-| `ZeroLang` | 588.5 ± 25.5 | +513.4% | (6.1x slower) |
-| `uutils` | 265.6 ± 25.3 | +176.9% | (2.8x slower) |
+| `GNU` | 56.7 ± 2.2 |  |  |
+| `ZeroLang` | 38.1 ± 2.4 | -32.9% | (1.5x faster) |
+| `uutils` | 134.9 ± 9.7 | +137.7% | (2.4x slower) |
 
 ### shuf
 
 | Command | Mean Wall Time [ms] | Change | Factor |
 |:---|---:|---:|:---|
-| `GNU` | 6.8 ± 1.3 |  |  |
-| `ZeroLang` | 41.4 ± 2.7 | +511.9% | (6.1x slower) |
-| `uutils` | 8.7 ± 1.6 | +29.4% |  |
+| `GNU` | 10.7 ± 2.8 |  |  |
+| `ZeroLang` | 9.4 ± 1.1 | -12.5% |  |
+| `uutils` | 17.3 ± 2.2 | +61.1% | (1.6x slower) |

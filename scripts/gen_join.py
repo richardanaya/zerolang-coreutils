@@ -1,39 +1,60 @@
 #!/usr/bin/env python3
-"""Generate join, matching GNU coreutils 9.4 for the official tests."""
+"""Generate join, matching GNU coreutils 9.4 with SSE2 line scan, cached keys, and 64KiB outbuf."""
 from __future__ import annotations
 
 from gen_tiny import F_ARGC, F_STATUS, G, intent
 from gen_text import startup_big
 from gen_text_common import (
-    F_ARGI, F_FD, F_LEN, F_PTR, close_fd, help_ver, mmap_anon, mmap_ensure, open_path,
+    F_ARGI, F_FD, F_OUTBUF, F_OUTLEN, F_STATB, F_WORK, OUTBUF_CAP,
+    close_fd, cstr_len_to, fstat_fd, help_ver, mmap_anon, mmap_ensure,
+    open_path, outbuf_flush, outbuf_putc_reg, outbuf_write,
 )
-from hexasm import O_RDONLY, RAX, RBX, RCX, RDI, RDX, RSI, R8, R9, R10, R13, R14, R15
+from hexasm import (
+    O_RDONLY, RAX, RBX, RCX, RDI, RDX, RSI, R8, R9, R10, R11, R13, R14, R15,
+    SYS_MMAP, SYS_READ,
+)
 
-# join state
+PROT_READ = 1
+MAP_PRIVATE = 2
+ST_MODE = 24
+ST_SIZE = 48
+S_IFMT = 0xF000
+S_IFREG = 0x8000
+
+# Token caches in F_WORK (0x31000..0x61000 = 192 KiB):
+# TOKS1: 1024 * 16B = 16 KiB at 0x31000
+# TOKS2: 1024 * 16B = 16 KiB at 0x35000
+# OSPECS: 1024 * 16B = 16 KiB at 0x39000  (+0: which 0/1/2, +8: 1-based field)
+J_TOKS1 = F_WORK
+J_TOKS2 = F_WORK + 0x4000
+J_OSPECS = F_WORK + 0x8000
+MAX_TOKS = 1024
+
+# join state (0x61510..0x61800, safely below F_OUTBUF = 0x62000)
 J_F1 = 0x61510
 J_F2 = 0x61518
-J_K1 = 0x61520  # 1-based join field
-J_K2 = 0x61528
+J_K1 = 0x61520      # 1-based join field file 1
+J_K2 = 0x61528      # 1-based join field file 2
 J_A1 = 0x61530
 J_A2 = 0x61538
 J_V1 = 0x61540
 J_V2 = 0x61548
 J_ICASE = 0x61550
 J_ZERO = 0x61558
-J_DELIM = 0x61560   # -1 default blanks, else byte; 256 means -t ''
+J_DELIM = 0x61560   # -1 default blanks, else 0..255 byte; 256 means -t ''
 J_EMPTY = 0x61568   # pointer or 0
 J_EMPLEN = 0x61570
 J_HEADER = 0x61578
 J_CHECK = 0x61580   # 0 default, 1 check, 2 nocheck
-J_OFMT = 0x61588    # pointer to format string or 0
-J_D1 = 0x61590      # file data
-J_N1 = 0x61598
-J_D2 = 0x615A0
-J_N2 = 0x615A8
-J_L1 = 0x615B0      # line array file1: ptr,len pairs
-J_C1 = 0x615B8
-J_L2 = 0x615C0
-J_C2 = 0x615C8
+J_OFMT = 0x61588    # 1 if -o list active, 0 otherwise
+J_D1 = 0x61590      # file1 data ptr
+J_N1 = 0x61598      # file1 byte len
+J_D2 = 0x615A0      # file2 data ptr
+J_N2 = 0x615A8      # file2 byte len
+J_L1 = 0x615B0      # file1 line array: 32B entries (line_ptr, line_len, key_ptr, key_len)
+J_C1 = 0x615B8      # file1 line count
+J_L2 = 0x615C0      # file2 line array: 32B entries
+J_C2 = 0x615C8      # file2 line count
 J_I = 0x615D0
 J_J = 0x615D8
 J_I2 = 0x615E0
@@ -52,11 +73,11 @@ J_NAME2 = 0x61640
 J_SEEN = 0x61648
 J_AUTO1 = 0x61650
 J_AUTO2 = 0x61658
-J_OFMTN = 0x61660
-J_OFMTA = 0x61668  # array of file,field pairs as bytes? store count and pointer
+J_OFMTN = 0x61660   # group start i save
+J_OFMTA = 0x61668   # group start j save
 J_P1 = 0x61670
-J_P2 = 0x61678  # get_field scan position
-J_FI = 0x61680  # get_field current field index
+J_P2 = 0x61678
+J_FI = 0x61680
 J_AUTO = 0x61688
 J_AC1 = 0x61690
 J_AC2 = 0x61698
@@ -65,7 +86,7 @@ J_WARN1 = 0x616A8
 J_WARN2 = 0x616B0
 J_START1 = 0x616B8
 J_START2 = 0x616C0
-J_NUM = 0x616C8  # decimal scratch
+J_NUM = 0x616C8     # 32B decimal scratch
 J_CKL = 0x616E8
 J_CKR = 0x616F0
 J_FIELD = 0x616F8
@@ -74,12 +95,50 @@ J_CAP1 = 0x61708
 J_CAP2 = 0x61710
 J_ACAP1 = 0x61718
 J_ACAP2 = 0x61720
+J_TERM = 0x61728
+J_NTOK1 = 0x61730
+J_NTOK2 = 0x61738
+J_NSPEC = 0x61740
+J_SL_POS = 0x61748
+J_SL_START = 0x61750
+J_KCRET = 0x61758
+J_EPRET = 0x61760
+J_WFRET = 0x61768
+J_HAVE1 = 0x61770
+J_HAVE2 = 0x61778
 
 GF_RETS: list[str] = []
+KC_RETS: list[str] = []
+EP_RETS: list[str] = []
+WF_RETS: list[str] = []
+
+
+def emit_dispatch_tree(g: G, slot: int, rets: list[str]) -> None:
+    a = g.a
+    if not rets:
+        return
+    a.load64(RCX, R15, slot)
+
+    def tree(lo: int, hi: int) -> None:
+        if lo == hi:
+            a.jmp(rets[lo])
+            return
+        mid = (lo + hi) // 2
+        lbl = g.u("dt")
+        a.cmp_ri(RCX, mid)
+        a.jle(lbl)
+        tree(mid + 1, hi)
+        a.label(lbl)
+        tree(lo, mid)
+
+    tree(0, len(rets) - 1)
 
 
 def emit_join() -> None:
     GF_RETS.clear()
+    KC_RETS.clear()
+    EP_RETS.clear()
+    WF_RETS.clear()
     g = G("join")
     h, v = help_ver("join", "[OPTION]... FILE1 FILE2")
     g.common(h, v)
@@ -112,7 +171,8 @@ def emit_join() -> None:
     a.xor32(RAX)
     for slot in (J_A1, J_A2, J_V1, J_V2, J_ICASE, J_ZERO, J_EMPTY, J_EMPLEN,
                  J_HEADER, J_CHECK, J_OFMT, J_NAME1, J_NAME2, J_SEEN,
-                 J_AUTO, J_AC1, J_AC2, J_SEENU, J_WARN1, J_WARN2, J_START1, J_START2):
+                 J_AUTO, J_AC1, J_AC2, J_SEENU, J_WARN1, J_WARN2, J_START1, J_START2,
+                 J_NSPEC):
         a.store64(R15, RAX, slot)
     a.mov_ri(RAX, -1)
     a.store64(R15, RAX, J_DELIM)
@@ -212,7 +272,7 @@ def emit_join() -> None:
     next_arg(g)
     a.load64(R13, R15, F_ARGI)
     g.argv_i(R13, RSI)
-    a.store64(R15, RSI, J_EMPTY)
+    set_empty_str(g)
     a.jmp("jn_next")
     a.label("jn_o")
     next_arg(g)
@@ -256,7 +316,7 @@ def emit_join() -> None:
     a.jmp("jn_next")
     a.label("jn_e_att")
     a.lea_base_disp(RSI, RDI, 2)
-    a.store64(R15, RSI, J_EMPTY)
+    set_empty_str(g)
     a.jmp("jn_next")
     a.label("jn_o_att")
     a.lea_base_disp(RSI, RDI, 2)
@@ -312,16 +372,30 @@ def emit_join() -> None:
     g.write_prog_err()
     g.write_label("miss_op", 16, 2)
     g.exit_(1)
+
     a.label("jn_load")
+    a.mov_ri(RAX, 10)
+    a.xor32(RCX)
+    a.load64(RDX, R15, J_ZERO)
+    a.test_rr(RDX, RDX)
+    a.cmovne(RAX, RCX)
+    a.store64(R15, RAX, J_TERM)
+    a.broadcast_byte_xmm(7, RAX)
+
     a.load64(RDI, R15, J_NAME1)
     load_file(g, J_D1, J_N1, J_CAP1)
     a.load64(RDI, R15, J_NAME2)
     load_file(g, J_D2, J_N2, J_CAP2)
-    split_lines(g, J_D1, J_N1, J_L1, J_C1, J_ACAP1)
-    split_lines(g, J_D2, J_N2, J_L2, J_C2, J_ACAP2)
+    split_lines_and_keys(g, J_D1, J_N1, J_L1, J_C1, J_ACAP1, J_K1)
+    split_lines_and_keys(g, J_D2, J_N2, J_L2, J_C2, J_ACAP2, J_K2)
+
+    a.load64(RAX, R15, J_AUTO)
+    a.test_rr(RAX, RAX)
+    a.jz("jn_noauto_cnt")
     count_fields(g, J_L1, J_C1, J_AC1)
     count_fields(g, J_L2, J_C2, J_AC2)
-    # output separator
+    a.label("jn_noauto_cnt")
+
     a.load64(RAX, R15, J_DELIM)
     a.cmp_ri(RAX, -1)
     a.jne("jn_sepset")
@@ -338,8 +412,15 @@ def emit_join() -> None:
     emit_header(g)
     a.label("jn_merge")
     merge(g)
+    outbuf_flush(g)
     g.exit_(None)
+
+    # Shared bodies emitted once!
+    emit_ep_shared_body(g)
+    emit_wf_shared_body(g)
+    emit_kc_shared_body(g)
     emit_get_field_body(g)
+
     g.finish(intent(
         "join",
         "Join lines of two files on a common field. Options are `-a`, `-v`, `-e`, `-i`, `-j`, `-o`, `-t`, `-1`, `-2`, `-z`, `--header`, `--check-order`, `--nocheck-order`, `--help`, and `--version`.",
@@ -358,6 +439,13 @@ def next_arg(g: G) -> None:
     g.exit_(1)
     a.label(lab)
     a.store64(R15, R13, F_ARGI)
+
+
+def set_empty_str(g: G) -> None:
+    a = g.a
+    a.store64(R15, RSI, J_EMPTY)
+    cstr_len_to(g, RSI, RCX)
+    a.store64(R15, RCX, J_EMPLEN)
 
 
 def set_file_flag(g: G, s1: int, s2: int) -> None:
@@ -410,9 +498,21 @@ def set_delim(g: G) -> None:
 
 
 def set_oformat(g: G) -> None:
+    """Parse -o 'auto' or compile -o '0,1.2 2.3' specs into J_OSPECS once at startup."""
     a = g.a
-    yes, no = g.u("oa"), g.u("on")
-    a.store64(R15, RSI, J_OFMT)
+    tag = g.u("of")
+    yes = f"{tag}_auto"
+    no = f"{tag}_specs"
+    loop = f"{tag}_l"
+    adv = f"{tag}_adv"
+    spec = f"{tag}_sp"
+    numl = f"{tag}_num"
+    numg = f"{tag}_got"
+    huge = f"{tag}_huge"
+    bad = f"{tag}_bad"
+    done = f"{tag}_done"
+
+    a.store64(R15, RSI, J_TMP)
     a.mov_rr(RDI, RSI)
     a.lea_rip(RSI, "auto")
     g.streq_rsi_rdi(yes, no)
@@ -421,7 +521,100 @@ def set_oformat(g: G) -> None:
     a.store64(R15, RAX, J_AUTO)
     a.xor32(RAX)
     a.store64(R15, RAX, J_OFMT)
+    a.store64(R15, RAX, J_NSPEC)
+    a.jmp(done)
+
     a.label(no)
+    a.mov_ri(RAX, 1)
+    a.store64(R15, RAX, J_OFMT)
+    a.xor32(RAX)
+    a.store64(R15, RAX, J_AUTO)
+    a.load64(RSI, R15, J_TMP)
+
+    a.label(loop)
+    a.load8(RAX, RSI)
+    a.test_rr(RAX, RAX)
+    a.jz(done)
+    a.cmp_ri(RAX, ord(","))
+    a.je(adv)
+    a.cmp_ri(RAX, 32)
+    a.je(adv)
+    a.cmp_ri(RAX, 9)
+    a.je(adv)
+    a.cmp_ri(RAX, ord("0"))
+    a.jne(spec)
+    a.load8(RCX, RSI, 1)
+    a.cmp_ri(RCX, ord("."))
+    a.je(bad)
+    a.load64(RCX, R15, J_NSPEC)
+    a.cmp_ri(RCX, MAX_TOKS)
+    a.jae(adv)
+    a.lea_base_disp(RDI, R15, J_OSPECS)
+    a.mov_rr(R8, RCX)
+    a.shl_ri(R8, 4)
+    a.add_rr(RDI, R8)
+    a.xor32(RAX)
+    a.store64(RDI, RAX, 0)
+    a.store64(RDI, RAX, 8)
+    a.inc(RCX)
+    a.store64(R15, RCX, J_NSPEC)
+    a.jmp(adv)
+
+    a.label(spec)
+    a.sub_ri(RAX, ord("0"))
+    a.cmp_ri(RAX, 1)
+    a.jb(bad)
+    a.cmp_ri(RAX, 2)
+    a.ja(bad)
+    a.mov_rr(R9, RAX)
+    a.load8(RCX, RSI, 1)
+    a.cmp_ri(RCX, ord("."))
+    a.jne(bad)
+    a.add_ri(RSI, 2)
+    a.load8(RAX, RSI)
+    a.cmp_ri(RAX, ord("1"))
+    a.jb(bad)
+    a.cmp_ri(RAX, ord("9"))
+    a.ja(bad)
+    a.xor32(R14)
+    a.label(numl)
+    a.load8(RAX, RSI)
+    a.cmp_ri(RAX, ord("0"))
+    a.jb(numg)
+    a.cmp_ri(RAX, ord("9"))
+    a.ja(numg)
+    a.mov_ri(RCX, 1 << 60)
+    a.cmp_rr(R14, RCX)
+    a.jae(huge)
+    a.imul_ri(R14, 10)
+    a.sub_ri(RAX, ord("0"))
+    a.add_rr(R14, RAX)
+    a.inc(RSI)
+    a.jmp(numl)
+    a.label(huge)
+    a.mov_ri(R14, 1 << 62)
+    a.inc(RSI)
+    a.jmp(numl)
+    a.label(numg)
+    a.load64(RCX, R15, J_NSPEC)
+    a.cmp_ri(RCX, MAX_TOKS)
+    a.jae(loop)
+    a.lea_base_disp(RDI, R15, J_OSPECS)
+    a.mov_rr(R8, RCX)
+    a.shl_ri(R8, 4)
+    a.add_rr(RDI, R8)
+    a.store64(RDI, R9, 0)
+    a.store64(RDI, R14, 8)
+    a.inc(RCX)
+    a.store64(R15, RCX, J_NSPEC)
+    a.jmp(loop)
+
+    a.label(adv)
+    a.inc(RSI)
+    a.jmp(loop)
+    a.label(bad)
+    g.exit_(1)
+    a.label(done)
 
 
 def parse_field(g: G, slot: int) -> None:
@@ -449,7 +642,6 @@ def parse_field(g: G, slot: int) -> None:
     a.inc(RSI)
     a.jmp(loop)
     a.label(huge)
-    # Overflowing field numbers behave as a missing field, matching GNU's SIZE_MAX clamp.
     a.mov_ri(R14, 1 << 62)
     a.inc(RSI)
     a.jmp(loop)
@@ -485,41 +677,70 @@ def parse_field(g: G, slot: int) -> None:
 
 
 def load_file(g: G, data_slot: int, len_slot: int, cap_slot: int) -> None:
+    """Zero-copy mmap for regular files with st_size > 0; 64 KiB read fallback otherwise."""
     a = g.a
-    sfx = g.u("lb")
+    sfx = g.u("lf")
     a.store64(R15, RDI, J_TMP)
     a.load8(RAX, RDI)
     a.cmp_ri(RAX, ord("-"))
-    a.jne("lf_open_"+sfx)
+    a.jne("lf_open_" + sfx)
     a.load8(RAX, RDI, 1)
     a.test_rr(RAX, RAX)
-    a.jnz("lf_open_"+sfx)
+    a.jnz("lf_open_" + sfx)
     a.xor32(RAX)
     a.store64(R15, RAX, F_FD)
-    a.jmp("lf_read_"+sfx)
-    a.label("lf_open_"+sfx)
+    a.jmp("lf_slurp_" + sfx)
+
+    a.label("lf_open_" + sfx)
     a.load64(RDI, R15, J_TMP)
     open_path(g, RDI, O_RDONLY)
     a.test_rr(RAX, RAX)
-    a.js("lf_fail_"+sfx)
+    a.js("lf_fail_" + sfx)
     a.store64(R15, RAX, F_FD)
-    a.jmp("lf_read_"+sfx)
-    a.label("lf_fail_"+sfx)
+    fstat_fd(g, RAX, F_STATB)
+    a.test_rr(RAX, RAX)
+    a.jnz("lf_slurp_" + sfx)
+    a.load32(RAX, R15, F_STATB + ST_MODE)
+    a.and32_ri(RAX, S_IFMT)
+    a.cmp32_ri(RAX, S_IFREG)
+    a.jne("lf_slurp_" + sfx)
+    a.load64(RSI, R15, F_STATB + ST_SIZE)
+    a.test_rr(RSI, RSI)
+    a.jle("lf_slurp_" + sfx)
+    a.push(RSI)
+    a.load64(R8, R15, F_FD)
+    a.mov_ri32(RAX, SYS_MMAP)
+    g.sys.add("mmap")
+    a.xor32(RDI)
+    a.mov_ri32(RDX, PROT_READ)
+    a.mov_ri32(R10, MAP_PRIVATE)
+    a.xor32(R9)
+    a.syscall("mmap")
+    a.pop(RSI)
+    a.test_rr(RAX, RAX)
+    a.js("lf_slurp_" + sfx)
+    a.store64(R15, RAX, data_slot)
+    a.store64(R15, RSI, len_slot)
+    a.xor32(RAX)
+    a.store64(R15, RAX, cap_slot)
+    a.jmp("lf_close_" + sfx)
+
+    a.label("lf_fail_" + sfx)
     g.write_prog_err()
     g.write_label("cant_open", 13, 2)
     a.load64(RDI, R15, J_TMP)
     g.write_cstr(RDI, 2)
     g.write_label("cant_open2", 15, 2)
     g.exit_(1)
-    a.label("lf_read_"+sfx)
-    a.mov_ri(RAX, 1 << 20)
+
+    a.label("lf_slurp_" + sfx)
+    a.mov_ri(RAX, 262144)
+    a.store64(R15, RAX, cap_slot)
     mmap_anon(g, RAX)
     a.store64(R15, RAX, data_slot)
-    a.mov_ri(RAX, 1 << 20)
-    a.store64(R15, RAX, cap_slot)
     a.xor32(RAX)
     a.store64(R15, RAX, len_slot)
-    a.label("lf_loop_"+sfx)
+    a.label("lf_loop_" + sfx)
     a.load64(RAX, R15, len_slot)
     a.add_ri(RAX, 65536)
     mmap_ensure(g, data_slot, cap_slot, RAX)
@@ -528,123 +749,204 @@ def load_file(g: G, data_slot: int, len_slot: int, cap_slot: int) -> None:
     a.load64(RAX, R15, len_slot)
     a.add_rr(RSI, RAX)
     a.mov_ri(RDX, 65536)
-    a.mov_ri32(RAX, 0)
+    a.mov_ri32(RAX, SYS_READ)
     g.sys.add("read")
     a.syscall("read")
     a.test_rr(RAX, RAX)
-    a.jle("lf_done_"+sfx)
+    a.jle("lf_close_" + sfx)
     a.load64(RCX, R15, len_slot)
     a.add_rr(RCX, RAX)
     a.store64(R15, RCX, len_slot)
-    a.jmp("lf_loop_"+sfx)
-    a.label("lf_done_"+sfx)
+    a.jmp("lf_loop_" + sfx)
+
+    a.label("lf_close_" + sfx)
     a.load64(RAX, R15, F_FD)
     a.test_rr(RAX, RAX)
-    a.jz("lf_end_"+sfx)
+    a.jz("lf_end_" + sfx)
     close_fd(g, RAX)
-    a.label("lf_end_"+sfx)
+    a.label("lf_end_" + sfx)
 
 
-def split_lines(g: G, data_slot: int, len_slot: int, arr_slot: int, cnt_slot: int, cap_slot: int) -> None:
+def split_lines_and_keys(g: G, data_slot: int, len_slot: int, arr_slot: int, cnt_slot: int, cap_slot: int, key_slot: int) -> None:
+    """SSE2-accelerated line splitter + join-key cache builder."""
     a = g.a
-    sfx = g.u("lb")
-    a.mov_ri(RAX, 1 << 16)
+    sfx = g.u("slk")
+    a.load64(RAX, R15, len_slot)
+    a.shl_ri(RAX, 1)
+    a.add_ri(RAX, 65536)
+    a.store64(R15, RAX, cap_slot)
     mmap_anon(g, RAX)
     a.store64(R15, RAX, arr_slot)
-    a.mov_ri(RAX, 1 << 16)
-    a.store64(R15, RAX, cap_slot)
     a.xor32(RAX)
     a.store64(R15, RAX, cnt_slot)
-    a.store64(R15, RAX, J_TMP)  # pos
-    a.label("sl_loop_"+sfx)
-    a.load64(RAX, R15, J_TMP)
+
+    a.load64(RSI, R15, data_slot)
     a.load64(RCX, R15, len_slot)
-    a.cmp_rr(RAX, RCX)
-    a.jae("sl_done_"+sfx)
+    a.add_rr(RCX, RSI)
+    a.store64(R15, RSI, J_SL_POS)
+    a.store64(R15, RCX, J_SL_START)
+
+    a.label("sl_loop_" + sfx)
+    a.load64(RSI, R15, J_SL_POS)
+    a.load64(R10, R15, J_SL_START)
+    a.cmp_rr(RSI, R10)
+    a.jae("sl_keys_" + sfx)
+
     a.load64(RAX, R15, cnt_slot)
     a.inc(RAX)
-    a.shl_ri(RAX, 4)
+    a.shl_ri(RAX, 5)
+    a.load64(RCX, R15, cap_slot)
+    a.cmp_rr(RAX, RCX)
+    a.jbe("sl_capok_" + sfx)
     mmap_ensure(g, arr_slot, cap_slot, RAX)
-    # record line start
-    a.load64(RDI, R15, arr_slot)
-    a.load64(R8, R15, cnt_slot)
-    a.shl_ri(R8, 4)
-    a.add_rr(RDI, R8)
-    a.load64(RAX, R15, J_TMP)
-    a.load64(RSI, R15, data_slot)
-    a.add_rr(RSI, RAX)
-    a.store64(RDI, RSI, 0)
-    a.store64(R15, RAX, J_TMP2)  # start
-    a.label("sl_scan_"+sfx)
-    a.load64(RAX, R15, J_TMP)
-    a.load64(RCX, R15, len_slot)
+    a.load64(RSI, R15, J_SL_POS)
+    a.load64(R10, R15, J_SL_START)
+    a.label("sl_capok_" + sfx)
+
+    a.mov_rr(R9, RSI)
+    a.mov_rr(RCX, R10)
+    a.sub_rr(RCX, R9)
+    a.cmp_ri(RCX, 16)
+    a.jb("sl_1_" + sfx)
+    a.lea_base_disp(R11, R10, -16)
+    a.label("sl_16_" + sfx)
+    a.movdqu_load(2, R9, 0)
+    a.pcmpeqb(2, 7)
+    a.pmovmskb(RAX, 2)
+    a.test_rr(RAX, RAX)
+    a.jnz("sl_h16_" + sfx)
+    a.add_ri(R9, 16)
+    a.cmp_rr(R9, R11)
+    a.jbe("sl_16_" + sfx)
+
+    a.label("sl_1_" + sfx)
+    a.load64(RCX, R15, J_TERM)
+    a.label("sl_1b_" + sfx)
+    a.cmp_rr(R9, R10)
+    a.jae("sl_tail_" + sfx)
+    a.load8(RAX, R9, 0)
     a.cmp_rr(RAX, RCX)
-    a.jae("sl_endline_"+sfx)
-    a.load64(RSI, R15, data_slot)
-    a.add_rr(RSI, RAX)
-    a.load8(RAX, RSI)
-    a.load64(RCX, R15, J_ZERO)
-    a.test_rr(RCX, RCX)
-    a.jz("sl_nl_"+sfx)
-    a.cmp_ri(RAX, 0)
-    a.je("sl_delim_"+sfx)
-    a.jmp("sl_adv_"+sfx)
-    a.label("sl_nl_"+sfx)
-    a.cmp_ri(RAX, 10)
-    a.je("sl_delim_"+sfx)
-    a.label("sl_adv_"+sfx)
-    a.load64(RAX, R15, J_TMP)
-    a.inc(RAX)
-    a.store64(R15, RAX, J_TMP)
-    a.jmp("sl_scan_"+sfx)
-    a.label("sl_delim_"+sfx)
-    a.load64(RAX, R15, J_TMP)
-    a.inc(RAX)
-    a.store64(R15, RAX, J_TMP)
-    a.label("sl_endline_"+sfx)
+    a.je("sl_h1_" + sfx)
+    a.inc(R9)
+    a.jmp("sl_1b_" + sfx)
+
+    a.label("sl_h16_" + sfx)
+    a.bsf32(RAX, RAX)
+    a.add_rr(R9, RAX)
+    a.label("sl_h1_" + sfx)
+    a.mov_rr(RDX, R9)
+    a.sub_rr(RDX, RSI)
+    a.inc(R9)
+    a.store64(R15, R9, J_SL_POS)
+    a.jmp("sl_rec_" + sfx)
+
+    a.label("sl_tail_" + sfx)
+    a.mov_rr(RDX, R10)
+    a.sub_rr(RDX, RSI)
+    a.store64(R15, R10, J_SL_POS)
+
+    a.label("sl_rec_" + sfx)
     a.load64(RDI, R15, arr_slot)
     a.load64(R8, R15, cnt_slot)
-    a.shl_ri(R8, 4)
+    a.mov_rr(RAX, R8)
+    a.shl_ri(RAX, 5)
+    a.add_rr(RDI, RAX)
+    a.store64(RDI, RSI, 0)
+    a.store64(RDI, RDX, 8)
+    a.inc(R8)
+    a.store64(R15, R8, cnt_slot)
+    a.jmp("sl_loop_" + sfx)
+
+    a.label("sl_keys_" + sfx)
+    a.load64(RAX, R15, key_slot)
+    a.cmp_ri(RAX, 1)
+    a.jne("sl_kgen_" + sfx)
+    a.load64(RAX, R15, J_DELIM)
+    a.cmp_ri(RAX, -1)
+    a.jne("sl_kgen_" + sfx)
+    a.load64(RAX, R15, J_ZERO)
+    a.test_rr(RAX, RAX)
+    a.jnz("sl_kgen_" + sfx)
+
+    a.load64(RDI, R15, arr_slot)
+    a.load64(R11, R15, cnt_slot)
+    a.test_rr(R11, R11)
+    a.jz("sl_done_" + sfx)
+    a.label("sl_kf_loop_" + sfx)
+    a.load64(RSI, RDI, 0)
+    a.load64(RCX, RDI, 8)
+    a.add_rr(RCX, RSI)
+    a.label("sl_kf_sp_" + sfx)
+    a.cmp_rr(RSI, RCX)
+    a.jae("sl_kf_empty_" + sfx)
+    a.load8(RAX, RSI, 0)
+    a.cmp_ri(RAX, 32)
+    a.je("sl_kf_sp1_" + sfx)
+    a.cmp_ri(RAX, 9)
+    a.jne("sl_kf_tok_" + sfx)
+    a.label("sl_kf_sp1_" + sfx)
+    a.inc(RSI)
+    a.jmp("sl_kf_sp_" + sfx)
+
+    a.label("sl_kf_tok_" + sfx)
+    a.mov_rr(R8, RSI)
+    a.label("sl_kf_nb_" + sfx)
+    a.inc(RSI)
+    a.cmp_rr(RSI, RCX)
+    a.jae("sl_kf_set_" + sfx)
+    a.load8(RAX, RSI, 0)
+    a.cmp_ri(RAX, 32)
+    a.je("sl_kf_set_" + sfx)
+    a.cmp_ri(RAX, 9)
+    a.jne("sl_kf_nb_" + sfx)
+    a.label("sl_kf_set_" + sfx)
+    a.sub_rr(RSI, R8)
+    a.store64(RDI, R8, 16)
+    a.store64(RDI, RSI, 24)
+    a.add_ri(RDI, 32)
+    a.dec(R11)
+    a.jnz("sl_kf_loop_" + sfx)
+    a.jmp("sl_done_" + sfx)
+
+    a.label("sl_kf_empty_" + sfx)
+    a.xor32(RAX)
+    a.store64(RDI, RAX, 16)
+    a.store64(RDI, RAX, 24)
+    a.add_ri(RDI, 32)
+    a.dec(R11)
+    a.jnz("sl_kf_loop_" + sfx)
+    a.jmp("sl_done_" + sfx)
+
+    a.label("sl_kgen_" + sfx)
+    a.xor32(RAX)
+    a.store64(R15, RAX, J_SL_POS)
+    a.label("sl_kgl_" + sfx)
+    a.load64(RAX, R15, J_SL_POS)
+    a.load64(RCX, R15, cnt_slot)
+    a.cmp_rr(RAX, RCX)
+    a.jae("sl_done_" + sfx)
+    line_ptr(g, arr_slot, J_SL_POS)
+    get_field(g, key_slot)
+    a.load64(R8, R15, J_SL_POS)
+    a.shl_ri(R8, 5)
+    a.load64(RDI, R15, arr_slot)
     a.add_rr(RDI, R8)
-    a.load64(RAX, R15, J_TMP)
-    a.load64(RCX, R15, J_TMP2)
-    a.sub_rr(RAX, RCX)
-    # drop delimiter if present
-    a.load64(RDX, R15, J_TMP)
-    a.load64(RSI, R15, len_slot)
-    # if last consumed byte was delimiter, length excludes it
-    a.load64(R9, R15, J_TMP)
-    a.test_rr(R9, R9)
-    a.jz("sl_storelen_"+sfx)
-    a.dec(R9)
-    a.load64(RSI, R15, data_slot)
-    a.add_rr(RSI, R9)
-    a.load8(RCX, RSI)
-    a.load64(RDX, R15, J_ZERO)
-    a.test_rr(RDX, RDX)
-    a.jz("sl_chk_nl_"+sfx)
-    a.cmp_ri(RCX, 0)
-    a.jne("sl_storelen_"+sfx)
-    a.dec(RAX)
-    a.jmp("sl_storelen_"+sfx)
-    a.label("sl_chk_nl_"+sfx)
-    a.cmp_ri(RCX, 10)
-    a.jne("sl_storelen_"+sfx)
-    a.dec(RAX)
-    a.label("sl_storelen_"+sfx)
-    a.store64(RDI, RAX, 8)
-    a.load64(RAX, R15, cnt_slot)
+    a.load64(RAX, R15, J_FP)
+    a.store64(RDI, RAX, 16)
+    a.load64(RAX, R15, J_FL)
+    a.store64(RDI, RAX, 24)
+    a.load64(RAX, R15, J_SL_POS)
     a.inc(RAX)
-    a.store64(R15, RAX, cnt_slot)
-    a.jmp("sl_loop_"+sfx)
-    a.label("sl_done_"+sfx)
+    a.store64(R15, RAX, J_SL_POS)
+    a.jmp("sl_kgl_" + sfx)
+
+    a.label("sl_done_" + sfx)
 
 
 def line_ptr(g: G, arr_slot: int, idx_slot: int) -> None:
-    """J_LINE/J_LLEN = line idx. Preserves nothing important."""
     a = g.a
     a.load64(R8, R15, idx_slot)
-    a.shl_ri(R8, 4)
+    a.shl_ri(R8, 5)
     a.load64(RDI, R15, arr_slot)
     a.add_rr(RDI, R8)
     a.load64(RAX, RDI, 0)
@@ -654,7 +956,6 @@ def line_ptr(g: G, arr_slot: int, idx_slot: int) -> None:
 
 
 def get_field(g: G, field_slot: int) -> None:
-    """Call the shared field extractor. field_slot holds the 1-based field."""
     a = g.a
     ret = g.u("gfr")
     a.load64(RAX, R15, field_slot)
@@ -667,7 +968,6 @@ def get_field(g: G, field_slot: int) -> None:
 
 
 def emit_get_field_body(g: G) -> None:
-    """Field J_FIELD of J_LINE into J_FP/J_FL. Missing => len 0 ptr 0."""
     a = g.a
     sfx = "sh"
     a.label("gf_shared")
@@ -676,165 +976,156 @@ def emit_get_field_body(g: G) -> None:
     a.store64(R15, RAX, J_FL)
     a.load64(RAX, R15, J_DELIM)
     a.cmp_ri(RAX, 256)
-    a.je("gf_whole_"+sfx)
+    a.je("gf_whole_" + sfx)
     a.cmp_ri(RAX, -1)
-    a.je("gf_blank_"+sfx)
-    # explicit delimiter, including NUL
-    a.xor32(R8)  # index
+    a.je("gf_blank_" + sfx)
+    a.xor32(R8)
     a.load64(R9, R15, J_FIELD)
-    a.dec(R9)  # 0-based target
+    a.dec(R9)
     a.xor32(RAX)
-    a.store64(R15, RAX, J_P2)  # pos
-    a.store64(R15, R8, J_FI)  # current field
-    a.label("gf_dscan_"+sfx)
+    a.store64(R15, RAX, J_P2)
+    a.store64(R15, R8, J_FI)
+    a.label("gf_dscan_" + sfx)
     a.load64(RAX, R15, J_FI)
     a.cmp_rr(RAX, R9)
-    a.je("gf_dstart_"+sfx)
-    # advance to next delimiter or end
-    a.label("gf_dskip_"+sfx)
+    a.je("gf_dstart_" + sfx)
+    a.label("gf_dskip_" + sfx)
     a.load64(RAX, R15, J_P2)
     a.load64(RCX, R15, J_LLEN)
     a.cmp_rr(RAX, RCX)
-    a.jae("gf_done_"+sfx)
+    a.jae("gf_done_" + sfx)
     a.load64(RSI, R15, J_LINE)
     a.add_rr(RSI, RAX)
     a.load8(RAX, RSI)
     a.load64(RCX, R15, J_DELIM)
     a.cmp_rr(RAX, RCX)
-    a.je("gf_dnext_"+sfx)
+    a.je("gf_dnext_" + sfx)
     a.load64(RAX, R15, J_P2)
     a.inc(RAX)
     a.store64(R15, RAX, J_P2)
-    a.jmp("gf_dskip_"+sfx)
-    a.label("gf_dnext_"+sfx)
+    a.jmp("gf_dskip_" + sfx)
+    a.label("gf_dnext_" + sfx)
     a.load64(RAX, R15, J_P2)
     a.inc(RAX)
     a.store64(R15, RAX, J_P2)
     a.load64(RAX, R15, J_FI)
     a.inc(RAX)
     a.store64(R15, RAX, J_FI)
-    a.jmp("gf_dscan_"+sfx)
-    a.label("gf_dstart_"+sfx)
+    a.jmp("gf_dscan_" + sfx)
+    a.label("gf_dstart_" + sfx)
     a.load64(RAX, R15, J_P2)
     a.load64(RCX, R15, J_LLEN)
     a.cmp_rr(RAX, RCX)
-    a.ja("gf_done_"+sfx)
+    a.ja("gf_done_" + sfx)
     a.load64(RSI, R15, J_LINE)
     a.add_rr(RSI, RAX)
     a.store64(R15, RSI, J_FP)
     a.mov_rr(R8, RAX)
-    a.label("gf_dlen_"+sfx)
+    a.label("gf_dlen_" + sfx)
     a.load64(RAX, R15, J_P2)
     a.load64(RCX, R15, J_LLEN)
     a.cmp_rr(RAX, RCX)
-    a.jae("gf_dset_"+sfx)
+    a.jae("gf_dset_" + sfx)
     a.load64(RSI, R15, J_LINE)
     a.add_rr(RSI, RAX)
     a.load8(RAX, RSI)
     a.load64(RCX, R15, J_DELIM)
     a.cmp_rr(RAX, RCX)
-    a.je("gf_dset_"+sfx)
+    a.je("gf_dset_" + sfx)
     a.load64(RAX, R15, J_P2)
     a.inc(RAX)
     a.store64(R15, RAX, J_P2)
-    a.jmp("gf_dlen_"+sfx)
-    a.label("gf_dset_"+sfx)
+    a.jmp("gf_dlen_" + sfx)
+    a.label("gf_dset_" + sfx)
     a.load64(RAX, R15, J_P2)
     a.sub_rr(RAX, R8)
     a.store64(R15, RAX, J_FL)
-    a.jmp("gf_done_"+sfx)
+    a.jmp("gf_done_" + sfx)
 
-    a.label("gf_whole_"+sfx)
+    a.label("gf_whole_" + sfx)
     a.load64(RAX, R15, J_FIELD)
     a.cmp_ri(RAX, 1)
-    a.jne("gf_done_"+sfx)
+    a.jne("gf_done_" + sfx)
     a.load64(RAX, R15, J_LINE)
     a.store64(R15, RAX, J_FP)
     a.load64(RAX, R15, J_LLEN)
     a.store64(R15, RAX, J_FL)
-    a.jmp("gf_done_"+sfx)
+    a.jmp("gf_done_" + sfx)
 
-    a.label("gf_blank_"+sfx)
-    # -z without -t: newlines act as blanks
+    a.label("gf_blank_" + sfx)
     a.xor32(RAX)
     a.store64(R15, RAX, J_P2)
     a.mov_ri(RAX, 1)
-    a.store64(R15, RAX, J_FI)  # field number
-    a.label("gf_bskip_"+sfx)
+    a.store64(R15, RAX, J_FI)
+    a.label("gf_bskip_" + sfx)
     a.load64(RAX, R15, J_P2)
     a.load64(RCX, R15, J_LLEN)
     a.cmp_rr(RAX, RCX)
-    a.jae("gf_done_"+sfx)
+    a.jae("gf_done_" + sfx)
     a.load64(RSI, R15, J_LINE)
     a.add_rr(RSI, RAX)
     a.load8(RAX, RSI)
-    is_blank(g, RAX, "gf_bskip1_"+sfx, "gf_bfield_"+sfx)
-    a.label("gf_bskip1_"+sfx)
+    is_blank(g, RAX, "gf_bskip1_" + sfx, "gf_bfield_" + sfx)
+    a.label("gf_bskip1_" + sfx)
     a.load64(RAX, R15, J_P2)
     a.inc(RAX)
     a.store64(R15, RAX, J_P2)
-    a.jmp("gf_bskip_"+sfx)
-    a.label("gf_bfield_"+sfx)
+    a.jmp("gf_bskip_" + sfx)
+    a.label("gf_bfield_" + sfx)
     a.load64(RAX, R15, J_FI)
     a.load64(RCX, R15, J_FIELD)
     a.cmp_rr(RAX, RCX)
-    a.je("gf_bstart_"+sfx)
-    # skip this field
-    a.label("gf_bbody_"+sfx)
+    a.je("gf_bstart_" + sfx)
+    a.label("gf_bbody_" + sfx)
     a.load64(RAX, R15, J_P2)
     a.load64(RCX, R15, J_LLEN)
     a.cmp_rr(RAX, RCX)
-    a.jae("gf_done_"+sfx)
+    a.jae("gf_done_" + sfx)
     a.load64(RSI, R15, J_LINE)
     a.add_rr(RSI, RAX)
     a.load8(RAX, RSI)
-    is_blank(g, RAX, "gf_bnext_"+sfx, "gf_bbody1_"+sfx)
-    a.label("gf_bbody1_"+sfx)
+    is_blank(g, RAX, "gf_bnext_" + sfx, "gf_bbody1_" + sfx)
+    a.label("gf_bbody1_" + sfx)
     a.load64(RAX, R15, J_P2)
     a.inc(RAX)
     a.store64(R15, RAX, J_P2)
-    a.jmp("gf_bbody_"+sfx)
-    a.label("gf_bnext_"+sfx)
+    a.jmp("gf_bbody_" + sfx)
+    a.label("gf_bnext_" + sfx)
     a.load64(RAX, R15, J_FI)
     a.inc(RAX)
     a.store64(R15, RAX, J_FI)
-    a.jmp("gf_bskip_"+sfx)
-    a.label("gf_bstart_"+sfx)
+    a.jmp("gf_bskip_" + sfx)
+    a.label("gf_bstart_" + sfx)
     a.load64(RSI, R15, J_LINE)
     a.load64(RAX, R15, J_P2)
     a.add_rr(RSI, RAX)
     a.store64(R15, RSI, J_FP)
     a.mov_rr(R8, RAX)
-    a.jmp("gf_blen_"+sfx)
-    a.label("gf_blen_"+sfx)
+    a.label("gf_blen_" + sfx)
     a.load64(RAX, R15, J_P2)
     a.load64(RCX, R15, J_LLEN)
     a.cmp_rr(RAX, RCX)
-    a.jae("gf_blset_"+sfx)
+    a.jae("gf_blset_" + sfx)
     a.load64(RSI, R15, J_LINE)
     a.add_rr(RSI, RAX)
     a.load8(RAX, RSI)
-    is_blank(g, RAX, "gf_blset_"+sfx, "gf_blen1_"+sfx)
-    a.label("gf_blen1_"+sfx)
+    is_blank(g, RAX, "gf_blset_" + sfx, "gf_blen1_" + sfx)
+    a.label("gf_blen1_" + sfx)
     a.load64(RAX, R15, J_P2)
     a.inc(RAX)
     a.store64(R15, RAX, J_P2)
-    a.jmp("gf_blen_"+sfx)
-    a.label("gf_blset_"+sfx)
+    a.jmp("gf_blen_" + sfx)
+    a.label("gf_blset_" + sfx)
     a.load64(RAX, R15, J_P2)
     a.sub_rr(RAX, R8)
     a.store64(R15, RAX, J_FL)
-    a.label("gf_done_"+sfx)
-    a.load64(RAX, R15, J_GRET)
-    for i, ret in enumerate(GF_RETS):
-        a.cmp_ri(RAX, i)
-        a.je(ret)
+    a.label("gf_done_" + sfx)
+    emit_dispatch_tree(g, J_GRET, GF_RETS)
     g.exit_(1)
 
 
 def is_blank(g: G, reg, yes: str, no: str) -> None:
     a = g.a
-    sp = g.u("bk")
     a.cmp_ri(reg, 32)
     a.je(yes)
     a.cmp_ri(reg, 9)
@@ -845,325 +1136,773 @@ def is_blank(g: G, reg, yes: str, no: str) -> None:
     a.cmp_ri(reg, 10)
     a.je(yes)
     a.jmp(no)
-    a.label(sp)
+
+
+def call_kc_shared(g: G, less: str, eq: str, greater: str) -> None:
+    """Jump to shared key comparator with (RSI, RCX) vs (RDI, RDX) already loaded."""
+    a = g.a
+    ret = g.u("kcr")
+    a.mov_ri(RAX, len(KC_RETS))
+    a.store64(R15, RAX, J_KCRET)
+    KC_RETS.append(ret)
+    a.jmp("kc_shared")
+    a.label(ret)
+    a.test_rr(RAX, RAX)
+    a.js(less)
+    a.jz(eq)
+    a.jmp(greater)
+
+
+def emit_kc_shared_body(g: G) -> None:
+    """Shared key comparator: (RSI, RCX) vs (RDI, RDX) -> RAX in {-1, 0, 1}."""
+    a = g.a
+    a.label("kc_shared")
+    a.load64(RAX, R15, J_ICASE)
+    a.test_rr(RAX, RAX)
+    a.jnz("kcs_icase")
+
+    a.mov_rr(R10, RCX)
+    a.cmp_rr(R10, RDX)
+    a.cmova(R10, RDX)
+
+    a.cmp_ri(R10, 8)
+    a.jb("kcs_1")
+    a.load64(RAX, RSI, 0)
+    a.load64(R8, RDI, 0)
+    a.cmp_rr(RAX, R8)
+    a.jne("kcs_d8")
+    a.add_ri(RSI, 8)
+    a.add_ri(RDI, 8)
+    a.sub_ri(R10, 8)
+    a.jz("kcs_len")
+
+    a.cmp_ri(R10, 16)
+    a.jb("kcs_8")
+    a.label("kcs_16")
+    a.movdqu_load(0, RSI, 0)
+    a.movdqu_load(1, RDI, 0)
+    a.pcmpeqb(0, 1)
+    a.pmovmskb(RAX, 0)
+    a.cmp32_ri(RAX, 0xFFFF)
+    a.jne("kcs_d16")
+    a.add_ri(RSI, 16)
+    a.add_ri(RDI, 16)
+    a.sub_ri(R10, 16)
+    a.cmp_ri(R10, 16)
+    a.jae("kcs_16")
+
+    a.label("kcs_8")
+    a.cmp_ri(R10, 8)
+    a.jb("kcs_1")
+    a.load64(RAX, RSI, 0)
+    a.load64(R8, RDI, 0)
+    a.cmp_rr(RAX, R8)
+    a.jne("kcs_d8")
+    a.add_ri(RSI, 8)
+    a.add_ri(RDI, 8)
+    a.sub_ri(R10, 8)
+
+    a.label("kcs_1")
+    a.test_rr(R10, R10)
+    a.jz("kcs_len")
+    a.label("kcs_1l")
+    a.load8(RAX, RSI, 0)
+    a.load8(R8, RDI, 0)
+    a.cmp_rr(RAX, R8)
+    a.jb("kcs_lt")
+    a.ja("kcs_gt")
+    a.inc(RSI)
+    a.inc(RDI)
+    a.dec(R10)
+    a.jnz("kcs_1l")
+
+    a.label("kcs_len")
+    a.cmp_rr(RCX, RDX)
+    a.jb("kcs_lt")
+    a.ja("kcs_gt")
+    a.xor32(RAX)
+    a.jmp("kcs_ret")
+
+    a.label("kcs_d16")
+    a.xor32_ri(RAX, 0xFFFF)
+    a.bsf32(RAX, RAX)
+    a.load8_idx(R8, RSI, RAX, 1)
+    a.load8_idx(R9, RDI, RAX, 1)
+    a.cmp_rr(R8, R9)
+    a.jb("kcs_lt")
+    a.jmp("kcs_gt")
+
+    a.label("kcs_d8")
+    a.xor_rr(RAX, R8)
+    a.bsf64(RAX, RAX)
+    a.shr_ri(RAX, 3)
+    a.load8_idx(R8, RSI, RAX, 1)
+    a.load8_idx(R9, RDI, RAX, 1)
+    a.cmp_rr(R8, R9)
+    a.jb("kcs_lt")
+    a.jmp("kcs_gt")
+
+    a.label("kcs_icase")
+    a.xor32(R8)
+    a.label("kcs_icl")
+    a.cmp_rr(R8, RCX)
+    a.jae("kcs_icleft")
+    a.cmp_rr(R8, RDX)
+    a.jae("kcs_gt")
+    a.load8_idx(RAX, RSI, R8, 1)
+    a.cmp_ri(RAX, ord("A"))
+    a.jb("kcs_f1")
+    a.cmp_ri(RAX, ord("Z"))
+    a.ja("kcs_f1")
+    a.add_ri(RAX, 32)
+    a.label("kcs_f1")
+    a.load8_idx(R9, RDI, R8, 1)
+    a.cmp_ri(R9, ord("A"))
+    a.jb("kcs_f2")
+    a.cmp_ri(R9, ord("Z"))
+    a.ja("kcs_f2")
+    a.add_ri(R9, 32)
+    a.label("kcs_f2")
+    a.cmp_rr(RAX, R9)
+    a.jb("kcs_lt")
+    a.ja("kcs_gt")
+    a.inc(R8)
+    a.jmp("kcs_icl")
+    a.label("kcs_icleft")
+    a.cmp_rr(R8, RDX)
+    a.jb("kcs_lt")
+    a.xor32(RAX)
+    a.jmp("kcs_ret")
+
+    a.label("kcs_lt")
+    a.mov_ri(RAX, -1)
+    a.jmp("kcs_ret")
+    a.label("kcs_gt")
+    a.mov_ri(RAX, 1)
+    a.label("kcs_ret")
+    emit_dispatch_tree(g, J_KCRET, KC_RETS)
+    g.exit_(1)
 
 
 def key_cmp(g: G, less: str, eq: str, greater: str) -> None:
-    """Compare join keys of current lines J_I and J_J. Lines must already be selected by caller via J_WHICH? 
-    Caller sets line 1 in J_P1 sense: we load lines from J_I/J_J."""
     a = g.a
-    sfx = g.u("lb")
-    line_ptr(g, J_L1, J_I)
-    a.load64(RAX, R15, J_K1)
-    a.store64(R15, RAX, J_TMP)
-    get_field(g, J_TMP)
-    a.load64(RAX, R15, J_FP)
-    a.store64(R15, RAX, J_P1)
-    a.load64(RAX, R15, J_FL)
-    a.store64(R15, RAX, J_AUTO1)
-    line_ptr(g, J_L2, J_J)
-    a.load64(RAX, R15, J_K2)
-    a.store64(R15, RAX, J_TMP)
-    get_field(g, J_TMP)
-    # compare J_P1/J_AUTO1 with J_FP/J_FL
-    a.xor32(R8)
-    a.label("kc_loop_"+sfx)
-    a.load64(RAX, R15, J_AUTO1)
-    a.cmp_rr(R8, RAX)
-    a.jae("kc_left_"+sfx)
-    a.load64(RCX, R15, J_FL)
-    a.cmp_rr(R8, RCX)
-    a.jae(greater)  # left longer prefix equal so far? check later
-    a.load64(RSI, R15, J_P1)
-    a.add_rr(RSI, R8)
-    a.load8(RAX, RSI)
-    a.load64(RSI, R15, J_FP)
-    a.add_rr(RSI, R8)
-    a.load8(RCX, RSI)
-    fold(g, RAX)
-    a.mov_rr(R9, RAX)
-    a.mov_rr(RAX, RCX)
-    fold(g, RAX)
-    a.cmp_rr(R9, RAX)
-    a.jb(less)
-    a.ja(greater)
-    a.inc(R8)
-    a.jmp("kc_loop_"+sfx)
-    a.label("kc_left_"+sfx)
-    a.load64(RCX, R15, J_FL)
-    a.cmp_rr(R8, RCX)
-    a.jb(less)
-    a.jmp(eq)
+    a.load64(R8, R15, J_I)
+    a.shl_ri(R8, 5)
+    a.load64(RAX, R15, J_L1)
+    a.add_rr(RAX, R8)
+    a.load64(RSI, RAX, 16)
+    a.load64(RCX, RAX, 24)
+
+    a.load64(R9, R15, J_J)
+    a.shl_ri(R9, 5)
+    a.load64(RAX, R15, J_L2)
+    a.add_rr(RAX, R9)
+    a.load64(RDI, RAX, 16)
+    a.load64(RDX, RAX, 24)
+
+    call_kc_shared(g, less, eq, greater)
 
 
-def fold(g: G, reg) -> None:
+def key_cmp_file(g: G, which: int, left_slot: int, right_slot: int, less: str, eq: str, greater: str) -> None:
     a = g.a
-    done = g.u("fd")
-    a.load64(R10, R15, J_ICASE)
-    a.test_rr(R10, R10)
-    a.jz(done)
-    a.cmp_ri(reg, ord("A"))
-    a.jb(done)
-    a.cmp_ri(reg, ord("Z"))
-    a.ja(done)
-    a.add_ri(reg, 32)
+    arr = J_L1 if which == 1 else J_L2
+    a.load64(R11, R15, arr)
+    a.load64(R8, R15, left_slot)
+    a.shl_ri(R8, 5)
+    a.lea_idx(RAX, R11, R8, 1)
+    a.load64(RSI, RAX, 16)
+    a.load64(RCX, RAX, 24)
+
+    a.load64(R9, R15, right_slot)
+    a.shl_ri(R9, 5)
+    a.lea_idx(RAX, R11, R9, 1)
+    a.load64(RDI, RAX, 16)
+    a.load64(RDX, RAX, 24)
+
+    call_kc_shared(g, less, eq, greater)
+
+
+def tokenize_line(g: G, arr_slot: int, idx_slot: int, toks_off: int, ntok_slot: int) -> None:
+    """Tokenize line `arr_slot[idx_slot]` in ONE forward pass into `toks_off[0..MAX_TOKS-1]`."""
+    a = g.a
+    tag = g.u("tok")
+    whole = f"{tag}_wh"
+    blank = f"{tag}_bl"
+    d_loop = f"{tag}_dl"
+    d_next = f"{tag}_dn"
+    d_end = f"{tag}_de"
+    b_skip = f"{tag}_bs"
+    b_sp1 = f"{tag}_bs1"
+    b_tok = f"{tag}_bt"
+    b_nb = f"{tag}_bnb"
+    b_end = f"{tag}_be"
+    done = f"{tag}_done"
+
+    a.load64(R8, R15, idx_slot)
+    a.shl_ri(R8, 5)
+    a.load64(RDI, R15, arr_slot)
+    a.add_rr(RDI, R8)
+    a.load64(RSI, RDI, 0)
+    a.load64(RCX, RDI, 8)
+    a.add_rr(RCX, RSI)
+    a.lea_base_disp(RDI, R15, toks_off)
+    a.xor32(R11)
+
+    a.load64(RDX, R15, J_DELIM)
+    a.cmp_ri(RDX, 256)
+    a.je(whole)
+    a.cmp_ri(RDX, -1)
+    a.je(blank)
+
+    a.mov_rr(R8, RSI)
+    a.label(d_loop)
+    a.cmp_rr(RSI, RCX)
+    a.jae(d_end)
+    a.load8(RAX, RSI, 0)
+    a.cmp_rr(RAX, RDX)
+    a.je(d_next)
+    a.inc(RSI)
+    a.jmp(d_loop)
+    a.label(d_next)
+    a.cmp_ri(R11, MAX_TOKS)
+    a.jae(f"{tag}_dskip")
+    a.mov_rr(R9, RSI)
+    a.sub_rr(R9, R8)
+    a.store64(RDI, R8, 0)
+    a.store64(RDI, R9, 8)
+    a.add_ri(RDI, 16)
+    a.inc(R11)
+    a.label(f"{tag}_dskip")
+    a.inc(RSI)
+    a.mov_rr(R8, RSI)
+    a.jmp(d_loop)
+    a.label(d_end)
+    a.cmp_ri(R11, MAX_TOKS)
+    a.jae(done)
+    a.mov_rr(R9, RCX)
+    a.sub_rr(R9, R8)
+    a.store64(RDI, R8, 0)
+    a.store64(RDI, R9, 8)
+    a.inc(R11)
+    a.jmp(done)
+
+    a.label(whole)
+    a.sub_rr(RCX, RSI)
+    a.store64(RDI, RSI, 0)
+    a.store64(RDI, RCX, 8)
+    a.mov_ri(R11, 1)
+    a.jmp(done)
+
+    a.label(blank)
+    a.label(b_skip)
+    a.cmp_rr(RSI, RCX)
+    a.jae(done)
+    a.load8(RAX, RSI, 0)
+    is_blank(g, RAX, b_sp1, b_tok)
+    a.label(b_sp1)
+    a.inc(RSI)
+    a.jmp(b_skip)
+    a.label(b_tok)
+    a.mov_rr(R8, RSI)
+    a.label(b_nb)
+    a.inc(RSI)
+    a.cmp_rr(RSI, RCX)
+    a.jae(b_end)
+    a.load8(RAX, RSI, 0)
+    is_blank(g, RAX, b_end, b_nb)
+    a.label(b_end)
+    a.cmp_ri(R11, MAX_TOKS)
+    a.jae(done)
+    a.mov_rr(R9, RSI)
+    a.sub_rr(R9, R8)
+    a.store64(RDI, R8, 0)
+    a.store64(RDI, R9, 8)
+    a.add_ri(RDI, 16)
+    a.inc(R11)
+    a.jmp(b_skip)
+
     a.label(done)
+    a.store64(R15, R11, ntok_slot)
 
 
-def write_sep(g: G) -> None:
+def lookup_tok(g: G, which: int, field_reg) -> None:
     a = g.a
-    done = g.u("ws")
-    a.load64(RAX, R15, J_FIRST)
-    a.test_rr(RAX, RAX)
-    a.jnz(done)
-    a.load64(RAX, R15, J_DELIM)
-    a.cmp_ri(RAX, 256)
-    a.je(done)
-    a.load64(RAX, R15, J_SEP)
-    a.lea_base_disp(RSI, R15, 0)
-    a.store8_r(RSI, RAX)
-    a.mov_ri(RDX, 1)
-    g.write_all_rsi_rdx(1)
-    a.label(done)
+    tag = g.u("lt")
+    miss = f"{tag}_miss"
+    big = f"{tag}_big"
+    done = f"{tag}_done"
+    toks_off = J_TOKS1 if which == 1 else J_TOKS2
+    ntok_slot = J_NTOK1 if which == 1 else J_NTOK2
+    arr_slot = J_L1 if which == 1 else J_L2
+    idx_slot = J_I if which == 1 else J_J
+
+    a.test_rr(field_reg, field_reg)
+    a.jz(miss)
+    a.cmp_ri(field_reg, MAX_TOKS)
+    a.ja(big)
+    a.load64(RCX, R15, ntok_slot)
+    a.cmp_rr(field_reg, RCX)
+    a.ja(miss)
+    a.mov_rr(RAX, field_reg)
+    a.dec(RAX)
+    a.shl_ri(RAX, 4)
+    a.lea_base_disp(RSI, R15, toks_off)
+    a.add_rr(RSI, RAX)
+    a.load64(RAX, RSI, 0)
+    a.store64(R15, RAX, J_FP)
+    a.load64(RAX, RSI, 8)
+    a.store64(R15, RAX, J_FL)
+    a.jmp(done)
+
+    a.label(big)
+    a.store64(R15, field_reg, J_TMP)
+    line_ptr(g, arr_slot, idx_slot)
+    get_field(g, J_TMP)
+    a.jmp(done)
+
+    a.label(miss)
     a.xor32(RAX)
-    a.store64(R15, RAX, J_FIRST)
+    a.store64(R15, RAX, J_FP)
+    a.store64(R15, RAX, J_FL)
+    a.label(done)
 
 
 def write_field_or_empty(g: G) -> None:
+    """Jump to shared wf_shared body so outbuf_write is emitted ONCE in the binary."""
     a = g.a
-    empty, done = g.u("we"), g.u("wd")
-    write_sep(g)
-    a.load64(RAX, R15, J_FL)
+    ret = g.u("wfr")
+    a.mov_ri(RAX, len(WF_RETS))
+    a.store64(R15, RAX, J_WFRET)
+    WF_RETS.append(ret)
+    a.jmp("wf_shared")
+    a.label(ret)
+
+
+def emit_wf_shared_body(g: G) -> None:
+    a = g.a
+    a.label("wf_shared")
+    a.load64(RAX, R15, J_FIRST)
     a.test_rr(RAX, RAX)
-    a.jz(empty)
-    a.load64(RSI, R15, J_FP)
+    a.jnz("wfs_nosep")
+    a.load64(RAX, R15, J_DELIM)
+    a.cmp_ri(RAX, 256)
+    a.je("wfs_nosep")
+    a.load64(RAX, R15, J_SEP)
+    outbuf_putc_reg(g, RAX)
+    a.label("wfs_nosep")
+    a.xor32(RAX)
+    a.store64(R15, RAX, J_FIRST)
+
     a.load64(RDX, R15, J_FL)
-    g.write_all_rsi_rdx(1)
-    a.jmp(done)
-    a.label(empty)
+    a.test_rr(RDX, RDX)
+    a.jz("wfs_empty")
+    a.load64(RSI, R15, J_FP)
+    outbuf_write(g, RSI, RDX)
+    a.jmp("wfs_done")
+    a.label("wfs_empty")
     a.load64(RSI, R15, J_EMPTY)
     a.test_rr(RSI, RSI)
-    a.jz(done)
-    g.write_cstr(RSI, 1)
-    a.label(done)
-
-
-def newline(g: G) -> None:
-    a = g.a
-    sfx = g.u("lb")
-    a.load64(RAX, R15, J_ZERO)
-    a.test_rr(RAX, RAX)
-    a.jz("nl_n_"+sfx)
-    a.xor32(RAX)
-    a.jmp("nl_w_"+sfx)
-    a.label("nl_n_"+sfx)
-    a.mov_ri(RAX, 10)
-    a.label("nl_w_"+sfx)
-    a.lea_base_disp(RSI, R15, 0)
-    a.store8_r(RSI, RAX)
-    a.mov_ri(RDX, 1)
-    g.write_all_rsi_rdx(1)
+    a.jz("wfs_done")
+    a.load64(RDX, R15, J_EMPLEN)
+    outbuf_write(g, RSI, RDX)
+    a.label("wfs_done")
+    emit_dispatch_tree(g, J_WFRET, WF_RETS)
+    g.exit_(1)
 
 
 def emit_pair(g: G, have1: bool, have2: bool) -> None:
-    """Emit one output line. have flags are constants."""
+    """Jump to shared ep_shared body with J_HAVE1 / J_HAVE2 set."""
     a = g.a
-    sfx = g.u("lb")
-    a.mov_ri(RAX, 1)
-    a.store64(R15, RAX, J_FIRST)
-    a.load64(RAX, R15, J_OFMT)
-    a.test_rr(RAX, RAX)
-    a.jnz("ep_fmt_"+sfx)
-    # default: join field, rest of file1, rest of file2
-    if have1:
-        line_ptr(g, J_L1, J_I)
-        a.load64(RAX, R15, J_K1)
-        a.store64(R15, RAX, J_TMP)
-        get_field(g, J_TMP)
-        write_field_or_empty(g)
-    elif have2:
-        line_ptr(g, J_L2, J_J)
-        a.load64(RAX, R15, J_K2)
-        a.store64(R15, RAX, J_TMP)
-        get_field(g, J_TMP)
-        write_field_or_empty(g)
-    emit_rest(g, 1, have1)
-    emit_rest(g, 2, have2)
-    newline(g)
-    a.jmp("ep_done_"+sfx)
-    a.label("ep_fmt_"+sfx)
-    emit_format(g, have1, have2)
-    newline(g)
-    a.label("ep_done_"+sfx)
-
-
-def emit_rest(g: G, which: int, have: bool) -> None:
-    a = g.a
-    sfx = g.u("lb")
-    if not have:
-        a.load64(RAX, R15, J_AUTO)
-        a.test_rr(RAX, RAX)
-        a.jz("er_nohave_"+sfx)
-        a.mov_ri(RAX, 1)
-        a.store64(R15, RAX, J_TMP2)
-        a.label("er_fill_"+sfx)
-        a.load64(RAX, R15, J_TMP2)
-        a.load64(RCX, R15, J_AC1 if which == 1 else J_AC2)
-        a.cmp_rr(RAX, RCX)
-        a.ja("er_nohave_"+sfx)
-        key = J_K1 if which == 1 else J_K2
-        a.load64(RCX, R15, key)
-        a.cmp_rr(RAX, RCX)
-        a.je("er_fillskip_"+sfx)
-        a.xor32(RAX)
-        a.store64(R15, RAX, J_FL)
-        write_field_or_empty(g)
-        a.label("er_fillskip_"+sfx)
-        a.load64(RAX, R15, J_TMP2)
-        a.inc(RAX)
-        a.store64(R15, RAX, J_TMP2)
-        a.jmp("er_fill_"+sfx)
-        a.label("er_nohave_"+sfx)
-        return
-    a.mov_ri(RAX, 1)
-    a.store64(R15, RAX, J_TMP2)
-    a.label("er_loop_"+sfx)
-    a.load64(RAX, R15, J_AUTO)
-    a.test_rr(RAX, RAX)
-    a.jz("er_noauto_"+sfx)
-    a.load64(RAX, R15, J_TMP2)
-    a.load64(RCX, R15, J_AC1 if which == 1 else J_AC2)
-    a.cmp_rr(RAX, RCX)
-    a.ja("er_done_"+sfx)
-    a.label("er_noauto_"+sfx)
-    key = J_K1 if which == 1 else J_K2
-    a.load64(RAX, R15, J_TMP2)
-    a.load64(RCX, R15, key)
-    a.cmp_rr(RAX, RCX)
-    a.je("er_skip_"+sfx)
-    if which == 1:
-        line_ptr(g, J_L1, J_I)
-    else:
-        line_ptr(g, J_L2, J_J)
-    get_field(g, J_TMP2)
-    a.load64(RAX, R15, J_AUTO)
-    a.test_rr(RAX, RAX)
-    a.jnz("er_print_"+sfx)
-    a.load64(RAX, R15, J_FP)
-    a.test_rr(RAX, RAX)
-    a.jz("er_done_"+sfx)
-    a.label("er_print_"+sfx)
-    write_field_or_empty(g)
-    a.label("er_skip_"+sfx)
-    a.load64(RAX, R15, J_TMP2)
-    a.inc(RAX)
-    a.store64(R15, RAX, J_TMP2)
-    a.load64(RAX, R15, J_AUTO)
-    a.test_rr(RAX, RAX)
-    a.jnz("er_loop_"+sfx)
-    if which == 1:
-        line_ptr(g, J_L1, J_I)
-    else:
-        line_ptr(g, J_L2, J_J)
-    get_field(g, J_TMP2)
-    a.load64(RAX, R15, J_FP)
-    a.test_rr(RAX, RAX)
-    a.jnz("er_loop_"+sfx)
-    a.label("er_done_"+sfx)
+    ret = g.u("epr")
+    a.mov_ri(RAX, 1 if have1 else 0)
+    a.store64(R15, RAX, J_HAVE1)
+    a.mov_ri(RAX, 1 if have2 else 0)
+    a.store64(R15, RAX, J_HAVE2)
+    a.mov_ri(RAX, len(EP_RETS))
+    a.store64(R15, RAX, J_EPRET)
+    EP_RETS.append(ret)
+    a.jmp("ep_shared")
+    a.label(ret)
 
 
 def emit_unpair(g: G, which: int) -> None:
     emit_pair(g, which == 1, which == 2)
 
 
-def emit_format(g: G, have1: bool, have2: bool) -> None:
-    """Walk J_OFMT string: 0 or F.N separated by comma or blank."""
+def emit_fast_default_both(g: G, fallback_label: str) -> None:
+    """Super-fast zero-overhead output path for matched pairs in default mode."""
     a = g.a
-    sfx = g.u("lb")
+    tag = "fdb"
+    fits = f"{tag}_fits"
+
+    a.load64(RAX, R15, J_HAVE1)
+    a.load64(RCX, R15, J_HAVE2)
+    a.and_rr(RAX, RCX)
+    a.jz(fallback_label)
     a.load64(RAX, R15, J_OFMT)
-    a.store64(R15, RAX, J_TMP)
-    a.label("ef_loop_"+sfx)
-    a.load64(RSI, R15, J_TMP)
-    a.load8(RAX, RSI)
-    a.test_rr(RAX, RAX)
-    a.jz("ef_done_"+sfx)
-    a.cmp_ri(RAX, ord(","))
-    a.je("ef_adv_"+sfx)
-    a.cmp_ri(RAX, 32)
-    a.je("ef_adv_"+sfx)
-    a.cmp_ri(RAX, ord("0"))
-    a.jne("ef_spec_"+sfx)
-    if have1:
-        line_ptr(g, J_L1, J_I)
-        a.load64(RAX, R15, J_K1)
-        a.store64(R15, RAX, J_TMP2)
-        get_field(g, J_TMP2)
-        write_field_or_empty(g)
-    elif have2:
-        line_ptr(g, J_L2, J_J)
-        a.load64(RAX, R15, J_K2)
-        a.store64(R15, RAX, J_TMP2)
-        get_field(g, J_TMP2)
-        write_field_or_empty(g)
-    else:
-        write_field_or_empty(g)
-    a.jmp("ef_adv_"+sfx)
-    a.label("ef_spec_"+sfx)
-    a.load64(RSI, R15, J_TMP)
-    a.load8(RAX, RSI)
-    a.sub_ri(RAX, ord("0"))
-    a.store64(R15, RAX, J_P1)
-    a.inc(RSI)
-    a.inc(RSI)  # skip dot
-    a.store64(R15, RSI, J_TMP)
-    a.xor32(R14)
-    a.label("ef_num_"+sfx)
-    a.load64(RSI, R15, J_TMP)
-    a.load8(RAX, RSI)
-    a.cmp_ri(RAX, ord("0"))
-    a.jb("ef_got_"+sfx)
-    a.cmp_ri(RAX, ord("9"))
-    a.ja("ef_got_"+sfx)
-    a.imul_ri(R14, 10)
-    a.sub_ri(RAX, ord("0"))
-    a.add_rr(R14, RAX)
-    a.inc(RSI)
-    a.store64(R15, RSI, J_TMP)
-    a.jmp("ef_num_"+sfx)
-    a.label("ef_got_"+sfx)
-    a.store64(R15, R14, J_TMP2)
-    a.load64(RAX, R15, J_P1)
+    a.load64(RCX, R15, J_AUTO)
+    a.or_rr(RAX, RCX)
+    a.jnz(fallback_label)
+    a.load64(RAX, R15, J_DELIM)
+    a.cmp_ri(RAX, -1)
+    a.jne(fallback_label)
+    a.load64(RAX, R15, J_K1)
     a.cmp_ri(RAX, 1)
-    a.jne("ef_f2_"+sfx)
-    if have1:
-        line_ptr(g, J_L1, J_I)
-        get_field(g, J_TMP2)
-        write_field_or_empty(g)
-    else:
-        write_sep(g)
-        a.load64(RSI, R15, J_EMPTY)
-        a.test_rr(RSI, RSI)
-        a.jz("ef_loop_"+sfx)
-        g.write_cstr(RSI, 1)
-    a.jmp("ef_loop_"+sfx)
-    a.label("ef_f2_"+sfx)
-    if have2:
-        line_ptr(g, J_L2, J_J)
-        get_field(g, J_TMP2)
-        write_field_or_empty(g)
-    else:
-        write_sep(g)
-        a.load64(RSI, R15, J_EMPTY)
-        a.test_rr(RSI, RSI)
-        a.jz("ef_loop_"+sfx)
-        g.write_cstr(RSI, 1)
-    a.jmp("ef_loop_"+sfx)
-    a.label("ef_adv_"+sfx)
-    a.load64(RSI, R15, J_TMP)
+    a.jne(fallback_label)
+    a.load64(RAX, R15, J_K2)
+    a.cmp_ri(RAX, 1)
+    a.jne(fallback_label)
+    a.load64(RAX, R15, J_ZERO)
+    a.test_rr(RAX, RAX)
+    a.jnz(fallback_label)
+
+    a.load64(R8, R15, J_I)
+    a.shl_ri(R8, 5)
+    a.load64(R9, R15, J_L1)
+    a.add_rr(R9, R8)
+    a.load64(RDX, R9, 24)
+    a.test_rr(RDX, RDX)
+    a.jz(fallback_label)
+
+    a.load64(R10, R15, J_J)
+    a.shl_ri(R10, 5)
+    a.load64(R11, R15, J_L2)
+    a.add_rr(R11, R10)
+    a.load64(RAX, R11, 24)
+    a.test_rr(RAX, RAX)
+    a.jz(fallback_label)
+
+    a.load64(RAX, R9, 8)
+    a.load64(RCX, R11, 8)
+    a.add_rr(RAX, RCX)
+    a.add_ri(RAX, 2)
+    a.cmp_ri(RAX, 16384)
+    a.jae(fallback_label)
+
+    a.load64(RCX, R15, F_OUTLEN)
+    a.add_rr(RAX, RCX)
+    a.cmp_ri(RAX, OUTBUF_CAP)
+    a.jbe(fits)
+    a.push(R9)
+    a.push(R11)
+    outbuf_flush(g)
+    a.pop(R11)
+    a.pop(R9)
+    a.xor32(RCX)
+
+    a.label(fits)
+    a.lea_base_disp(RDI, R15, F_OUTBUF)
+    a.add_rr(RDI, RCX)
+
+    # 1) Copy key1
+    a.load64(RSI, R9, 16)
+    a.load64(RDX, R9, 24)
+    a.mov_rr(R8, RSI)
+    a.add_rr(R8, RDX)
+    a.cmp_ri(RDX, 8)
+    a.jb(f"{tag}_k1b")
+    a.cmp_ri(RDX, 16)
+    a.ja(f"{tag}_k1b")
+    a.load64(RAX, RSI, 0)
+    a.load64_idx(RCX, RSI, RDX, 1, disp=-8)
+    a.store64(RDI, RAX, 0)
+    a.store64_idx(RDI, RDX, RCX, 1, disp=-8)
+    a.add_rr(RDI, RDX)
+    a.jmp(f"{tag}_k1done")
+    a.label(f"{tag}_k1b")
+    a.load8(RAX, RSI, 0)
+    a.store8_r(RDI, RAX, 0)
     a.inc(RSI)
-    a.store64(R15, RSI, J_TMP)
-    a.jmp("ef_loop_"+sfx)
-    a.label("ef_done_"+sfx)
+    a.inc(RDI)
+    a.dec(RDX)
+    a.jnz(f"{tag}_k1b")
+    a.label(f"{tag}_k1done")
+
+    # 2) Remaining tokens of line1
+    a.load64(RCX, R9, 0)
+    a.load64(RAX, R9, 8)
+    a.add_rr(RCX, RAX)
+    a.mov_rr(RSI, R8)
+    a.label(f"{tag}_t1_sp")
+    a.cmp_rr(RSI, RCX)
+    a.jae(f"{tag}_t1_done")
+    a.load8(RAX, RSI, 0)
+    a.cmp_ri(RAX, 32)
+    a.je(f"{tag}_t1_spn")
+    a.cmp_ri(RAX, 9)
+    a.jne(f"{tag}_t1_tok")
+    a.label(f"{tag}_t1_spn")
+    a.inc(RSI)
+    a.jmp(f"{tag}_t1_sp")
+    a.label(f"{tag}_t1_tok")
+    a.store8_ri(RDI, 32)
+    a.inc(RDI)
+    a.label(f"{tag}_t1_cp")
+    a.store8_r(RDI, RAX, 0)
+    a.inc(RDI)
+    a.inc(RSI)
+    a.cmp_rr(RSI, RCX)
+    a.jae(f"{tag}_t1_done")
+    a.load8(RAX, RSI, 0)
+    a.cmp_ri(RAX, 32)
+    a.je(f"{tag}_t1_spn")
+    a.cmp_ri(RAX, 9)
+    a.je(f"{tag}_t1_spn")
+    a.jmp(f"{tag}_t1_cp")
+    a.label(f"{tag}_t1_done")
+
+    # 3) Remaining tokens of line2
+    a.load64(RSI, R11, 16)
+    a.load64(RAX, R11, 24)
+    a.add_rr(RSI, RAX)
+    a.load64(RCX, R11, 0)
+    a.load64(RAX, R11, 8)
+    a.add_rr(RCX, RAX)
+    a.label(f"{tag}_t2_sp")
+    a.cmp_rr(RSI, RCX)
+    a.jae(f"{tag}_t2_done")
+    a.load8(RAX, RSI, 0)
+    a.cmp_ri(RAX, 32)
+    a.je(f"{tag}_t2_spn")
+    a.cmp_ri(RAX, 9)
+    a.jne(f"{tag}_t2_tok")
+    a.label(f"{tag}_t2_spn")
+    a.inc(RSI)
+    a.jmp(f"{tag}_t2_sp")
+    a.label(f"{tag}_t2_tok")
+    a.store8_ri(RDI, 32)
+    a.inc(RDI)
+    a.label(f"{tag}_t2_cp")
+    a.store8_r(RDI, RAX, 0)
+    a.inc(RDI)
+    a.inc(RSI)
+    a.cmp_rr(RSI, RCX)
+    a.jae(f"{tag}_t2_done")
+    a.load8(RAX, RSI, 0)
+    a.cmp_ri(RAX, 32)
+    a.je(f"{tag}_t2_spn")
+    a.cmp_ri(RAX, 9)
+    a.je(f"{tag}_t2_spn")
+    a.jmp(f"{tag}_t2_cp")
+    a.label(f"{tag}_t2_done")
+
+    # 4) '\n' + update F_OUTLEN
+    a.store8_ri(RDI, 10)
+    a.inc(RDI)
+    a.lea_base_disp(RAX, R15, F_OUTBUF)
+    a.sub_rr(RDI, RAX)
+    a.store64(R15, RDI, F_OUTLEN)
+
+
+def emit_ep_shared_body(g: G) -> None:
+    """Single shared output body for all paired and unpaired records."""
+    a = g.a
+    a.label("ep_shared")
+    emit_fast_default_both(g, "eps_gen")
+    a.jmp("eps_ret")
+
+    a.label("eps_gen")
+    a.load64(RAX, R15, J_HAVE1)
+    a.test_rr(RAX, RAX)
+    a.jz("eps_tok2")
+    tokenize_line(g, J_L1, J_I, J_TOKS1, J_NTOK1)
+    a.label("eps_tok2")
+    a.load64(RAX, R15, J_HAVE2)
+    a.test_rr(RAX, RAX)
+    a.jz("eps_emit")
+    tokenize_line(g, J_L2, J_J, J_TOKS2, J_NTOK2)
+
+    a.label("eps_emit")
+    a.mov_ri(RAX, 1)
+    a.store64(R15, RAX, J_FIRST)
+    a.load64(RAX, R15, J_OFMT)
+    a.test_rr(RAX, RAX)
+    a.jnz("eps_fmt")
+
+    # Default or -o auto: join key first
+    a.load64(RAX, R15, J_HAVE1)
+    a.test_rr(RAX, RAX)
+    a.jz("eps_jk2")
+    a.load64(R8, R15, J_I)
+    a.shl_ri(R8, 5)
+    a.load64(RSI, R15, J_L1)
+    a.add_rr(RSI, R8)
+    a.load64(RAX, RSI, 16)
+    a.store64(R15, RAX, J_FP)
+    a.load64(RAX, RSI, 24)
+    a.store64(R15, RAX, J_FL)
+    write_field_or_empty(g)
+    a.jmp("eps_rest")
+
+    a.label("eps_jk2")
+    a.load64(RAX, R15, J_HAVE2)
+    a.test_rr(RAX, RAX)
+    a.jz("eps_rest")
+    a.load64(R8, R15, J_J)
+    a.shl_ri(R8, 5)
+    a.load64(RSI, R15, J_L2)
+    a.add_rr(RSI, R8)
+    a.load64(RAX, RSI, 16)
+    a.store64(R15, RAX, J_FP)
+    a.load64(RAX, RSI, 24)
+    a.store64(R15, RAX, J_FL)
+    write_field_or_empty(g)
+
+    a.label("eps_rest")
+    emit_rest_dyn(g, 1)
+    emit_rest_dyn(g, 2)
+    a.load64(RAX, R15, J_TERM)
+    outbuf_putc_reg(g, RAX)
+    a.jmp("eps_ret")
+
+    a.label("eps_fmt")
+    emit_format_dyn(g)
+    a.load64(RAX, R15, J_TERM)
+    outbuf_putc_reg(g, RAX)
+
+    a.label("eps_ret")
+    emit_dispatch_tree(g, J_EPRET, EP_RETS)
+    g.exit_(1)
+
+
+def emit_rest_dyn(g: G, which: int) -> None:
+    a = g.a
+    sfx = g.u("erd")
+    have_slot = J_HAVE1 if which == 1 else J_HAVE2
+    ac_slot = J_AC1 if which == 1 else J_AC2
+    key_slot = J_K1 if which == 1 else J_K2
+    ntok_slot = J_NTOK1 if which == 1 else J_NTOK2
+
+    a.load64(RAX, R15, have_slot)
+    a.test_rr(RAX, RAX)
+    a.jnz("er_have_" + sfx)
+
+    a.load64(RAX, R15, J_AUTO)
+    a.test_rr(RAX, RAX)
+    a.jz("er_done_" + sfx)
+    a.mov_ri(RAX, 1)
+    a.store64(R15, RAX, J_TMP2)
+    a.label("er_fill_" + sfx)
+    a.load64(RAX, R15, J_TMP2)
+    a.load64(RCX, R15, ac_slot)
+    a.cmp_rr(RAX, RCX)
+    a.ja("er_done_" + sfx)
+    a.load64(RCX, R15, key_slot)
+    a.cmp_rr(RAX, RCX)
+    a.je("er_fillskip_" + sfx)
+    a.xor32(RAX)
+    a.store64(R15, RAX, J_FL)
+    write_field_or_empty(g)
+    a.label("er_fillskip_" + sfx)
+    a.load64(RAX, R15, J_TMP2)
+    a.inc(RAX)
+    a.store64(R15, RAX, J_TMP2)
+    a.jmp("er_fill_" + sfx)
+
+    a.label("er_have_" + sfx)
+    a.load64(RCX, R15, ntok_slot)
+    a.load64(RAX, R15, J_AUTO)
+    a.test_rr(RAX, RAX)
+    a.jz("er_gotlim_" + sfx)
+    a.load64(RCX, R15, ac_slot)
+    a.label("er_gotlim_" + sfx)
+    a.store64(R15, RCX, J_P1)
+    a.mov_ri(RAX, 1)
+    a.store64(R15, RAX, J_TMP2)
+    a.label("er_loop_" + sfx)
+    a.load64(RAX, R15, J_TMP2)
+    a.load64(RCX, R15, J_P1)
+    a.cmp_rr(RAX, RCX)
+    a.ja("er_done_" + sfx)
+    a.load64(RCX, R15, key_slot)
+    a.cmp_rr(RAX, RCX)
+    a.je("er_skip_" + sfx)
+    lookup_tok(g, which, RAX)
+    write_field_or_empty(g)
+    a.label("er_skip_" + sfx)
+    a.load64(RAX, R15, J_TMP2)
+    a.inc(RAX)
+    a.store64(R15, RAX, J_TMP2)
+    a.jmp("er_loop_" + sfx)
+    a.label("er_done_" + sfx)
+
+
+def emit_format_dyn(g: G) -> None:
+    a = g.a
+    a.xor32(RAX)
+    a.store64(R15, RAX, J_TMP2)
+    a.label("efd_loop")
+    a.load64(RAX, R15, J_TMP2)
+    a.load64(RCX, R15, J_NSPEC)
+    a.cmp_rr(RAX, RCX)
+    a.jae("efd_done")
+    a.shl_ri(RAX, 4)
+    a.lea_base_disp(RSI, R15, J_OSPECS)
+    a.add_rr(RSI, RAX)
+    a.load64(RAX, RSI, 0)
+    a.load64(RDX, RSI, 8)
+    a.test_rr(RAX, RAX)
+    a.jnz("efd_f12")
+
+    # '0' join field
+    a.load64(RCX, R15, J_HAVE1)
+    a.test_rr(RCX, RCX)
+    a.jz("efd_0_f2")
+    a.load64(R8, R15, J_I)
+    a.shl_ri(R8, 5)
+    a.load64(RSI, R15, J_L1)
+    a.add_rr(RSI, R8)
+    a.load64(RAX, RSI, 16)
+    a.store64(R15, RAX, J_FP)
+    a.load64(RAX, RSI, 24)
+    a.store64(R15, RAX, J_FL)
+    write_field_or_empty(g)
+    a.jmp("efd_next")
+
+    a.label("efd_0_f2")
+    a.load64(RCX, R15, J_HAVE2)
+    a.test_rr(RCX, RCX)
+    a.jz("efd_empty")
+    a.load64(R8, R15, J_J)
+    a.shl_ri(R8, 5)
+    a.load64(RSI, R15, J_L2)
+    a.add_rr(RSI, R8)
+    a.load64(RAX, RSI, 16)
+    a.store64(R15, RAX, J_FP)
+    a.load64(RAX, RSI, 24)
+    a.store64(R15, RAX, J_FL)
+    write_field_or_empty(g)
+    a.jmp("efd_next")
+
+    a.label("efd_f12")
+    a.cmp_ri(RAX, 1)
+    a.jne("efd_f2")
+    a.load64(RCX, R15, J_HAVE1)
+    a.test_rr(RCX, RCX)
+    a.jz("efd_empty")
+    lookup_tok(g, 1, RDX)
+    write_field_or_empty(g)
+    a.jmp("efd_next")
+
+    a.label("efd_f2")
+    a.load64(RCX, R15, J_HAVE2)
+    a.test_rr(RCX, RCX)
+    a.jz("efd_empty")
+    lookup_tok(g, 2, RDX)
+    write_field_or_empty(g)
+    a.jmp("efd_next")
+
+    a.label("efd_empty")
+    a.xor32(RAX)
+    a.store64(R15, RAX, J_FL)
+    write_field_or_empty(g)
+
+    a.label("efd_next")
+    a.load64(RAX, R15, J_TMP2)
+    a.inc(RAX)
+    a.store64(R15, RAX, J_TMP2)
+    a.jmp("efd_loop")
+    a.label("efd_done")
 
 
 def emit_header(g: G) -> None:
@@ -1191,7 +1930,6 @@ def emit_header(g: G) -> None:
     a.store64(R15, RAX, J_J)
     emit_unpair(g, 2)
     a.label("eh_drop")
-    # drop first line of each file by advancing counts? merge uses indices. Mark header consumed.
     a.load64(RAX, R15, J_C1)
     a.test_rr(RAX, RAX)
     a.jz("eh_d2")
@@ -1225,29 +1963,17 @@ def count_fields(g: G, arr_slot: int, cnt_slot: int, out_slot: int) -> None:
     a.store64(R15, RAX, out_slot)
     a.load64(RAX, R15, cnt_slot)
     a.test_rr(RAX, RAX)
-    a.jz("cf_done_"+sfx)
+    a.jz("cf_done_" + sfx)
     a.xor32(RAX)
     a.store64(R15, RAX, J_TMP2)
-    line_ptr(g, arr_slot, J_TMP2)
-    a.mov_ri(RAX, 1)
-    a.store64(R15, RAX, J_TMP)
-    a.label("cf_loop_"+sfx)
-    get_field(g, J_TMP)
-    a.load64(RAX, R15, J_FP)
-    a.test_rr(RAX, RAX)
-    a.jz("cf_done_"+sfx)
-    a.load64(RAX, R15, J_TMP)
-    a.store64(R15, RAX, out_slot)
-    a.inc(RAX)
-    a.store64(R15, RAX, J_TMP)
-    a.jmp("cf_loop_"+sfx)
-    a.label("cf_done_"+sfx)
+    tokenize_line(g, arr_slot, J_TMP2, J_TOKS1, out_slot)
+    a.label("cf_done_" + sfx)
 
 
 def write_u64_err(g: G, slot: int) -> None:
     a = g.a
     a.load64(RAX, R15, slot)
-    a.inc(RAX)  # line numbers are 1-based
+    a.inc(RAX)
     a.lea_base_disp(RDI, R15, J_NUM + 24)
     a.mov_ri(R8, 10)
     loop = g.u("wu")
@@ -1265,56 +1991,7 @@ def write_u64_err(g: G, slot: int) -> None:
     g.write_all_rsi_rdx(2)
 
 
-def key_cmp_file(g: G, which: int, left_slot: int, right_slot: int, less: str, eq: str, greater: str) -> None:
-    """Compare join keys of two lines from one file. left > right means disorder."""
-    a = g.a
-    sfx = g.u("kf")
-    arr = J_L1 if which == 1 else J_L2
-    key = J_K1 if which == 1 else J_K2
-    line_ptr(g, arr, left_slot)
-    a.load64(RAX, R15, key)
-    a.store64(R15, RAX, J_TMP)
-    get_field(g, J_TMP)
-    a.load64(RAX, R15, J_FP)
-    a.store64(R15, RAX, J_P1)
-    a.load64(RAX, R15, J_FL)
-    a.store64(R15, RAX, J_AUTO1)
-    line_ptr(g, arr, right_slot)
-    a.load64(RAX, R15, key)
-    a.store64(R15, RAX, J_TMP)
-    get_field(g, J_TMP)
-    a.xor32(R8)
-    a.label("kf_loop_"+sfx)
-    a.load64(RAX, R15, J_AUTO1)
-    a.cmp_rr(R8, RAX)
-    a.jae("kf_left_"+sfx)
-    a.load64(RCX, R15, J_FL)
-    a.cmp_rr(R8, RCX)
-    a.jae(greater)
-    a.load64(RSI, R15, J_P1)
-    a.add_rr(RSI, R8)
-    a.load8(RAX, RSI)
-    a.load64(RSI, R15, J_FP)
-    a.add_rr(RSI, R8)
-    a.load8(RCX, RSI)
-    fold(g, RAX)
-    a.mov_rr(R9, RAX)
-    a.mov_rr(RAX, RCX)
-    fold(g, RAX)
-    a.cmp_rr(R9, RAX)
-    a.jb(less)
-    a.ja(greater)
-    a.inc(R8)
-    a.jmp("kf_loop_"+sfx)
-    a.label("kf_left_"+sfx)
-    a.load64(RCX, R15, J_FL)
-    a.cmp_rr(R8, RCX)
-    a.jb(less)
-    a.jmp(eq)
-
-
 def check_reached(g: G, which: int) -> None:
-    """Check the line now in J_I/J_J against the previous line of that file."""
     a = g.a
     sfx = g.u("ck")
     idx = J_I if which == 1 else J_J
@@ -1324,28 +2001,29 @@ def check_reached(g: G, which: int) -> None:
     arr = J_L1 if which == 1 else J_L2
     a.load64(RAX, R15, J_CHECK)
     a.cmp_ri(RAX, 2)
-    a.je("ck_done_"+sfx)
+    a.je("ck_done_" + sfx)
     a.cmp_ri(RAX, 1)
-    a.je("ck_go_"+sfx)
+    a.je("ck_go_" + sfx)
     a.load64(RAX, R15, J_SEENU)
     a.test_rr(RAX, RAX)
-    a.jz("ck_done_"+sfx)
-    a.label("ck_go_"+sfx)
+    a.jz("ck_done_" + sfx)
+    a.label("ck_go_" + sfx)
     a.load64(RAX, R15, warn)
     a.test_rr(RAX, RAX)
-    a.jnz("ck_done_"+sfx)
+    a.jnz("ck_done_" + sfx)
     a.load64(RAX, R15, idx)
     a.load64(RCX, R15, start)
     a.cmp_rr(RAX, RCX)
-    a.jbe("ck_done_"+sfx)
+    a.jbe("ck_done_" + sfx)
     a.load64(RCX, R15, J_C1 if which == 1 else J_C2)
     a.cmp_rr(RAX, RCX)
-    a.jae("ck_done_"+sfx)
+    a.jae("ck_done_" + sfx)
     a.store64(R15, RAX, J_CKR)
     a.dec(RAX)
     a.store64(R15, RAX, J_CKL)
-    key_cmp_file(g, which, J_CKL, J_CKR, "ck_done_"+sfx, "ck_done_"+sfx, "ck_bad_"+sfx)
-    a.label("ck_bad_"+sfx)
+    key_cmp_file(g, which, J_CKL, J_CKR, "ck_done_" + sfx, "ck_done_" + sfx, "ck_bad_" + sfx)
+    a.label("ck_bad_" + sfx)
+    outbuf_flush(g)
     g.write_prog_err()
     a.load64(RSI, R15, name)
     g.write_cstr(RSI, 2)
@@ -1363,13 +2041,13 @@ def check_reached(g: G, which: int) -> None:
     g.write_all_rsi_rdx(2)
     a.load64(RAX, R15, J_CHECK)
     a.cmp_ri(RAX, 1)
-    a.jne("ck_warn_"+sfx)
+    a.jne("ck_warn_" + sfx)
     g.exit_(1)
-    a.label("ck_warn_"+sfx)
+    a.label("ck_warn_" + sfx)
     a.mov_ri(RAX, 1)
     a.store64(R15, RAX, warn)
     a.store64(R15, RAX, F_STATUS)
-    a.label("ck_done_"+sfx)
+    a.label("ck_done_" + sfx)
 
 
 def merge(g: G) -> None:
@@ -1424,7 +2102,6 @@ def merge(g: G) -> None:
     a.store64(R15, RAX, J_SEENU)
     a.jmp("mg_loop")
     a.label("mg_eq")
-    # group end; keep the group starts in J_OFMTN/J_OFMTA because compares move J_I/J_J
     a.load64(RAX, R15, J_I)
     a.store64(R15, RAX, J_I2)
     a.store64(R15, RAX, J_OFMTN)
@@ -1582,6 +2259,7 @@ def merge(g: G) -> None:
     check_reached(g, 2)
     a.jmp("mg_r2")
     a.label("mg_end")
+    outbuf_flush(g)
     a.load64(RAX, R15, J_WARN1)
     a.load64(RCX, R15, J_WARN2)
     a.add_rr(RAX, RCX)

@@ -6,8 +6,8 @@
     {
       "range_id": "printf_main",
       "file_offset": 4096,
-      "capacity": 49105,
-      "used_length": 49105,
+      "capacity": 19991,
+      "used_length": 19991,
       "allowed_edges": []
     }
   ],

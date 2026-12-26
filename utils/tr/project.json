@@ -6,14 +6,14 @@
     {
       "range_id": "tr_main",
       "file_offset": 4096,
-      "capacity": 12269,
-      "used_length": 12269,
+      "capacity": 18106,
+      "used_length": 18106,
       "allowed_edges": []
     }
   ],
   "allowed_syscalls": [
+    "exit_group",
     "read",
-    "write",
-    "exit_group"
+    "write"
   ]
 }

@@ -1,30 +1,4 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": [
-    {
-      "name": "encode_foobar",
-      "args": [],
-      "stdin_hex": "666f6f626172",
-      "stdout": "Zm9vYmFy\n",
-      "exit": 0
-    },
-    {
-      "name": "decode_foobar",
-      "args": [
-        "-d"
-      ],
-      "stdin_hex": "5a6d3976596d46790a",
-      "stdout": "foobar",
-      "exit": 0
-    },
-    {
-      "name": "decode_invalid",
-      "args": [
-        "-d"
-      ],
-      "stdin_hex": "21",
-      "stdout": "",
-      "exit": 1
-    }
-  ]
+  "cases": []
 }

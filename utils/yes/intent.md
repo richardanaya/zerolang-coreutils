@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Standalone Linux x86-64 `yes` in ZeroLang (`zerolang-coreutils`). The program is a static PIE ELF64 image authored as one instruction-framed hex file `src/x86_64/yes.hex` (ELF headers, read-only strings, and `yes_main`). It is packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
+Standalone Linux x86-64 `yes` for zerolang-coreutils. The program is a static PIE ELF64 image authored as one instruction-framed hex file `src/x86_64/yes.hex` (ELF headers, read-only strings, and `yes_main`). It is packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
 
 ## Users
 
@@ -11,9 +11,9 @@ Standalone Linux x86-64 `yes` in ZeroLang (`zerolang-coreutils`). The program is
 
 ## Behavior and priorities
 
-1. Repeatedly write the operand line, or `y`, using a 128 KiB tiled buffer. `--help` and `--version` are scanned across all arguments.
+1. Repeatedly write the operand line, or `y`, using zero-copy `sendfile` from the resident read-only page for the default stream and a page-aligned SSE2-filled tiled `write` loop for custom operands or fallback. `--help` and `--version` are scanned across all arguments.
 2. Match GNU coreutils 9.4 on the official tests when a dedicated suite exists, including `--help`, `--version`, operand checks, and error exits.
-3. Static PIE layout: read-only `PT_LOAD` for headers and strings, a 4 KiB virtual guard gap, executable code at file offset 4096 / vaddr 8192, and a non-executable `PT_GNU_STACK`. Inline syscalls are limited to `exit_group`, `write`.
+3. Static PIE layout: read-only `PT_LOAD` for headers and strings, a 4 KiB virtual guard gap, executable code at file offset 4096 / vaddr 8192, and a non-executable `PT_GNU_STACK`. Inline syscalls are limited to `exit_group`, `fcntl`, `openat`, `sendfile`, `write`.
 
 ## Out of scope
 

@@ -6,16 +6,16 @@
     {
       "range_id": "base64_main",
       "file_offset": 4096,
-      "capacity": 7059,
-      "used_length": 7059,
+      "capacity": 20988,
+      "used_length": 20988,
       "allowed_edges": []
     }
   ],
   "allowed_syscalls": [
-    "read",
-    "write",
     "close",
+    "exit_group",
     "openat",
-    "exit_group"
+    "read",
+    "write"
   ]
 }

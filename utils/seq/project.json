@@ -6,16 +6,13 @@
     {
       "range_id": "seq_main",
       "file_offset": 4096,
-      "capacity": 20038,
-      "used_length": 20038,
+      "capacity": 17243,
+      "used_length": 17243,
       "allowed_edges": []
     }
   ],
   "allowed_syscalls": [
-    "read",
-    "write",
-    "close",
-    "openat",
-    "exit_group"
+    "exit_group",
+    "write"
   ]
 }

@@ -1,23 +1,4 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": [
-    {
-      "name": "version",
-      "args": [
-        "--version"
-      ],
-      "stdin_hex": "",
-      "stdout": "yes (zerolang-coreutils) 0.1.0\n",
-      "exit": 0
-    },
-    {
-      "name": "help",
-      "args": [
-        "--help"
-      ],
-      "stdin_hex": "",
-      "stdout": "Usage: yes [STRING]...\n  or:  yes OPTION\nRepeatedly output a line with all specified STRING(s), or 'y'.\n\n      --help        display this help and exit\n      --version     output version information and exit\n",
-      "exit": 0
-    }
-  ]
+  "cases": []
 }

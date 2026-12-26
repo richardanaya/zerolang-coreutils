@@ -6,8 +6,8 @@
     {
       "range_id": "ls_main",
       "file_offset": 4096,
-      "capacity": 55254,
-      "used_length": 55254,
+      "capacity": 53058,
+      "used_length": 53058,
       "allowed_edges": []
     }
   ],

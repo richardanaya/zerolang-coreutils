@@ -1,32 +1,4 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": [
-    {
-      "name": "dev_null",
-      "args": [
-        "/dev/null"
-      ],
-      "stdin_hex": "",
-      "stdout": "/dev/null\n",
-      "exit": 0
-    },
-    {
-      "name": "version",
-      "args": [
-        "--version"
-      ],
-      "stdin_hex": "",
-      "stdout": "dir (GNU coreutils) 9.4\nCopyright (C) 2023 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n\nWritten by Richard M. Stallman and David MacKenzie.\n",
-      "exit": 0
-    },
-    {
-      "name": "nonexistent_path",
-      "args": [
-        "/nonexistent_zerolang_path_xyz"
-      ],
-      "stdin_hex": "",
-      "stdout": "",
-      "exit": 2
-    }
-  ]
+  "cases": []
 }

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Standalone Linux x86-64 `tail` in ZeroLang (`zerolang-coreutils`). The program is a static PIE ELF64 image authored as one instruction-framed hex file `src/x86_64/tail.hex` (ELF headers, read-only strings, and `tail_main`). It is packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
+Standalone Linux x86-64 `tail` for zerolang-coreutils. The program is a static PIE ELF64 image authored as one instruction-framed hex file `src/x86_64/tail.hex` (ELF headers, read-only strings, and `tail_main`). It is packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
 
 ## Users
 
@@ -13,7 +13,7 @@ Standalone Linux x86-64 `tail` in ZeroLang (`zerolang-coreutils`). The program i
 
 1. Print the last part of files. Options are `-n`, `-c`, `-f`, `-F`, `-q`, `-v`, `-z`, `--pid`, `--help`, and `--version`.
 2. Match GNU coreutils 9.4 on the official tests when a dedicated suite exists, including `--help`, `--version`, operand checks, and error exits.
-3. Static PIE layout: read-only `PT_LOAD` for headers and strings, a 4 KiB virtual guard gap, executable code at file offset 4096 / vaddr 8192, and a non-executable `PT_GNU_STACK`. Inline syscalls are limited to `close`, `exit_group`, `fcntl`, `fstat`, `kill`, `lseek`, `mmap`, `nanosleep`, `newfstatat`, `openat`, `poll`, `read`, `write`.
+3. Static PIE layout: read-only `PT_LOAD` for headers and strings, a 4 KiB virtual guard gap, executable code at file offset 4096 / vaddr 8192, and a non-executable `PT_GNU_STACK`. Inline syscalls are limited to `close`, `exit_group`, `fcntl`, `fstat`, `kill`, `lseek`, `mmap`, `munmap`, `nanosleep`, `newfstatat`, `openat`, `poll`, `read`, `write`.
 
 ## Out of scope
 

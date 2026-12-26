@@ -6,8 +6,8 @@
     {
       "range_id": "wc_main",
       "file_offset": 4096,
-      "capacity": 6999,
-      "used_length": 6999,
+      "capacity": 13070,
+      "used_length": 13070,
       "allowed_edges": []
     }
   ],
@@ -17,7 +17,10 @@
     "close",
     "fstat",
     "lseek",
-    "exit_group",
-    "openat"
+    "mmap",
+    "munmap",
+    "openat",
+    "newfstatat",
+    "exit_group"
   ]
 }

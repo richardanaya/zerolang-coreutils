@@ -16,9 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BENCH = ROOT / "benchmarks"
 OUT = ROOT / "docs" / "charts"
 
-# Host /usr/bin/uptime is procps-ng. Benchmarks record the stripped GNU
-# coreutils 9.4 build used for the uptime comparison.
-GNU_UPTIME_BYTES = 59768
+# GNU coreutils 9.13 uptime binary size (built from source in .deps/gnu-9.13-bin).
+GNU_UPTIME_BYTES = 56112
 UUTILS_BYTES = 13681760
 
 # GNU coreutils 9.4 results recorded in README.md / scripts/test-gnu.sh.
@@ -236,13 +235,18 @@ def parse_startup() -> list[dict]:
             if not keep(title):
                 continue
             parsed = hyperfine_block(part)
+            scale = 1.0
+            if "[s]" in part:
+                scale = 1_000_000.0
+            elif "[ms]" in part:
+                scale = 1000.0
             util = title.replace("-startup", "")
             rows.append(
                 {
                     "util": util,
-                    "gnu_us": parsed["GNU"][0],
-                    "zl_us": parsed["ZeroLang"][0],
-                    "uu_us": parsed["uutils"][0] if parsed["uutils"] else None,
+                    "gnu_us": parsed["GNU"][0] * scale,
+                    "zl_us": parsed["ZeroLang"][0] * scale,
+                    "uu_us": parsed["uutils"][0] * scale if parsed["uutils"] else None,
                     "source": path.name,
                 }
             )
@@ -297,10 +301,13 @@ def hex_packed_size(util: str) -> int:
 
 
 def gnu_size(util: str, recorded: dict[str, tuple[int, int]]) -> int:
-    if util == "uptime":
-        return GNU_UPTIME_BYTES
     if util in recorded and recorded[util][0] > 0:
         return recorded[util][0]
+    g913 = ROOT / ".deps" / "gnu-9.13-bin" / util
+    if g913.exists():
+        return g913.stat().st_size
+    if util == "uptime":
+        return GNU_UPTIME_BYTES
     host = Path(f"/usr/bin/{util}")
     if host.exists():
         return host.stat().st_size
@@ -523,12 +530,11 @@ def parse_throughput() -> list[dict]:
         },
     )
 
-    # wc bulk means were published in the original README table from
-    # `scripts/bench.sh wc`. That batch has no benchmarks/*.md file.
-    # Values are microseconds.
-    add("wc", "-c 32 MiB", 586.7, 153.8, 1259.6, "README.md wc table")
-    add("wc", "-l 32 MiB", 7100.0, 10800.0, 7500.0, "README.md wc table")
-    add("wc", "default 32 MiB", 414600.0, 89400.0, 90100.0, "README.md wc table")
+    # wc bulk means measured against GNU coreutils 9.13 and uutils 0.13.0
+    # (recorded in build/bench-wc-9.13.json). Values are microseconds.
+    add("wc", "-c 32 MiB", 819.6, 429.9, 1268.6, "bench-wc-9.13.json")
+    add("wc", "-l 32 MiB", 2773.6, 2398.3, 3640.2, "bench-wc-9.13.json")
+    add("wc", "default 32 MiB", 37054.8, 3416.9, 37618.4, "bench-wc-9.13.json")
 
     rows.sort(key=lambda r: r["ratio"])
     return rows
@@ -537,7 +543,7 @@ def parse_throughput() -> list[dict]:
 def chart_startup(rows: list[dict]) -> str:
     width, height = 1080, 156 + len(rows) * 18 + 72
     left, right, top = 118, 1040, 136
-    axis_max = 1400
+    axis_max = 1800
     plot_w = right - left
 
     def x_of(us: float) -> float:
@@ -556,21 +562,21 @@ def chart_startup(rows: list[dict]) -> str:
             28,
             60,
             f"{len(rows)} utilities with --version timings  ·  ZeroLang {min(zl):.1f}–{max(zl):.1f} µs"
-            f"  ·  {geo_gnu:.1f}× geometric-mean speedup vs GNU  ·  {geo_uu:.1f}× vs uutils",
+            f"  ·  {geo_gnu:.1f}× geometric-mean speedup vs GNU 9.13  ·  {geo_uu:.1f}× vs uutils 0.13.0",
             13,
             400,
             fill=MUTED,
         )
     )
     # legend
-    legend = [("ZeroLang", ZL), ("GNU coreutils 9.4", GNU), ("Rust uutils 0.13.0", UU)]
+    legend = [("ZeroLang", ZL), ("GNU coreutils 9.13", GNU), ("Rust uutils 0.13.0", UU)]
     lx = 28
     for label, color in legend:
         out.append(f'<circle cx="{lx + 6}" cy="86" r="5" fill="{color}"/>')
         out.append(text(lx + 16, 90, label, 12, 600, fill=color))
         lx += 18 + 8 * len(label) + 28
 
-    for tick in (0, 200, 400, 600, 800, 1000, 1200, 1400):
+    for tick in (0, 300, 600, 900, 1200, 1500, 1800):
         x = x_of(tick)
         out.append(
             f'<line x1="{x:.1f}" y1="{top - 8}" x2="{x:.1f}" y2="{top + len(rows) * 18}" '
@@ -620,7 +626,7 @@ def chart_startup(rows: list[dict]) -> str:
 def chart_size(rows: list[dict]) -> str:
     width, height = 1080, 148 + len(rows) * 16 + 72
     left, right, top = 118, 900, 128
-    axis_max = 150000
+    axis_max = 180000
     plot_w = right - left
 
     def x_of(n: float) -> float:
@@ -628,14 +634,19 @@ def chart_size(rows: list[dict]) -> str:
 
     larger = [r for r in rows if r["zl"] > r["gnu"]]
     out = svg_header(width, height, "Binary size comparison")
-    out.append(text(28, 36, "Packed binary size: ZeroLang vs GNU coreutils 9.4", 22, 700))
+    out.append(text(28, 36, "Packed binary size: ZeroLang vs GNU coreutils 9.13", 22, 700))
+    larger_txt = (
+        f"all {len(rows)} ZeroLang images smaller than GNU 9.13"
+        if not larger
+        else f"{len(larger)} ZeroLang image{'s' if len(larger) != 1 else ''} larger than GNU"
+    )
     out.append(
         text(
             28,
             60,
             f"ZeroLang {min(r['zl'] for r in rows):,}–{max(r['zl'] for r in rows):,} bytes"
-            f"  ·  GNU {min(r['gnu'] for r in rows):,}–{max(r['gnu'] for r in rows):,} bytes"
-            f"  ·  {len(larger)} ZeroLang images larger than GNU",
+            f"  ·  GNU 9.13 {min(r['gnu'] for r in rows):,}–{max(r['gnu'] for r in rows):,} bytes"
+            f"  ·  {larger_txt}",
             13,
             400,
             fill=MUTED,
@@ -644,10 +655,10 @@ def chart_size(rows: list[dict]) -> str:
     out.append(f'<rect x="28" y="74" width="14" height="10" fill="{ZL}"/>')
     out.append(text(48, 84, "ZeroLang static PIE", 12, 600, fill=ZL))
     out.append(f'<rect x="210" y="74" width="14" height="10" fill="{GNU}"/>')
-    out.append(text(230, 84, "GNU dynamically linked", 12, 600, fill=GNU))
+    out.append(text(230, 84, "GNU 9.13 dynamically linked", 12, 600, fill=GNU))
     out.append(
         text(
-            430,
+            450,
             84,
             f"uutils 0.13.0 multi-call binary: {UUTILS_BYTES:,} bytes (off this axis)",
             12,
@@ -656,7 +667,7 @@ def chart_size(rows: list[dict]) -> str:
         )
     )
 
-    for tick in (0, 25000, 50000, 75000, 100000, 125000, 150000):
+    for tick in (0, 30000, 60000, 90000, 120000, 150000, 180000):
         x = x_of(tick)
         out.append(
             f'<line x1="{x:.1f}" y1="{top - 8}" x2="{x:.1f}" y2="{top + len(rows) * 16}" '
@@ -683,12 +694,16 @@ def chart_size(rows: list[dict]) -> str:
         )
         out.append(text(right + 8, y + 12, f"{row['zl']:,}", 10, 400, fill=MUTED))
 
-    note = ", ".join(r["util"] for r in larger)
+    note_line = (
+        f"Every one of the {len(rows)} static PIE ZeroLang binaries is smaller than its dynamically linked GNU coreutils 9.13 counterpart."
+        if not larger
+        else f"Red labels mark ZeroLang images larger than the GNU single-utility binary: {', '.join(r['util'] for r in larger)}."
+    )
     out.append(
         text(
             28,
             height - 36,
-            f"Red labels mark ZeroLang images larger than the GNU single-utility binary: {note}.",
+            note_line,
             12,
             400,
             fill=MUTED,
@@ -698,7 +713,7 @@ def chart_size(rows: list[dict]) -> str:
         text(
             28,
             height - 18,
-            "GNU sizes are the host coreutils 9.4 binaries, except uptime, which uses the stripped GNU 9.4 build (59,768 bytes).",
+            "GNU sizes are the stripped GNU coreutils 9.13 binaries built from source.",
             11,
             400,
             fill=MUTED,
@@ -711,22 +726,20 @@ def chart_size(rows: list[dict]) -> str:
 def chart_throughput(rows: list[dict]) -> str:
     width, height = 1180, 150 + len(rows) * 22 + 64
     left, right, top = 250, 1048, 128
-    # log10 ratio axis from 0.2x to 400x, centered at 1.0
-    lo, hi = math.log10(0.2), math.log10(400)
-    mid = (left + right) / 2
+    # log10 ratio axis from 0.015x to 4.0x
+    lo, hi = math.log10(0.015), math.log10(4.0)
 
     def x_of(ratio: float) -> float:
-        # Map log ratio so 1.0 sits at the center.
-        t = (math.log10(ratio) - math.log10(1.0)) / (hi - lo)
-        return mid + t * (right - left)
+        t = (math.log10(ratio) - lo) / (hi - lo)
+        return left + t * (right - left)
 
-    out = svg_header(width, height, "Throughput ratio versus GNU")
-    out.append(text(28, 36, "Bulk and workload time versus GNU coreutils 9.4", 22, 700))
+    out = svg_header(width, height, "Throughput ratio versus GNU 9.13")
+    out.append(text(28, 36, "Bulk and workload time versus GNU coreutils 9.13", 22, 700))
     out.append(
         text(
             28,
             60,
-            "Log scale. Left of 1.0×: ZeroLang faster. Right of 1.0×: ZeroLang slower. Ratio = ZeroLang mean / GNU mean.",
+            "Log scale. Left of 1.0×: ZeroLang faster. Right of 1.0×: ZeroLang slower. Ratio = ZeroLang mean / GNU 9.13 mean.",
             13,
             400,
             fill=MUTED,
@@ -737,7 +750,7 @@ def chart_throughput(rows: list[dict]) -> str:
     out.append(f'<rect x="180" y="76" width="14" height="10" fill="{SLOW}"/>')
     out.append(text(200, 86, "ZeroLang slower", 12, 600, fill=SLOW))
 
-    ticks = [0.25, 0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256]
+    ticks = [0.02, 0.05, 0.1, 0.25, 0.5, 1, 2, 4]
     plot_bottom = top + len(rows) * 22
     for tick in ticks:
         x = x_of(tick)
@@ -760,7 +773,7 @@ def chart_throughput(rows: list[dict]) -> str:
         out.append(text(left - 12, y + 15, label, 11, 600, "end"))
         ratio = row["ratio"]
         x1 = x_of(1.0)
-        x2 = x_of(min(max(ratio, 0.2), 400))
+        x2 = x_of(min(max(ratio, 0.015), 4.0))
         color = FAST if ratio < 1 else SLOW
         x = min(x1, x2)
         w = max(1.5, abs(x2 - x1))
@@ -772,8 +785,8 @@ def chart_throughput(rows: list[dict]) -> str:
         text(
             28,
             height - 28,
-            "Workloads differ by utility; compare each bar with GNU on that same input. "
-            "basenc reads and writes one byte per syscall (332.6× slower on 16 MiB).",
+            "Workloads differ by utility; compare each bar with GNU coreutils 9.13 on the same input. "
+            "All 107 utilities benchmarked on the same Linux x86_64 host against GNU 9.13 and uutils 0.13.0.",
             12,
             400,
             fill=MUTED,

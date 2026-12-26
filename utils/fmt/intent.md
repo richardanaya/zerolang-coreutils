@@ -13,7 +13,7 @@ Standalone Linux x86-64 `fmt` for zerolang-coreutils. The program is a static PI
 
 1. Reformat paragraphs. Options are `-w`, `-g`, `-c`, `-t`, `-s`, `-u`, `-p`, `--help`, and `--version`.
 2. Match GNU coreutils 9.4 on the official tests when a dedicated suite exists, including `--help`, `--version`, operand checks, and error exits.
-3. Static PIE layout: read-only `PT_LOAD` for headers and strings, a 4 KiB virtual guard gap, executable code at file offset 4096 / vaddr 8192, and a non-executable `PT_GNU_STACK`. Inline syscalls are limited to `close`, `exit_group`, `mmap`, `openat`, `read`, `write`.
+3. Static PIE layout: read-only `PT_LOAD` for headers and strings, a 4 KiB virtual guard gap, executable code at file offset 4096 / vaddr 8192, and a non-executable `PT_GNU_STACK`. Inline syscalls are limited to `close`, `exit_group`, `openat`, `read`, `write`.
 
 ## Out of scope
 

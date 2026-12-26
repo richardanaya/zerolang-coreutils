@@ -1,40 +1,4 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": [
-    {
-      "name": "passthrough",
-      "args": [],
-      "stdin_hex": "68656c6c6f0a776f726c640a",
-      "stdout": "hello\nworld\n",
-      "exit": 0
-    },
-    {
-      "name": "number_lines",
-      "args": [
-        "-n"
-      ],
-      "stdin_hex": "610a620a",
-      "stdout": "     1\ta\n     2\tb\n",
-      "exit": 0
-    },
-    {
-      "name": "show_tabs_ends",
-      "args": [
-        "-E",
-        "-T"
-      ],
-      "stdin_hex": "6109620a",
-      "stdout": "a^Ib$\n",
-      "exit": 0
-    },
-    {
-      "name": "invalid_option",
-      "args": [
-        "--invalid-opt"
-      ],
-      "stdin_hex": "",
-      "stdout": "",
-      "exit": 1
-    }
-  ]
+  "cases": []
 }

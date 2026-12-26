@@ -62,7 +62,18 @@ F_COL = 0x563C0
 F_BASE = 0x563C8
 F_OPTIND = 0x563D0
 F_SAVED = 0x563D8       # saved rsi/rdx etc
-FRAME = 0x57000
+# Extended frame above vcall stack (0x56800..0x57000); note F_VFL is 0x27028.
+F_WBUF = 0x57000        # 65536 + 4096 write buffer for basenc
+F_CRC_LE = 0x68000      # 16 * 1024 Slice-by-16 little-endian CRC-32 tables
+F_HEX2 = 0x6C000        # 256 * 2 hex pair table
+F_B64_PAIR = 0x6C200    # 4096 * 2 base64/base64url pair table
+F_RPOS = 0x6E200
+F_REND = 0x6E208
+F_REOF = 0x6E210
+F_WLEN = 0x6E218
+F_DECNEED = 0x6E220
+F_K256 = 0x6E300        # dedicated 64 * 4 SHA-256 K table
+FRAME = 0x6F000
 
 # flags
 FL_CHECK = 1
@@ -365,26 +376,49 @@ class G:
         a.jnz(yes)
         a.jmp(no)
 
-    def bswap32(self, reg) -> None:
+    def bswap32(self, reg, tmp=None) -> None:
         a = self.a
-        # swap bytes of the low 32 bits, keep result zero-extended
-        a.mov32_rr(RCX, reg)
-        a.mov32_rr(RDX, reg)
-        a.shr32_ri(RCX, 24)
-        a.shr32_ri(RDX, 8)
-        a.and32_ri(RDX, 0xFF00)
-        a.or32_rr(RCX, RDX)
-        a.mov32_rr(RDX, reg)
-        a.shl32_ri(RDX, 8)
-        a.and32_ri(RDX, 0xFF0000)
-        a.or32_rr(RCX, RDX)
-        a.shl32_ri(reg, 24)
-        a.or32_rr(reg, RCX)
+        if tmp is None:
+            tmp = RDX if reg == RCX else RCX
+        # 6-op endian swap of low 32 bits using ror/rol (bswap is disallowed in module-v1).
+        a.mov32_rr(tmp, reg)
+        a.and32_ri(reg, 0x00FF00FF)
+        a.ror32_ri(reg, 8)
+        a.and32_ri(tmp, 0xFF00FF00)
+        a.rol32_ri(tmp, 8)
+        a.or32_rr(reg, tmp)
+
+    def bswap64(self, reg, tmp1=RCX, tmp2=RDX) -> None:
+        a = self.a
+        a.mov32_rr(tmp2, reg)
+        a.shr_ri(reg, 32)
+        self.bswap32(tmp2, tmp1)
+        self.bswap32(reg, tmp1)
+        a.shl_ri(tmp2, 32)
+        a.or_rr(reg, tmp2)
+
+    def load_be64(self, dst, base, disp: int = 0, tmp1=RCX, tmp2=RDX) -> None:
+        a = self.a
+        a.load32(dst, base, disp)
+        a.load32(tmp2, base, disp + 4)
+        self.bswap32(dst, tmp1)
+        self.bswap32(tmp2, tmp1)
+        a.shl_ri(dst, 32)
+        a.or_rr(dst, tmp2)
 
     def memcpy_rsi_rdi_rcx(self) -> None:
         a = self.a
-        loop, done = self.u("mc"), self.u("mcd")
-        a.label(loop)
+        l8, l1, done = self.u("mc8"), self.u("mc1"), self.u("mcd")
+        a.label(l8)
+        a.cmp_ri(RCX, 8)
+        a.jb(l1)
+        a.load64(RAX, RSI)
+        a.store64(RDI, RAX)
+        a.add_ri(RSI, 8)
+        a.add_ri(RDI, 8)
+        a.sub_ri(RCX, 8)
+        a.jmp(l8)
+        a.label(l1)
         a.test_rr(RCX, RCX)
         a.jz(done)
         a.load8(RAX, RSI)
@@ -392,7 +426,7 @@ class G:
         a.inc(RSI)
         a.inc(RDI)
         a.dec(RCX)
-        a.jmp(loop)
+        a.jmp(l1)
         a.label(done)
 
     def memset_rdi_al_rcx(self) -> None:

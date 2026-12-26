@@ -6,16 +6,18 @@
     {
       "range_id": "cut_main",
       "file_offset": 4096,
-      "capacity": 8759,
-      "used_length": 8759,
+      "capacity": 17465,
+      "used_length": 17465,
       "allowed_edges": []
     }
   ],
   "allowed_syscalls": [
-    "read",
-    "write",
     "close",
+    "exit_group",
+    "mmap",
+    "munmap",
     "openat",
-    "exit_group"
+    "read",
+    "write"
   ]
 }

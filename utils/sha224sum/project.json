@@ -6,8 +6,8 @@
     {
       "range_id": "sha224sum_main",
       "file_offset": 4096,
-      "capacity": 46404,
-      "used_length": 46404,
+      "capacity": 38692,
+      "used_length": 38692,
       "allowed_edges": []
     }
   ],

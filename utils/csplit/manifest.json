@@ -4,11 +4,11 @@
   "id": "utils/csplit",
   "version": "0.0.0",
   "files": {
-    "intent.md": "sha256:1cc0a1e3930d233ccd20fde72b828dd3c53e88b71f2ef8d2b6e8975436e7b983",
-    "project.json": "sha256:9eba6847e84d332e15997bce6870864700303125a8753870726a1ab326da94fb",
-    "src/x86_64/csplit.hex": "sha256:2abb242c90a24907ef2fe3415d1e5ddfc58a1d077d9792b81c8340cf8c2e6f4f",
-    "tests/public.json": "sha256:e0fedb5778407ac7b1e288650dcda523333491e240328ee5f676cf1e2094a9ac"
+    "intent.md": "sha256:081278d4cd82a8875bdf7e1d22f9da03a341ab70b4b109caf01da7ccb6327b3c",
+    "project.json": "sha256:5c08a3d1e333b52ab1a7b80258d89e3066bb26a7867e3544e3cbfc406a4ad9d3",
+    "src/x86_64/csplit.hex": "sha256:b7ae36db7dd8427154c452a2ee5844562ef3cf351200ded9272d899d3f4e3543",
+    "tests/public.json": "sha256:be640f26884ad2467a22595388635ebd0f7e71b580e1a7808b1ea0efdfc7516f"
   },
-  "bundle_digest": "sha256:5a427531e108b0ab8fc6fde4b469b883fa0c3a744548aabc4f33136089a396e9",
-  "tests_digest": "sha256:337db82ad9f56b69ee1137c57ddf56a09059d2cdad5c6af0414d2fe291f3c45f"
+  "bundle_digest": "sha256:9b55d1b0da8ae5b316d80ff33a7206319a51ab2372d1bc15cb55a0f3757f8a39",
+  "tests_digest": "sha256:c2bc8d0d0745211bd393eb3f827959de8733c4a5997fb85b11a41f3012d736ba"
 }

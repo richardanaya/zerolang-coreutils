@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Standalone Linux x86-64 `comm` in ZeroLang for zerolang-coreutils. The program is a static PIE ELF64 image authored as one instruction-framed hex file `src/x86_64/comm.hex` (ELF headers, read-only strings, and `comm_main`). It is packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
+Standalone Linux x86-64 `comm` for zerolang-coreutils. The program is a static PIE ELF64 image authored as one instruction-framed hex file `src/x86_64/comm.hex` (ELF headers, read-only strings, and `comm_main`). It is packed with `zero pack` and checked with `zero catalog validate` and `zero verify-elf --layout standalone --require-guard-gaps`.
 
 ## Users
 
@@ -13,7 +13,7 @@ Standalone Linux x86-64 `comm` in ZeroLang for zerolang-coreutils. The program i
 
 1. Compare two sorted files line by line. Options are `-1`, `-2`, `-3`, `-z`, `--total`, `--check-order`, `--nocheck-order`, `--output-delimiter`, `--help`, and `--version`.
 2. Match GNU coreutils 9.4 on the official tests when a dedicated suite exists, including `--help`, `--version`, operand checks, and error exits.
-3. Static PIE layout: read-only `PT_LOAD` for headers and strings, a 4 KiB virtual guard gap, executable code at file offset 4096 / vaddr 8192, and a non-executable `PT_GNU_STACK`. Inline syscalls are limited to `exit_group`, `mmap`, `openat`, `read`, `write`.
+3. Static PIE layout: read-only `PT_LOAD` for headers and strings, a 4 KiB virtual guard gap, executable code at file offset 4096 / vaddr 8192, and a non-executable `PT_GNU_STACK`. Inline syscalls are limited to `close`, `exit_group`, `fstat`, `mmap`, `munmap`, `openat`, `read`, `write`.
 
 ## Out of scope
 

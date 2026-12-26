@@ -6,8 +6,8 @@
     {
       "range_id": "dir_main",
       "file_offset": 4096,
-      "capacity": 55282,
-      "used_length": 55282,
+      "capacity": 53086,
+      "used_length": 53086,
       "allowed_edges": []
     }
   ],

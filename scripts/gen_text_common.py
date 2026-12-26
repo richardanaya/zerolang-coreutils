@@ -40,7 +40,10 @@ F_RPOS = 0x61418
 F_RLEN = 0x61420
 F_RCHAR = 0x61428
 F_ARGI = 0x61430
-FRAME = 0x62000
+F_OUTBUF = 0x62000     # dedicated 64 KiB buffered stdout buffer
+OUTBUF_CAP = 65536
+F_OUTLEN = 0x72000
+FRAME = 0x73000
 
 MAP_PRIVATE = 0x02
 MAP_ANON = 0x20
@@ -173,36 +176,223 @@ def mmap_anon(g: G, size_reg) -> None:
 def mmap_ensure(g: G, ptr_slot: int, cap_slot: int, need_reg) -> None:
     """Grow the anonymous mapping at ptr_slot until cap_slot is at least need_reg."""
     a = g.a
-    done, grow, copy, copied = g.u("me"), g.u("meg"), g.u("mec"), g.u("med")
+    done, grow = g.u("me"), g.u("meg")
     a.load64(RCX, R15, cap_slot)
     a.cmp_rr(need_reg, RCX)
     a.jbe(done)
+    a.mov_rr(R8, RCX)  # old capacity
     a.label(grow)
-    a.load64(RCX, R15, cap_slot)
     a.add_rr(RCX, RCX)
-    a.store64(R15, RCX, cap_slot)
     a.cmp_rr(need_reg, RCX)
     a.ja(grow)
+    a.store64(R15, RCX, cap_slot)
+    a.push(R8)
     a.mov_rr(RAX, RCX)
     mmap_anon(g, RAX)
+    a.pop(RCX)  # old capacity in RCX
     a.store64(R15, RAX, F_SAVE)
     a.load64(RSI, R15, ptr_slot)
-    a.load64(RDI, R15, F_SAVE)
-    a.load64(RCX, R15, cap_slot)
-    a.shr_ri(RCX, 1)
-    a.xor32(R8)
-    a.label(copy)
-    a.cmp_rr(R8, RCX)
-    a.jae(copied)
-    a.load8(RAX, RSI)
-    a.store8_r(RDI, RAX)
-    a.inc(RSI)
-    a.inc(RDI)
-    a.inc(R8)
-    a.jmp(copy)
-    a.label(copied)
+    a.mov_rr(RDI, RAX)
+    a.push(RSI)
+    a.push(RCX)
+    a.emit_memcpy_sse2(RDI, RSI, RCX, tmp_gpr=RAX, tag=g.u("mec"))
+    a.pop(RSI)  # old size
+    a.pop(RDI)  # old ptr
+    munmap_mem(g, RDI, RSI)
     a.load64(RAX, R15, F_SAVE)
     a.store64(R15, RAX, ptr_slot)
+    a.label(done)
+
+
+def outbuf_reset(g: G) -> None:
+    a = g.a
+    a.xor32(RAX)
+    a.store64(R15, RAX, F_OUTLEN)
+
+
+def outbuf_flush(g: G, fd: int = 1, epipe_exit: bool = False) -> None:
+    """Flush F_OUTBUF[0..F_OUTLEN] to `fd`, resetting F_OUTLEN=0.
+    Preserves RBX, R12, R13, R14, R15."""
+    a = g.a
+    done, loop, fail = g.u("obf_d"), g.u("obf_l"), g.u("obf_e")
+    a.load64(R9, R15, F_OUTLEN)
+    a.test_rr(R9, R9)
+    a.jz(done)
+    a.lea_base_disp(R8, R15, F_OUTBUF)
+    a.label(loop)
+    a.mov_ri32(RAX, SYS_WRITE)
+    g.sys.add("write")
+    a.mov_ri32(RDI, fd)
+    a.mov_rr(RSI, R8)
+    a.mov_rr(RDX, R9)
+    a.syscall("write")
+    a.test_rr(RAX, RAX)
+    a.jle(fail)
+    a.add_rr(R8, RAX)
+    a.sub_rr(R9, RAX)
+    a.jnz(loop)
+    a.xor32(RAX)
+    a.store64(R15, RAX, F_OUTLEN)
+    a.jmp(done)
+    a.label(fail)
+    a.xor32(RAX)
+    a.store64(R15, RAX, F_OUTLEN)
+    a.mov_ri(RAX, 1)
+    a.store64(R15, RAX, F_STATUS)
+    if epipe_exit:
+        g.exit_(1)
+    a.label(done)
+
+
+def outbuf_putc_reg(g: G, byte_reg, fd: int = 1) -> None:
+    """Append low byte of `byte_reg` to F_OUTBUF, flushing if full."""
+    a = g.a
+    no_flush = g.u("obp_nf")
+    if byte_reg != RAX:
+        a.mov_rr(RAX, byte_reg)
+    a.load64(RCX, R15, F_OUTLEN)
+    a.cmp_ri(RCX, OUTBUF_CAP)
+    a.jb(no_flush)
+    a.push(RAX)
+    outbuf_flush(g, fd=fd)
+    a.pop(RAX)
+    a.xor32(RCX)
+    a.label(no_flush)
+    a.lea_base_disp(RDX, R15, F_OUTBUF)
+    a.store8_idx(RDX, RCX, RAX, 1)
+    a.inc(RCX)
+    a.store64(R15, RCX, F_OUTLEN)
+
+
+def outbuf_putc_imm(g: G, imm: int, fd: int = 1) -> None:
+    a = g.a
+    no_flush = g.u("obi_nf")
+    a.load64(RCX, R15, F_OUTLEN)
+    a.cmp_ri(RCX, OUTBUF_CAP)
+    a.jb(no_flush)
+    outbuf_flush(g, fd=fd)
+    a.xor32(RCX)
+    a.label(no_flush)
+    a.lea_base_disp(RDX, R15, F_OUTBUF)
+    a.add_rr(RDX, RCX)
+    a.store8_ri(RDX, imm)
+    a.inc(RCX)
+    a.store64(R15, RCX, F_OUTLEN)
+
+
+def outbuf_write(g: G, src_reg, len_reg, fd: int = 1, epipe_exit: bool = False) -> None:
+    """Buffered write of `len_reg` bytes at `src_reg` into F_OUTBUF (or direct if >= 32 KiB).
+    Preserves RBX, R12, R13, R14, R15."""
+    a = g.a
+    done, direct, fits, dloop, dfail = (
+        g.u("obw_d"), g.u("obw_dir"), g.u("obw_f"), g.u("obw_dl"), g.u("obw_df")
+    )
+    if src_reg != RSI:
+        a.mov_rr(RSI, src_reg)
+    if len_reg != RDX and len_reg != RSI:
+        a.mov_rr(RDX, len_reg)
+    elif len_reg == RSI:
+        # handled if caller never passes same reg for src and len
+        pass
+    a.test_rr(RDX, RDX)
+    a.jz(done)
+    a.cmp_ri(RDX, 32768)
+    a.jae(direct)
+    a.load64(RCX, R15, F_OUTLEN)
+    a.lea_idx(RAX, RCX, RDX, 1)
+    a.cmp_ri(RAX, OUTBUF_CAP)
+    a.jbe(fits)
+    a.push(RSI)
+    a.push(RDX)
+    outbuf_flush(g, fd=fd, epipe_exit=epipe_exit)
+    a.pop(RDX)
+    a.pop(RSI)
+    a.xor32(RCX)
+    a.label(fits)
+    a.lea_base_disp(RDI, R15, F_OUTBUF)
+    a.add_rr(RDI, RCX)
+    a.add_rr(RCX, RDX)
+    a.store64(R15, RCX, F_OUTLEN)
+    a.emit_memcpy_sse2(RDI, RSI, RDX, tmp_gpr=RAX, tag=g.u("obwc"))
+    a.jmp(done)
+    a.label(direct)
+    a.push(RSI)
+    a.push(RDX)
+    outbuf_flush(g, fd=fd, epipe_exit=epipe_exit)
+    a.pop(R9)
+    a.pop(R8)
+    a.label(dloop)
+    a.mov_ri32(RAX, SYS_WRITE)
+    g.sys.add("write")
+    a.mov_ri32(RDI, fd)
+    a.mov_rr(RSI, R8)
+    a.mov_rr(RDX, R9)
+    a.syscall("write")
+    a.test_rr(RAX, RAX)
+    a.jle(dfail)
+    a.add_rr(R8, RAX)
+    a.sub_rr(R9, RAX)
+    a.jnz(dloop)
+    a.jmp(done)
+    a.label(dfail)
+    a.mov_ri(RAX, 1)
+    a.store64(R15, RAX, F_STATUS)
+    if epipe_exit:
+        g.exit_(1)
+    a.label(done)
+
+
+def outbuf_spaces(g: G, count_reg, fd: int = 1) -> None:
+    """Emit `count_reg` ASCII spaces (0x20) into F_OUTBUF using 16-byte SSE2 stores."""
+    if "sp16_const" not in g.s.labels:
+        g.add("sp16_const", b" " * 16)
+    a = g.a
+    done, chunk, fits, l16, l1 = (
+        g.u("obs_d"), g.u("obs_c"), g.u("obs_f"), g.u("obs_16"), g.u("obs_1")
+    )
+    if count_reg != R10:
+        a.mov_rr(R10, count_reg)
+    a.test_rr(R10, R10)
+    a.jz(done)
+    a.movdqu_load_rip(0, "sp16_const")
+    a.label(chunk)
+    a.load64(RCX, R15, F_OUTLEN)
+    a.mov_ri(RDX, OUTBUF_CAP)
+    a.sub_rr(RDX, RCX)  # free space
+    a.ja(fits)
+    a.push(R10)
+    outbuf_flush(g, fd=fd)
+    a.pop(R10)
+    a.movdqu_load_rip(0, "sp16_const")
+    a.xor32(RCX)
+    a.mov_ri(RDX, OUTBUF_CAP)
+    a.label(fits)
+    # n = min(R10, RDX)
+    a.mov_rr(RAX, R10)
+    a.cmp_rr(RAX, RDX)
+    a.cmova(RAX, RDX)
+    a.sub_rr(R10, RAX)
+    a.lea_base_disp(RDI, R15, F_OUTBUF)
+    a.add_rr(RDI, RCX)
+    a.add_rr(RCX, RAX)
+    a.store64(R15, RCX, F_OUTLEN)
+    a.label(l16)
+    a.cmp_ri(RAX, 16)
+    a.jb(l1)
+    a.movdqu_store(RDI, 0, 0)
+    a.add_ri(RDI, 16)
+    a.sub_ri(RAX, 16)
+    a.jmp(l16)
+    a.label(l1)
+    a.test_rr(RAX, RAX)
+    a.jz(chunk_chk := g.u("obs_cc"))
+    a.store8_ri(RDI, 0x20)
+    a.inc(RDI)
+    a.dec(RAX)
+    a.jmp(l1)
+    a.label(chunk_chk)
+    a.test_rr(R10, R10)
+    a.jnz(chunk)
     a.label(done)
 
 

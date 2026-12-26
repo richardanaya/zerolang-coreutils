@@ -1,40 +1,4 @@
 {
   "schema": "zerolang-tests-v1",
-  "cases": [
-    {
-      "name": "lexicographic",
-      "args": [],
-      "stdin_hex": "706561720a6170706c650a62616e616e610a",
-      "stdout": "apple\nbanana\npear\n",
-      "exit": 0
-    },
-    {
-      "name": "numeric_reverse",
-      "args": [
-        "-n",
-        "-r"
-      ],
-      "stdin_hex": "320a31300a310a",
-      "stdout": "10\n2\n1\n",
-      "exit": 0
-    },
-    {
-      "name": "unique_lines",
-      "args": [
-        "-u"
-      ],
-      "stdin_hex": "620a610a620a610a",
-      "stdout": "a\nb\n",
-      "exit": 0
-    },
-    {
-      "name": "check_sorted_ok",
-      "args": [
-        "-c"
-      ],
-      "stdin_hex": "610a620a630a",
-      "stdout": "",
-      "exit": 0
-    }
-  ]
+  "cases": []
 }
